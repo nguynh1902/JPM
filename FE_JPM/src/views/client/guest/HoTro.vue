@@ -69,7 +69,16 @@
                   <i class="bi bi-geo-alt contact-grid-icon flex-shrink-0"></i>
                   <div>
                     <div class="contact-item-title">Trụ Sở / Showroom</div>
-                    <div class="contact-item-desc">{{ settings.company_address || 'Đang cập nhật địa chỉ' }}</div>
+                    <div class="contact-item-desc">{{ primaryBranch?.address || settings.company_address || 'Đang cập nhật địa chỉ' }}</div>
+                    <a
+                      v-if="branches.length > 1"
+                      href="#map-section"
+                      class="branch-jump-link d-inline-flex align-items-center gap-1 mt-1"
+                      @click.prevent="scrollToMap"
+                    >
+                      <span>Xem tất cả {{ branches.length }} cơ sở</span>
+                      <i class="bi bi-arrow-down-short"></i>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -209,17 +218,84 @@
         </div>
       </section>
 
-      <!-- 4. MAP SECTION (TỰ ĐỘNG CHỈ ĐỊNH ĐỊA CHỈ TRÊN BẢN ĐỒ THEO CẤU HÌNH ADMIN) -->
+      <!-- 4. MAP SECTION (HỖ TRỢ 1 HOẶC NHIỀU CƠ SỞ ĐỒNG BỘ TỪ CẤU HÌNH ADMIN) -->
       <section id="map-section" class="mb-5 pb-5 border-bottom">
-        <div class="w-100 shadow-sm rounded-3 overflow-hidden border" style="height: 360px; border-radius: var(--jpm-radius-card, 12px);">
-          <iframe 
-            :src="mapEmbedUrl" 
-            frameborder="0" 
-            style="border:0; width: 100%; height: 100%;" 
-            allowfullscreen="" 
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-          ></iframe>
+        <div v-if="branches.length > 1" class="mb-4">
+          <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+            <div>
+              <div class="d-flex align-items-center gap-3 mb-2">
+                <span class="contact-overline-line"></span>
+                <span class="contact-overline-text">HỆ THỐNG CƠ SỞ</span>
+              </div>
+              <h2 class="contact-heading mb-0">Mạng lưới chi nhánh &amp; kho phụ tùng</h2>
+            </div>
+            <span class="support-process-sub">Chọn một cơ sở bên dưới để xem vị trí và chỉ đường</span>
+          </div>
+
+          <div class="row g-3">
+            <div
+              v-for="(branch, idx) in branches"
+              :key="branch.id || idx"
+              class="col-12 col-md-6 col-lg-4"
+            >
+              <button
+                type="button"
+                class="branch-selector-card w-100 text-start"
+                :class="{ 'is-active': activeBranchIndex === idx }"
+                @click="activeBranchIndex = idx"
+              >
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                  <span class="branch-selector-name">
+                    <i class="bi bi-geo-alt-fill me-1 branch-pin-icon"></i>{{ branch.name }}
+                  </span>
+                  <span v-if="branch.is_primary" class="branch-primary-tag flex-shrink-0">Trụ sở chính</span>
+                </div>
+                <p class="branch-selector-address mb-0">{{ branch.address }}</p>
+                <div v-if="branch.hotline" class="branch-selector-phone mt-2">
+                  <i class="bi bi-telephone me-1"></i>{{ branch.hotline }}
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-frame-card shadow-sm rounded-3 overflow-hidden border bg-white">
+          <div class="map-info-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <i class="bi bi-pin-map-fill text-danger flex-shrink-0"></i>
+              <div class="small text-truncate">
+                <span class="fw-bold text-dark me-2">{{ activeBranch?.name || 'Trụ sở chính' }}</span>
+                <span class="text-muted">{{ activeBranch?.address || settings.company_address }}</span>
+                <a
+                  v-if="activeBranch?.hotline"
+                  :href="'tel:' + activeBranch.hotline.replace(/\s+/g, '')"
+                  class="text-decoration-none fw-medium ms-2 map-bar-phone"
+                >
+                  • {{ activeBranch.hotline }}
+                </a>
+              </div>
+            </div>
+            <a
+              :href="activeBranchDirectionsUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-sm btn-map-directions d-inline-flex align-items-center gap-1 flex-shrink-0"
+            >
+              <i class="bi bi-sign-turn-right"></i>
+              <span>Chỉ đường Google Maps</span>
+            </a>
+          </div>
+          <div style="height: 360px;">
+            <iframe
+              :key="mapEmbedUrl"
+              :src="mapEmbedUrl"
+              frameborder="0"
+              style="border:0; width: 100%; height: 100%;"
+              allowfullscreen=""
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+            ></iframe>
+          </div>
         </div>
       </section>
 
@@ -354,6 +430,11 @@ import { useRoute } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import {
+  parseCompanyBranches,
+  toGoogleMapsEmbedUrl,
+  toGoogleMapsDirectionsUrl,
+} from '../../../utils/googleMaps';
 import Swal from 'sweetalert2';
 
 export default {
@@ -394,13 +475,45 @@ export default {
       return {};
     });
 
-    // Tự động map địa chỉ từ Cấu Hình Hệ Thống sang Google Maps Embed
+    // Danh sách cơ sở / chi nhánh đồng bộ từ Cấu Hình Hệ Thống
+    const branches = computed(() => parseCompanyBranches(settings.value));
+    const activeBranchIndex = ref(0);
+
+    watch(
+      branches,
+      (list) => {
+        if (!list.length) {
+          activeBranchIndex.value = 0;
+          return;
+        }
+        if (activeBranchIndex.value >= list.length) {
+          const primaryIdx = list.findIndex((b) => b.is_primary);
+          activeBranchIndex.value = primaryIdx >= 0 ? primaryIdx : 0;
+        }
+      },
+      { immediate: true }
+    );
+
+    const primaryBranch = computed(() => {
+      return branches.value.find((b) => b.is_primary) || branches.value[0] || null;
+    });
+
+    const activeBranch = computed(() => {
+      return branches.value[activeBranchIndex.value] || primaryBranch.value;
+    });
+
     const mapEmbedUrl = computed(() => {
-      const address = settings.value?.company_address;
-      if (!address) {
-        return 'https://maps.google.com/maps?q=TP+Ho+Chi+Minh&t=&z=14&ie=UTF8&iwloc=&output=embed';
-      }
-      return `https://maps.google.com/maps?q=${encodeURIComponent(address)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+      return toGoogleMapsEmbedUrl(
+        activeBranch.value?.map_url,
+        activeBranch.value?.address || settings.value?.company_address
+      );
+    });
+
+    const activeBranchDirectionsUrl = computed(() => {
+      return toGoogleMapsDirectionsUrl(
+        activeBranch.value?.map_url,
+        activeBranch.value?.address || settings.value?.company_address
+      );
     });
 
     const sanitizeHtml = (raw) => {
@@ -533,7 +646,12 @@ export default {
       settings,
       currentSupportBannerImg,
       supportBannerStyle,
+      branches,
+      activeBranchIndex,
+      primaryBranch,
+      activeBranch,
       mapEmbedUrl,
+      activeBranchDirectionsUrl,
       faqs, 
       faqSearchQuery, 
       filteredFaqs, 
@@ -892,5 +1010,89 @@ textarea.contact-field-input {
   font-size: 0.94rem;
   line-height: 1.75;
   color: #475569;
+}
+
+/* ── MULTI-BRANCH MAP SELECTOR ── */
+.branch-jump-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--jpm-color-red-marine, #F82249);
+  text-decoration: none;
+}
+.branch-jump-link:hover {
+  text-decoration: underline;
+}
+
+.branch-selector-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  height: 100%;
+}
+.branch-selector-card:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 4px 12px rgba(10, 17, 40, 0.06);
+}
+.branch-selector-card.is-active {
+  border-color: var(--jpm-color-navy-dark, #0A1128);
+  background: #f8fafc;
+  box-shadow: 0 4px 14px rgba(10, 17, 40, 0.1);
+}
+.branch-selector-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  line-height: 1.35;
+}
+.branch-pin-icon {
+  color: var(--jpm-color-red-marine, #F82249);
+}
+.branch-primary-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  background: #e2e8f0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+.branch-selector-card.is-active .branch-primary-tag {
+  color: #ffffff;
+  background: var(--jpm-color-navy-dark, #0A1128);
+}
+.branch-selector-address {
+  font-size: 0.83rem;
+  color: #475569;
+  line-height: 1.45;
+}
+.branch-selector-phone {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.map-frame-card {
+  border-radius: var(--jpm-radius-card, 12px);
+}
+.map-info-bar {
+  background: #ffffff;
+}
+.map-bar-phone {
+  color: var(--jpm-color-navy-dark, #0A1128);
+}
+.btn-map-directions {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+}
+.btn-map-directions:hover {
+  color: #ffffff;
+  background: var(--jpm-color-navy-dark, #0A1128);
+  border-color: var(--jpm-color-navy-dark, #0A1128);
 }
 </style>

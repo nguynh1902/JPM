@@ -242,7 +242,7 @@
                   <td class="text-end">
                     <!-- Phân loại Đơn Hàng -->
                     <template v-if="item._type === 'order'">
-                      <span v-if="item.paid_amount > 0" class="fw-bold text-success">{{ formatCurrency(item.paid_amount) }}</span>
+                      <span v-if="item.paid_amount > 0" class="fw-bold text-primary">{{ formatCurrency(item.paid_amount) }}</span>
                       <span v-else-if="item.deposit_required > 0" class="fw-bold text-dark">{{ formatCurrency(item.deposit_required) }}</span>
                       <span v-else class="text-muted fw-bold d-block text-center">-</span>
                     </template>
@@ -250,7 +250,7 @@
                     <!-- Phân loại Báo Giá -->
                     <template v-else>
                       <span v-if="item.status === 0" class="text-muted fw-bold d-block text-center">-</span>
-                      <span v-else-if="item.da_thu > 0" class="fw-bold text-success">{{ formatCurrency(item.da_thu) }}</span>
+                      <span v-else-if="item.da_thu > 0" class="fw-bold text-primary">{{ formatCurrency(item.da_thu) }}</span>
                       <span v-else-if="item.deposit_required > 0" class="fw-bold text-dark">{{ formatCurrency(item.deposit_required) }}</span>
                       <span v-else class="text-muted fw-bold d-block text-center">-</span>
                     </template>
@@ -1137,7 +1137,7 @@
                           <label class="text-dark fw-semibold mb-0" style="font-size: 0.85rem;">
                             {{ selectedOrder.status === 3 || (orderGrandTotal > 0 && Number(selectedOrder.paid_amount || 0) >= orderGrandTotal) ? 'Đã Thanh Toán' : 'Đã Thu (Cọc)' }}
                           </label>
-                          <span :class="selectedOrder.status === 3 ? 'fw-bold text-success fs-6' : 'fw-bold text-danger fs-6'">{{ formatCurrency(selectedOrder.paid_amount || 0) }}</span>
+                          <span :class="selectedOrder.status === 3 ? 'fw-bold text-primary fs-6' : 'fw-bold text-danger fs-6'">{{ formatCurrency(selectedOrder.paid_amount || 0) }}</span>
                         </div>
                       </div>
 
@@ -1256,7 +1256,7 @@
                         <span class="text-dark fw-bold" style="font-size: 0.9rem;">
                           {{ selectedOrder.status === 3 ? 'Còn Lại (COD)' : 'Thu COD' }}
                         </span>
-                        <span v-if="selectedOrder.status === 3" class="fw-bold text-success fs-6">
+                        <span v-if="selectedOrder.status === 3" class="fw-bold text-primary fs-6">
                           Đã thanh toán đủ
                         </span>
                         <span v-else class="fw-bold fs-5" style="color: #0f172a;">

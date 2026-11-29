@@ -4,10 +4,15 @@
       <span class="text-muted fw-light">Hệ Thống /</span> Hỗ Trợ Khách Hàng
     </h4>
 
-    <!-- Thống kê nhanh -->
+    <!-- Thống kê nhanh (nhấp để lọc nhanh theo trạng thái) -->
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
-        <div class="card border h-100">
+        <div
+          class="card border h-100 kpi-filter-card"
+          :class="{ 'border-primary shadow-sm': filters.trang_thai === '' }"
+          @click="filters.trang_thai = ''"
+          role="button"
+        >
           <div class="card-body py-3">
             <div class="text-muted small fw-semibold mb-1">TỔNG LỜI NHẮN</div>
             <div class="fs-4 fw-bold text-dark">{{ stats.total }}</div>
@@ -15,7 +20,12 @@
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card border h-100">
+        <div
+          class="card border h-100 kpi-filter-card"
+          :class="{ 'border-danger shadow-sm': filters.trang_thai === 'Mới' }"
+          @click="filters.trang_thai = 'Mới'"
+          role="button"
+        >
           <div class="card-body py-3">
             <div class="text-muted small fw-semibold mb-1">MỚI TIẾP NHẬN</div>
             <div class="fs-4 fw-bold text-danger">{{ stats.moi }}</div>
@@ -23,7 +33,12 @@
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card border h-100">
+        <div
+          class="card border h-100 kpi-filter-card"
+          :class="{ 'border-warning shadow-sm': filters.trang_thai === 'Đang xử lý' }"
+          @click="filters.trang_thai = 'Đang xử lý'"
+          role="button"
+        >
           <div class="card-body py-3">
             <div class="text-muted small fw-semibold mb-1">ĐANG XỬ LÝ</div>
             <div class="fs-4 fw-bold text-warning">{{ stats.dang_xu_ly }}</div>
@@ -31,10 +46,15 @@
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card border h-100">
+        <div
+          class="card border h-100 kpi-filter-card"
+          :class="{ 'border-primary shadow-sm': filters.trang_thai === 'Đã phản hồi' }"
+          @click="filters.trang_thai = 'Đã phản hồi'"
+          role="button"
+        >
           <div class="card-body py-3">
             <div class="text-muted small fw-semibold mb-1">ĐÃ PHẢN HỒI</div>
-            <div class="fs-4 fw-bold text-success">{{ stats.da_phan_hoi }}</div>
+            <div class="fs-4 fw-bold text-primary">{{ stats.da_phan_hoi }}</div>
           </div>
         </div>
       </div>
@@ -173,23 +193,23 @@
             <div class="modal-body pt-4 pb-2">
               <div class="row g-3 mb-3">
                 <div class="col-md-6">
-                  <label class="form-label fw-medium text-dark">Họ và Tên Khách Hàng <span class="text-danger">*</span></label>
+                  <label class="form-label fw-medium text-dark">Họ và Tên Khách Hàng</label>
                   <input type="text" class="form-control bg-light" :value="selectedItem.ho_ten" readonly />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label fw-medium text-dark">Thời Gian Gửi <span class="text-danger">*</span></label>
+                  <label class="form-label fw-medium text-dark">Thời Gian Gửi</label>
                   <input type="text" class="form-control bg-light" :value="formatDate(selectedItem.created_at)" readonly />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label fw-medium text-dark">Số Điện Thoại <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control bg-light" :value="selectedItem.so_dien_thoai" readonly />
+                  <label class="form-label fw-medium text-dark">Số Điện Thoại</label>
+                  <input type="text" class="form-control bg-light font-monospace" :value="selectedItem.so_dien_thoai" readonly />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label fw-medium text-dark">Email <span class="text-danger">*</span></label>
+                  <label class="form-label fw-medium text-dark">Email</label>
                   <input type="text" class="form-control bg-light" :value="selectedItem.email" readonly />
                 </div>
                 <div class="col-12">
-                  <label class="form-label fw-medium text-dark">Nội Dung Lời Nhắn <span class="text-danger">*</span></label>
+                  <label class="form-label fw-medium text-dark">Nội Dung Lời Nhắn</label>
                   <textarea class="form-control bg-light" rows="4" :value="selectedItem.noi_dung" readonly></textarea>
                 </div>
                 <div class="col-md-6" v-if="canWrite">
@@ -202,7 +222,35 @@
                 </div>
               </div>
             </div>
-            <div class="modal-footer pt-3 border-top">
+            <div class="modal-footer pt-3 border-top d-flex flex-wrap align-items-center gap-2">
+              <div class="d-flex align-items-center gap-2 me-auto flex-wrap">
+                <a
+                  v-if="cleanPhone(selectedItem.so_dien_thoai)"
+                  :href="`https://zalo.me/${cleanPhone(selectedItem.so_dien_thoai)}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-outline-primary btn-sm px-3"
+                  title="Mở chat Zalo với khách hàng"
+                >
+                  <i class="bx bx-message-rounded-dots me-1"></i>Nhắn Zalo
+                </a>
+                <a
+                  v-if="cleanPhone(selectedItem.so_dien_thoai)"
+                  :href="`tel:${cleanPhone(selectedItem.so_dien_thoai)}`"
+                  class="btn btn-outline-secondary btn-sm px-3"
+                  title="Gọi điện cho khách hàng"
+                >
+                  <i class="bx bx-phone me-1"></i>Gọi
+                </a>
+                <a
+                  v-if="selectedItem.email"
+                  :href="`mailto:${selectedItem.email}?subject=${encodeURIComponent('Phản hồi yêu cầu hỗ trợ #' + selectedItem.id + ' - JPM Marine')}`"
+                  class="btn btn-outline-secondary btn-sm px-3"
+                  title="Gửi email phản hồi"
+                >
+                  <i class="bx bx-envelope me-1"></i>Email
+                </a>
+              </div>
               <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Đóng</button>
               <button v-if="canWrite" type="submit" class="btn btn-primary px-4 shadow-sm" :disabled="updateMutation.isPending.value">
                 <span v-if="updateMutation.isPending.value" class="spinner-border spinner-border-sm me-1"></span>
@@ -283,6 +331,8 @@ const resetFilters = () => {
   filters.value = { search: '', trang_thai: '' };
 };
 
+const cleanPhone = (val) => String(val || '').replace(/[^0-9]/g, '');
+
 const formatDate = (val) => {
   if (!val) return '-';
   const d = new Date(val);
@@ -348,3 +398,26 @@ const confirmDelete = async (item) => {
   }
 };
 </script>
+
+<style scoped>
+.kpi-filter-card {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.kpi-filter-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+.action-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  padding: 0.25rem;
+  line-height: 1;
+  border-radius: 0.375rem;
+  transition: background-color 0.15s ease;
+}
+.action-btn:hover {
+  background-color: rgba(67, 89, 113, 0.08);
+}
+</style>

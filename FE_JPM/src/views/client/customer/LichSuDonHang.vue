@@ -432,7 +432,7 @@
                 rel="noopener noreferrer"
                 class="btn btn-danger lux-action-btn"
               >
-                <i class="bi bi-truck me-1"></i> Theo dõi giao hàng
+                <i class="bi bi-chat-dots me-1"></i> Hỗ trợ giao hàng
               </a>
             </template>
 
@@ -801,7 +801,7 @@
                     rel="noopener noreferrer"
                     class="btn btn-danger lux-action-btn"
                   >
-                    <i class="bi bi-truck me-1"></i> Theo dõi giao hàng
+                    <i class="bi bi-chat-dots me-1"></i> Hỗ trợ giao hàng
                   </a>
 
                   <button

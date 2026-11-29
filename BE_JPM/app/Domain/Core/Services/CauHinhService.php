@@ -53,6 +53,13 @@ class CauHinhService
         try {
             foreach ($settings as $key => $value) {
                 $valueToSave = is_string($value) ? trim($value) : $value;
+                if ($key === 'company_map_embed') {
+                    $valueToSave = $this->sanitizeGoogleMapsEmbedUrl(is_string($valueToSave) ? $valueToSave : '');
+                } elseif ($key === 'company_branches') {
+                    $valueToSave = $this->sanitizeCompanyBranches($value);
+                } elseif (in_array($key, ['vietqr_account_name', 'vietqr_prefix'], true) && is_string($valueToSave)) {
+                    $valueToSave = mb_strtoupper($valueToSave, 'UTF-8');
+                }
                 $group = str_starts_with((string) $key, 'seo_') ? 'seo' : 'general';
                 $existing = CauHinh::where('khoa_cau_hinh', $key)->first();
                 if ($existing) {
@@ -78,10 +85,97 @@ class CauHinhService
             $this->clearSettingsCache();
 
             return $this->getPublicSettings();
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (Exception $e) {
             DB::rollBack();
             throw new Exception('Lỗi khi cập nhật cấu hình: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Chuẩn hóa & xác thực link nhúng Google Maps (chấp nhận cả thẻ <iframe> hoặc URL trực tiếp).
+     */
+    public function sanitizeGoogleMapsEmbedUrl(string $raw): string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return '';
+        }
+
+        $url = $raw;
+        if (stripos($raw, '<iframe') !== false && preg_match('/src\s*=\s*["\']([^"\']+)["\']/i', $raw, $m)) {
+            $url = trim(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'));
+        }
+
+        if (str_starts_with($url, '//')) {
+            $url = 'https:' . $url;
+        }
+
+        $parsed = parse_url($url);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        $path = strtolower((string) ($parsed['path'] ?? ''));
+
+        $allowedHosts = [
+            'www.google.com',
+            'google.com',
+            'maps.google.com',
+            'www.google.com.vn',
+            'google.com.vn',
+        ];
+
+        if (!in_array($scheme, ['https', 'http'], true) || !in_array($host, $allowedHosts, true) || !str_contains($path, '/maps')) {
+            throw new \InvalidArgumentException('Link Google Maps không hợp lệ. Vui lòng dán link địa điểm từ Google Maps hoặc mã nhúng <iframe>.');
+        }
+
+        return preg_replace('/^http:\/\//i', 'https://', $url);
+    }
+
+    /**
+     * Chuẩn hóa & xác thực danh sách nhiều cơ sở (JSON array).
+     */
+    public function sanitizeCompanyBranches(mixed $raw): string
+    {
+        $items = [];
+        if (is_array($raw)) {
+            $items = $raw;
+        } elseif (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (!is_array($decoded)) {
+                throw new \InvalidArgumentException('Danh sách cơ sở không đúng định dạng.');
+            }
+            $items = $decoded;
+        }
+
+        $clean = [];
+        foreach ($items as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $name = trim((string) ($item['name'] ?? ''));
+            $address = trim((string) ($item['address'] ?? ''));
+            $hotline = trim((string) ($item['hotline'] ?? ''));
+            $mapUrl = $this->sanitizeGoogleMapsEmbedUrl((string) ($item['map_url'] ?? ''));
+
+            if ($name === '' && $address === '') {
+                continue;
+            }
+            $clean[] = [
+                'name' => $name !== '' ? $name : 'Cơ sở ' . ($idx + 1),
+                'address' => $address,
+                'hotline' => $hotline,
+                'map_url' => $mapUrl,
+                'is_primary' => (bool) ($item['is_primary'] ?? false),
+            ];
+        }
+
+        if (!empty($clean) && !collect($clean)->contains('is_primary', true)) {
+            $clean[0]['is_primary'] = true;
+        }
+
+        return json_encode($clean, JSON_UNESCAPED_UNICODE);
     }
 
     /**

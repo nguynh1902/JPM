@@ -89,6 +89,11 @@ class CauHinhController extends Controller
                 'message' => 'Cập nhật cấu hình website thành công!',
                 'data'    => $updatedSettings,
             ], 200);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,
