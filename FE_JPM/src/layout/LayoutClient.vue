@@ -268,9 +268,15 @@ export default {
 </style>
 
 <style scoped>
-/* Đảm bảo khung nội dung luôn chiếm tối thiểu chiều cao màn hình để Footer không bị nhảy lên trên trong lúc load trang */
+/* Sticky-footer flex layout: giữ Footer bám đáy viewport và không tạo khoảng trắng phía dưới */
+.index-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .main {
-  min-height: 85vh;
+  flex: 1 0 auto;
 }
 </style>
 
