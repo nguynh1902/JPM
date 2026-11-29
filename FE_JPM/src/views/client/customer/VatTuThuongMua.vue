@@ -14,19 +14,20 @@
 
       <div class="card-body px-4 py-3 d-flex flex-column flex-grow-1" v-else>
         <!-- Empty State -->
-        <div class="text-center py-4 d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto" v-if="items.length === 0" style="min-height: 320px;">
-          <div class="empty-icon-wrap mb-3">
-            <i class="bi bi-box-seam"></i>
-          </div>
-          <h5 class="mb-2 vt-heading">Danh sách vật tư trống</h5>
-          <p class="text-muted mb-4" style="font-size: 0.85rem; max-width: 440px; line-height: 1.55;">
-            Bạn chưa lưu sản phẩm nào. Hãy bấm biểu tượng lưu trên trang sản phẩm để theo dõi phụ tùng thường mua.
-          </p>
-          <router-link to="/san-pham" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
-            <i class="bi bi-grid"></i>
-            <span>Khám phá sản phẩm</span>
-          </router-link>
-        </div>
+        <JpmEmptyState
+          v-if="items.length === 0"
+          variant="parts"
+          title="Danh sách vật tư trống"
+          description="Bạn chưa lưu sản phẩm nào. Hãy bấm biểu tượng lưu trên trang sản phẩm để theo dõi phụ tùng thường mua."
+          class="flex-grow-1 my-auto"
+        >
+          <template #action>
+            <router-link to="/san-pham" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
+              <i class="bi bi-grid"></i>
+              <span>Khám phá sản phẩm</span>
+            </router-link>
+          </template>
+        </JpmEmptyState>
 
         <!-- Grouped by Category: Mỗi danh mục là 1 nhóm, bên trong là các card sản phẩm tiêu chuẩn -->
         <div class="d-flex flex-column" v-else>
@@ -123,6 +124,7 @@
 
 <script setup>
 import { computed } from "vue";
+import JpmEmptyState from "../../../components/common/JpmEmptyState.vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import axiosClient from "../../../api/axiosClient";
 import Swal from "sweetalert2";

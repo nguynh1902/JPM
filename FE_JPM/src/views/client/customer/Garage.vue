@@ -23,19 +23,22 @@
         </div>
 
         <!-- Empty State -->
-        <div class="text-center py-4 d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto" v-else-if="garage.length === 0" style="min-height: 320px;">
-          <div class="empty-icon-wrap mb-3">
-            <i class="bi bi-tools"></i>
-          </div>
-          <h5 class="mb-2 garage-heading">Garage của bạn đang trống</h5>
-          <p class="text-muted mb-4" style="font-size: 0.85rem; max-width: 480px; line-height: 1.55;">
+        <JpmEmptyState
+          v-else-if="garage.length === 0"
+          variant="garage"
+          title="Garage của bạn đang trống"
+          class="flex-grow-1 my-auto"
+        >
+          <template #description>
             Hãy tra cứu động cơ và sơ đồ phụ tùng trên trang Tra Cứu, sau đó bấm <strong>"Lưu vào Garage"</strong>. Hệ thống sẽ tự động khởi tạo hồ sơ máy tương ứng cho garage của bạn.
-          </p>
-          <button class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2" @click="router.push('/tra-cuu')">
-            <i class="bi bi-search"></i>
-            <span>Đến trang Tra cứu sơ đồ</span>
-          </button>
-        </div>
+          </template>
+          <template #action>
+            <button class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2" @click="router.push('/tra-cuu')">
+              <i class="bi bi-search"></i>
+              <span>Đến trang Tra cứu sơ đồ</span>
+            </button>
+          </template>
+        </JpmEmptyState>
 
         <!-- Garage List: Nhóm theo Thương hiệu (Mercury, Yamaha, v.v. - Tương tự như Danh mục của Vật tư thường mua) -->
         <div class="d-flex flex-column" v-else>
@@ -179,6 +182,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import JpmEmptyState from "../../../components/common/JpmEmptyState.vue";
   import { useRouter } from "vue-router";
 import { useAuthStore } from "../../../stores/authStore";
 import { useCartStore } from "../../../stores/cartStore";

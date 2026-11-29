@@ -257,29 +257,22 @@
         </div>
 
         <!-- Empty Cart (Chuẩn Client JPM Design System) -->
-        <div class="empty-cart-container text-center py-5" v-else data-aos="fade-up">
-          <div class="empty-cart-illustration mb-3">
-            <img 
-              src="https://cdn-icons-png.flaticon.com/512/11329/11329060.png" 
-              alt="Giỏ hàng trống" 
-              class="empty-cart-img"
-              @error="$event.target.style.display='none'; $event.target.nextElementSibling.style.display='inline-flex'"
-            >
-            <div class="empty-icon-fallback" style="display: none; align-items: center; justify-content: center;">
-              <i class="bi bi-cart-x" style="font-size: 6.5rem; color: var(--jpm-neutral-400, #94A3B8);"></i>
-            </div>
-          </div>
-          <h3 class="empty-cart-title mb-2">Giỏ hàng của bạn đang trống</h3>
-          <p class="empty-cart-desc mx-auto mb-4">
-            Hãy tìm kiếm phụ tùng bạn cần và thêm vào giỏ hàng nhé!
-          </p>
-          <router-link 
-            to="/san-pham" 
-            class="btn btn-empty-cart-action text-decoration-none"
+        <div class="empty-cart-container bg-white border rounded-3 shadow-sm py-5 px-3" v-else data-aos="fade-up">
+          <JpmEmptyState
+            variant="cart"
+            title="Giỏ hàng của bạn đang trống"
+            description="Hãy tìm kiếm phụ tùng bạn cần và thêm vào giỏ hàng để nhận báo giá minh bạch từ JPM Marine."
           >
-            <span>Khám phá phụ tùng tàu thuyền</span>
-            <i class="bi bi-arrow-right"></i>
-          </router-link>
+            <template #action>
+              <router-link
+                to="/san-pham"
+                class="btn btn-empty-cart-action text-decoration-none"
+              >
+                <span>Khám phá phụ tùng tàu thuyền</span>
+                <i class="bi bi-arrow-right"></i>
+              </router-link>
+            </template>
+          </JpmEmptyState>
         </div>
 
       </div>
@@ -481,9 +474,11 @@ import { getImageUrl as resolveImageUrl } from '../../../utils/imageUrl'
 import { useQueryClient } from '@tanstack/vue-query'
 import Swal from 'sweetalert2'
 import { createToaster } from '../../../utils/notify'
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue'
 
 export default {
   name: 'GioHang',
+  components: { JpmEmptyState },
   setup() {
     const cartStore = useCartStore()
     const authStore = useAuthStore()

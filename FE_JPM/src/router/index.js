@@ -440,7 +440,27 @@ const routes = [
   { path: "/staff/ho-so", redirect: "/portal/ho-so" },
   { path: "/staff/doi-mat-khau", redirect: "/portal/doi-mat-khau" },
 
-  // 404 Catch-All
+  // 404 Catch-All dành riêng cho Backoffice (Admin / Staff giữ nguyên khung Portal)
+  {
+    path: "/portal/:pathMatch(.*)*",
+    name: "PortalNotFound",
+    component: () => import("../views/admin/PortalNotFound.vue"),
+    meta: { layout: "admin", requiresAuth: true },
+  },
+  {
+    path: "/admin/:pathMatch(.*)*",
+    name: "AdminNotFound",
+    component: () => import("../views/admin/PortalNotFound.vue"),
+    meta: { layout: "admin", requiresAuth: true },
+  },
+  {
+    path: "/staff/:pathMatch(.*)*",
+    name: "StaffNotFound",
+    component: () => import("../views/admin/PortalNotFound.vue"),
+    meta: { layout: "admin", requiresAuth: true },
+  },
+
+  // 404 Catch-All dành cho Khách hàng & Khách vãng lai (Client)
   {
     path: "/:pathMatch(.*)*",
     name: "NotFound",

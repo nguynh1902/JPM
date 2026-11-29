@@ -88,17 +88,20 @@
         </div>
 
         <!-- Empty State -->
-        <div v-else-if="groups.length === 0" class="text-center py-4 d-flex flex-column align-items-center justify-content-center flex-grow-1 my-auto" style="min-height: 320px;">
-          <div class="empty-icon-wrap mb-3">
-            <i class="bi bi-box-seam"></i>
-          </div>
-          <h5 class="mb-2 garage-detail-title">Chưa có phụ tùng nào</h5>
-          <p class="text-muted mb-3" style="font-size: 0.85rem; max-width: 420px; line-height: 1.55;">Xem sơ đồ kỹ thuật chi tiết của động cơ và bấm lưu các phụ tùng cần bảo dưỡng định kỳ.</p>
-          <router-link :to="`/tra-cuu?brand=${garageData?.dong_co_model?.thuong_hieu_id}&engineType=${garageData?.dong_co_model?.loai_dong_co_id}&model=${garageData?.dong_co_model_id}&year=${garageData?.dong_co_model?.nam_san_xuat || ''}`" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
-            <i class="bi bi-search"></i>
-            <span>Tra cứu phụ tùng</span>
-          </router-link>
-        </div>
+        <JpmEmptyState
+          v-else-if="groups.length === 0"
+          variant="parts"
+          title="Chưa có phụ tùng nào"
+          description="Xem sơ đồ kỹ thuật chi tiết của động cơ và bấm lưu các phụ tùng cần bảo dưỡng định kỳ."
+          class="flex-grow-1 my-auto"
+        >
+          <template #action>
+            <router-link :to="`/tra-cuu?brand=${garageData?.dong_co_model?.thuong_hieu_id}&engineType=${garageData?.dong_co_model?.loai_dong_co_id}&model=${garageData?.dong_co_model_id}&year=${garageData?.dong_co_model?.nam_san_xuat || ''}`" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
+              <i class="bi bi-search"></i>
+              <span>Tra cứu phụ tùng</span>
+            </router-link>
+          </template>
+        </JpmEmptyState>
 
         <!-- Grouped Parts -->
         <div v-else class="d-flex flex-column">
@@ -195,6 +198,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';

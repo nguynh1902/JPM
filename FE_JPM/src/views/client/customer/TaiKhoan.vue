@@ -112,13 +112,13 @@
       <div class="card-body px-4 py-3">
 
         <!-- Empty State -->
-        <div class="text-center py-5" v-if="addresses.length === 0">
-          <div class="empty-icon-wrap mx-auto mb-3">
-            <i class="bi bi-geo-alt"></i>
-          </div>
-          <h6 class="mb-1 tk-heading">Chưa có địa chỉ nào</h6>
-          <p class="text-muted small mb-0">Vui lòng thêm địa chỉ để nhận báo giá hoặc giao hàng thuận tiện nhất.</p>
-        </div>
+        <JpmEmptyState
+          v-if="addresses.length === 0"
+          variant="address"
+          title="Chưa có địa chỉ nào"
+          description="Vui lòng thêm địa chỉ để nhận báo giá hoặc giao hàng thuận tiện nhất."
+          :compact="true"
+        />
 
         <!-- List địa chỉ: Đồng bộ 100% kích thước & hình khối theo Vật tư thường mua -->
         <div class="d-flex flex-column gap-3" v-else>
@@ -274,6 +274,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 import { useAuthStore } from '../../../stores/authStore';
 
 import axiosClient from '../../../api/axiosClient';

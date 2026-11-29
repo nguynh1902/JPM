@@ -84,18 +84,19 @@
     </div>
 
     <!-- Empty State -->
-    <div class="lux-empty-state text-center py-5" v-else-if="displayedOrders.length === 0">
-      <div class="empty-icon-wrap mb-3">
-        <i class="bi bi-receipt"></i>
-      </div>
-      <h5 class="mb-2 order-empty-heading">Chưa có đơn hàng &amp; báo giá</h5>
-      <p class="text-muted mb-4 order-empty-desc">
-        Bạn chưa có đơn đặt hàng hoặc yêu cầu báo giá nào trong mục này.
-      </p>
-      <router-link to="/san-pham" class="btn btn-danger px-4 d-inline-flex align-items-center gap-2">
-        <i class="bi bi-cart3"></i>
-        <span>Khám phá sản phẩm</span>
-      </router-link>
+    <div class="lux-empty-state" v-else-if="displayedOrders.length === 0">
+      <JpmEmptyState
+        variant="orders"
+        title="Chưa có đơn hàng & báo giá"
+        description="Bạn chưa có đơn đặt hàng hoặc yêu cầu báo giá nào trong mục này."
+      >
+        <template #action>
+          <router-link to="/san-pham" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
+            <i class="bi bi-cart3"></i>
+            <span>Khám phá sản phẩm</span>
+          </router-link>
+        </template>
+      </JpmEmptyState>
     </div>
 
     <!-- DANH SÁCH THẺ ĐƠN HÀNG (GỌN GÀNG - ĐỦ NGHIỆP VỤ) -->
@@ -834,6 +835,7 @@
 
 <script setup>
 import { ref, computed, onBeforeUnmount, watch, inject } from "vue";
+import JpmEmptyState from "../../../components/common/JpmEmptyState.vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../../stores/authStore";
 import { useCartStore } from "../../../stores/cartStore";
