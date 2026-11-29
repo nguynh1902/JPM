@@ -1,21 +1,13 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y d-flex align-items-center justify-content-center">
-    <div class="card border-0 shadow-sm w-100" style="max-width: 580px;">
+    <div class="card border-0 shadow-sm w-100" style="max-width: 540px;">
       <div class="card-body text-center py-5 px-4">
-        <div class="portal-nf-art mx-auto mb-3" aria-hidden="true">
-          <img
-            src="/client/image/empty/not-found.jpg"
-            alt="Không tìm thấy trang quản trị 404"
-            class="portal-nf-img"
-          />
+        <div class="fw-bold text-primary mb-2" style="font-size: 4.25rem; line-height: 1; letter-spacing: -0.04em;">
+          404
         </div>
 
-        <span class="badge bg-label-primary fw-bold px-3 py-2 mb-3" style="font-size: 0.85rem; letter-spacing: 0.08em;">
-          LỖI 404 • CỔNG QUẢN TRỊ
-        </span>
-
         <h4 class="fw-bold text-dark mb-2">Không tìm thấy trang quản trị</h4>
-        <p class="text-muted small mx-auto mb-3" style="max-width: 430px; line-height: 1.6;">
+        <p class="text-muted small mx-auto mb-3" style="max-width: 420px; line-height: 1.6;">
           Đường dẫn bạn truy cập không tồn tại trong hệ thống Backoffice JPM Marine hoặc đã được di chuyển sang mục khác.
         </p>
 
@@ -51,16 +43,3 @@ const goBack = () => {
   }
 };
 </script>
-
-<style scoped>
-.portal-nf-art {
-  width: 132px;
-  height: 132px;
-}
-.portal-nf-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-}
-</style>

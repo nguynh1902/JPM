@@ -2,15 +2,6 @@
   <section class="jpm-not-found d-flex align-items-center justify-content-center py-5">
     <div class="container py-4">
       <div class="nf-card mx-auto text-center">
-        <!-- Minh họa La bàn hàng hải JPM Marine -->
-        <div class="nf-illustration mx-auto mb-3" aria-hidden="true">
-          <img
-            src="/client/image/empty/not-found.jpg"
-            alt="Không tìm thấy trang 404"
-            class="nf-illustration-img"
-          />
-        </div>
-
         <div class="nf-code fw-bold mb-2">404</div>
         <h1 class="nf-title mb-2">Không tìm thấy trang bạn yêu cầu</h1>
         <p class="nf-desc mx-auto mb-3">
@@ -68,28 +59,17 @@ const goBack = () => {
 }
 
 .nf-card {
-  max-width: 560px;
+  max-width: 540px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 2.75rem 2rem;
-  box-shadow: 0 4px 20px rgba(10, 17, 40, 0.05);
-}
-
-.nf-illustration {
-  width: 140px;
-  height: 140px;
-}
-.nf-illustration-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
+  padding: 3rem 2rem;
+  box-shadow: 0 4px 20px rgba(10, 17, 40, 0.04);
 }
 
 .nf-code {
   font-family: 'Roboto Mono', monospace;
-  font-size: clamp(2.8rem, 7vw, 3.75rem);
+  font-size: clamp(3.6rem, 9vw, 5.25rem);
   line-height: 1;
   letter-spacing: -0.04em;
   color: var(--jpm-color-red-marine, #F82249);
@@ -104,7 +84,7 @@ const goBack = () => {
 }
 
 .nf-desc {
-  max-width: 440px;
+  max-width: 430px;
   font-size: 0.9rem;
   color: #64748b;
   line-height: 1.6;

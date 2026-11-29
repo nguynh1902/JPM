@@ -4,15 +4,82 @@
     :class="compact ? 'jpm-empty-compact py-4' : 'py-5'"
   >
     <div class="jpm-empty-art mb-3" :class="{ 'is-compact': compact }" aria-hidden="true">
-      <img
-        v-if="!imgFailed"
-        :src="illustrationSrc"
-        :alt="title"
-        class="jpm-empty-img"
-        loading="lazy"
-        @error="imgFailed = true"
-      />
-      <i v-else class="bi jpm-empty-fallback-icon" :class="fallbackIconClass"></i>
+      <!-- GARAGE / ĐỘNG CƠ (Monochrome Slate Editorial Line-Art đồng bộ Giỏ hàng) -->
+      <svg v-if="variant === 'garage'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Nét chấm trang trí nhẹ kiểu giỏ hàng -->
+        <path d="M52 20C54 13 64 13 66 19C68 24 78 24 81 17" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="24" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="30" cy="65" r="1.5" fill="#CBD5E1" />
+        <path d="M27 33L23 29M33 28L31 23" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Thân khối động cơ tối giản -->
+        <rect x="33" y="34" width="60" height="44" rx="7" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M45 34V28C45 26.3 46.3 25 48 25H66C67.7 25 69 26.3 69 28V34" fill="#F8FAFC" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <!-- 3 rãnh tản nhiệt giống 3 vạch bên giỏ hàng -->
+        <path d="M45 47V65" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M57 47V65" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M69 47V65" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <!-- Thanh gắn bên trái & chân đế -->
+        <path d="M26 48H33M26 62H33" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <!-- Huy hiệu nhỏ góc phải (1 điểm nhấn màu duy nhất) -->
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
+      <!-- VẬT TƯ / PHỤ TÙNG TRỐNG -->
+      <svg v-else-if="variant === 'parts'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M54 20C57 12 69 12 72 19C75 25 84 24 87 18" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="25" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="31" cy="64" r="1.5" fill="#CBD5E1" />
+        <path d="M29 36L24 32M35 30L33 25" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Hộp phụ tùng mở tối giản -->
+        <path d="M36 42H90V78C90 81.3 87.3 84 84 84H42C38.7 84 36 81.3 36 78V42Z" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <path d="M36 42L44 30H82L90 42" fill="#F8FAFC" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <path d="M63 30V42" stroke="#CBD5E1" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M48 54V72" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M60 54V72" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M72 54V72" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
+      <!-- ĐƠN HÀNG & BÁO GIÁ TRỐNG -->
+      <svg v-else-if="variant === 'orders'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M56 17C59 11 71 11 74 18C76 23 85 22 88 16" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="28" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="33" cy="64" r="1.5" fill="#CBD5E1" />
+        <path d="M33 32L28 28M39 27L37 22" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Phiếu chứng từ tối giản -->
+        <path d="M40 26C40 23.2 42.2 21 45 21H81C83.8 21 86 23.2 86 26V84L79 79.5L72 84L65 79.5L58 84L51 79.5L44 84L40 81.5V26Z" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <path d="M51 36H75" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M51 47H75" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M51 57H69" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M51 67H63" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M28 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <circle cx="92" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M87.5 67.5L96.5 76.5M96.5 67.5L87.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
+      <!-- SỔ ĐỊA CHỈ TRỐNG -->
+      <svg v-else viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M54 18C57 12 69 12 72 18" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="28" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="33" cy="65" r="1.5" fill="#CBD5E1" />
+
+        <!-- Bản đồ gập & ghim đơn sắc thanh lịch -->
+        <path d="M36 44L53 38L73 44L90 38V77L73 83L53 77L36 83V44Z" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <path d="M53 38V77M73 44V83" stroke="#CBD5E1" stroke-width="1.8" />
+        <path d="M63 23C56.4 23 51 28.2 51 34.7C51 42.6 60.6 50 62.4 51.3C62.8 51.6 63.2 51.6 63.6 51.3C65.4 50 75 42.6 75 34.7C75 28.2 69.6 23 63 23Z" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <circle cx="63" cy="34.5" r="4" fill="#E58E26" />
+        <path d="M28 85H94" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+      </svg>
     </div>
 
     <h5 class="jpm-empty-title mb-2" :class="{ 'is-compact': compact }">{{ title }}</h5>
@@ -26,12 +93,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
-
-const props = defineProps({
+defineProps({
   variant: {
     type: String,
-    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'cart'
+    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address'
   },
   title: {
     type: String,
@@ -46,57 +111,29 @@ const props = defineProps({
     default: false,
   },
 });
-
-const imgFailed = ref(false);
-
-const IMAGE_MAP = {
-  garage: '/client/image/empty/garage.jpg',
-  parts: '/client/image/empty/parts.jpg',
-  orders: '/client/image/empty/orders.jpg',
-  address: '/client/image/empty/address.jpg',
-  cart: 'https://cdn-icons-png.flaticon.com/512/11329/11329060.png',
-};
-
-const ICON_MAP = {
-  garage: 'bi-tools',
-  parts: 'bi-box-seam',
-  orders: 'bi-receipt',
-  address: 'bi-geo-alt',
-  cart: 'bi-cart-x',
-};
-
-const illustrationSrc = computed(() => IMAGE_MAP[props.variant] || IMAGE_MAP.parts);
-const fallbackIconClass = computed(() => ICON_MAP[props.variant] || 'bi-inbox');
 </script>
 
 <style scoped>
 .jpm-empty-state {
-  min-height: 290px;
+  min-height: 280px;
 }
 .jpm-empty-compact {
-  min-height: 200px;
+  min-height: 190px;
 }
 .jpm-empty-art {
-  width: 126px;
-  height: 126px;
+  width: 132px;
+  height: 106px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .jpm-empty-art.is-compact {
-  width: 96px;
-  height: 96px;
+  width: 104px;
+  height: 84px;
 }
-.jpm-empty-img {
+.jpm-empty-art svg {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-  user-select: none;
-}
-.jpm-empty-fallback-icon {
-  font-size: 3.5rem;
-  color: #94a3b8;
 }
 .jpm-empty-title {
   font-family: var(--heading-font, var(--jpm-font-family));
