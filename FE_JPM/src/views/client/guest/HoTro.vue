@@ -261,19 +261,12 @@
 
         <div class="map-frame-card shadow-sm rounded-3 overflow-hidden border bg-white">
           <div class="map-info-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom">
-            <div class="d-flex align-items-center gap-2 min-w-0">
-              <i class="bi bi-pin-map-fill text-danger flex-shrink-0"></i>
-              <div class="small text-truncate">
-                <span class="fw-bold text-dark me-2">{{ activeBranch?.name || 'Trụ sở chính' }}</span>
-                <span class="text-muted">{{ activeBranch?.address || settings.company_address }}</span>
-                <a
-                  v-if="activeBranch?.hotline"
-                  :href="'tel:' + activeBranch.hotline.replace(/\s+/g, '')"
-                  class="text-decoration-none fw-medium ms-2 map-bar-phone"
-                >
-                  • {{ activeBranch.hotline }}
-                </a>
-              </div>
+            <div class="small text-truncate min-w-0">
+              <template v-if="branches.length > 1">
+                <span class="fw-semibold text-dark">{{ activeBranch?.name }}</span>
+                <span class="text-muted mx-2">—</span>
+              </template>
+              <span class="text-muted">{{ activeBranch?.address || settings.company_address }}</span>
             </div>
             <a
               :href="activeBranchDirectionsUrl"
@@ -1077,9 +1070,6 @@ textarea.contact-field-input {
 }
 .map-info-bar {
   background: #ffffff;
-}
-.map-bar-phone {
-  color: var(--jpm-color-navy-dark, #0A1128);
 }
 .btn-map-directions {
   font-size: 0.8rem;
