@@ -4,17 +4,11 @@
       <div class="nf-card mx-auto text-center">
         <!-- Minh họa La bàn hàng hải JPM Marine -->
         <div class="nf-illustration mx-auto mb-3" aria-hidden="true">
-          <svg viewBox="0 0 140 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="70" cy="56" r="46" fill="#F1F5F9" />
-            <circle cx="70" cy="56" r="34" fill="#FFFFFF" stroke="#0A1128" stroke-width="2.2" />
-            <circle cx="70" cy="56" r="27" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="3 4" />
-            <path d="M70 22V28M70 84V90M36 56H42M98 56H104" stroke="#0A1128" stroke-width="2" stroke-linecap="round" />
-            <path d="M84 42L64 50L56 70L76 62L84 42Z" fill="#FFF1F2" stroke="#F82249" stroke-width="2" stroke-linejoin="round" />
-            <path d="M84 42L64 50L76 62L84 42Z" fill="#F82249" />
-            <circle cx="70" cy="56" r="3.2" fill="#FFFFFF" stroke="#0A1128" stroke-width="1.8" />
-            <circle cx="114" cy="26" r="5" fill="#FEE2E2" />
-            <circle cx="24" cy="80" r="4" fill="#E2E8F0" />
-          </svg>
+          <img
+            src="/client/image/empty/not-found.jpg"
+            alt="Không tìm thấy trang 404"
+            class="nf-illustration-img"
+          />
         </div>
 
         <div class="nf-code fw-bold mb-2">404</div>
@@ -84,11 +78,13 @@ const goBack = () => {
 
 .nf-illustration {
   width: 140px;
-  height: 112px;
+  height: 140px;
 }
-.nf-illustration svg {
+.nf-illustration-img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 .nf-code {

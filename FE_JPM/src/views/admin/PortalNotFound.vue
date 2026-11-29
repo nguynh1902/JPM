@@ -3,17 +3,11 @@
     <div class="card border-0 shadow-sm w-100" style="max-width: 580px;">
       <div class="card-body text-center py-5 px-4">
         <div class="portal-nf-art mx-auto mb-3" aria-hidden="true">
-          <svg viewBox="0 0 140 108" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="70" cy="54" r="44" fill="#E8F7F9" />
-            <rect x="34" y="24" width="72" height="54" rx="8" fill="#FFFFFF" stroke="#566A7F" stroke-width="2" />
-            <path d="M34 38H106" stroke="#D9DEE3" stroke-width="2" />
-            <circle cx="44" cy="31" r="2.2" fill="#17A2B8" />
-            <circle cx="52" cy="31" r="2.2" fill="#A1ACB8" />
-            <circle cx="60" cy="31" r="2.2" fill="#D9DEE3" />
-            <path d="M56 54L64 62M64 54L56 62" stroke="#17A2B8" stroke-width="2.4" stroke-linecap="round" />
-            <path d="M76 54L84 62M84 54L76 62" stroke="#17A2B8" stroke-width="2.4" stroke-linecap="round" />
-            <path d="M58 70H82" stroke="#CBD5E1" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
+          <img
+            src="/client/image/empty/not-found.jpg"
+            alt="Không tìm thấy trang quản trị 404"
+            class="portal-nf-img"
+          />
         </div>
 
         <span class="badge bg-label-primary fw-bold px-3 py-2 mb-3" style="font-size: 0.85rem; letter-spacing: 0.08em;">
@@ -60,11 +54,13 @@ const goBack = () => {
 
 <style scoped>
 .portal-nf-art {
-  width: 140px;
-  height: 108px;
+  width: 132px;
+  height: 132px;
 }
-.portal-nf-art svg {
+.portal-nf-img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
 }
 </style>
