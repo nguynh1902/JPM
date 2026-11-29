@@ -1,7 +1,7 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-      <span class="text-muted fw-light">Nội Dung /</span> Quản Lý FAQ
+      <span class="text-muted fw-light">Nội Dung &amp; CMS /</span> FAQ
     </h4>
 
     <!-- Card danh sách -->

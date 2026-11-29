@@ -51,7 +51,7 @@ export default {
   data() {
     return {
       menuPs: null,
-      // Menu Backoffice Hợp nhất: Tự động phân quyền động theo Roles & Permissions
+      // Menu Backoffice Hợp nhất: Chuẩn thứ tự ERP doanh nghiệp (Tác vụ hằng ngày trên cùng -> Quản trị & Hệ thống cuối cùng)
       menus: [
         {
           title: "Dashboard",
@@ -60,23 +60,18 @@ export default {
           type: "item"
           // Không yêu cầu permission -> Mọi nhân sự nội bộ đều truy cập được
         },
+
+        // 1. KINH DOANH & KHÁCH HÀNG (Nhóm thao tác nhiều nhất mỗi ngày)
         {
-          title: "Hỗ Trợ Khách Hàng",
-          icon: "bx-support",
-          path: "/portal/ho-tro",
-          permissions: ["Xem Đơn hàng", "Duyệt Đơn hàng", "Sửa Đơn hàng", "Xem Khách hàng", "Xem Tin tức & CMS", "Soạn thảo Tin tức & CMS", "Cấu hình chung"],
-          type: "item"
-        },
-        {
-          title: "Cấu Hình Hệ Thống",
-          icon: "bx-cog",
-          path: "/portal/cau-hinh-he-thong",
-          permission: "Cấu hình chung",
-          type: "item"
-        },
-        {
-          title: "Quản Trị & Nhân Sự",
+          title: "Kinh Doanh & Khách Hàng",
           type: "header"
+        },
+        {
+          title: "Yêu Cầu & Đơn Khách",
+          icon: "bx-receipt",
+          path: "/portal/don-hang",
+          permission: "Xem Đơn hàng",
+          type: "item"
         },
         {
           title: "Khách Hàng",
@@ -86,26 +81,41 @@ export default {
           type: "item"
         },
         {
-          title: "Nhân Viên",
-          icon: "bx-user-pin",
-          path: "/portal/nhan-vien",
-          permission: "Quản lý Nhân sự",
+          title: "Hỗ Trợ Khách Hàng",
+          icon: "bx-support",
+          path: "/portal/ho-tro",
+          permissions: ["Xem Đơn hàng", "Duyệt Đơn hàng", "Sửa Đơn hàng", "Xem Khách hàng", "Xem Tin tức & CMS", "Soạn thảo Tin tức & CMS", "Cấu hình chung"],
+          type: "item"
+        },
+
+        // 2. QUẢN LÝ KHO
+        {
+          title: "Quản Lý Kho",
+          type: "header"
+        },
+        {
+          title: "Danh Sách Kho",
+          icon: "bx-store-alt",
+          path: "/portal/danh-sach-kho",
+          permission: "Quản lý Danh sách kho",
           type: "item"
         },
         {
-          title: "Phân Quyền",
-          icon: "bx-shield-quarter",
-          path: "/portal/phan-quyen",
-          permission: "Quản lý Vai trò",
+          title: "Tồn Kho",
+          icon: "bx-building-house",
+          path: "/portal/ton-kho",
+          permission: "Xem Tồn kho",
           type: "item"
         },
         {
-          title: "Lịch Sử Hoạt Động",
-          icon: "bx-history",
-          path: "/portal/lich-su-hoat-dong",
-          permissions: ["Cấu hình chung", "Quản lý Nhân sự", "Quản lý Vai trò"],
+          title: "Xuất / Nhập / Tồn",
+          icon: "bx-transfer-alt",
+          path: "/portal/the-kho",
+          permission: "Xem Thẻ kho",
           type: "item"
         },
+
+        // 3. ĐỘNG CƠ & PHỤ TÙNG (Giữ nguyên 100% thứ tự 7 trang từ tổng quát đến chi tiết)
         {
           title: "Động Cơ & Phụ Tùng",
           type: "header"
@@ -159,8 +169,10 @@ export default {
           permission: "Xem Phụ tùng",
           type: "item"
         },
+
+        // 4. CỬA HÀNG SẢN PHẨM
         {
-          title: "Cửa Hàng & Bán Hàng",
+          title: "Cửa Hàng Sản Phẩm",
           type: "header"
         },
         {
@@ -177,38 +189,8 @@ export default {
           permission: "Xem Sản phẩm",
           type: "item"
         },
-        {
-          title: "Kinh Doanh & Vận Hành",
-          type: "header"
-        },
-        {
-          title: "Yêu Cầu & Đơn Khách",
-          icon: "bx-receipt",
-          path: "/portal/don-hang",
-          permission: "Xem Đơn hàng",
-          type: "item"
-        },
-        {
-          title: "Danh Sách Kho",
-          icon: "bx-store-alt",
-          path: "/portal/danh-sach-kho",
-          permission: "Quản lý Danh sách kho",
-          type: "item"
-        },
-        {
-          title: "Tồn Kho",
-          icon: "bx-building-house",
-          path: "/portal/ton-kho",
-          permission: "Xem Tồn kho",
-          type: "item"
-        },
-        {
-          title: "Xuất / Nhập / Tồn",
-          icon: "bx-transfer-alt",
-          path: "/portal/the-kho",
-          permission: "Xem Thẻ kho",
-          type: "item"
-        },
+
+        // 5. NỘI DUNG & CMS
         {
           title: "Nội Dung & CMS",
           type: "header"
@@ -232,6 +214,40 @@ export default {
           icon: "bx-help-circle",
           path: "/portal/faq",
           permissions: ["Xem Tin tức & CMS", "Soạn thảo Tin tức & CMS", "Xóa Tin tức & CMS", "Cấu hình chung"],
+          type: "item"
+        },
+
+        // 6. QUẢN TRỊ & HỆ THỐNG (Ít dùng hằng ngày — chỉ Admin cấp cao)
+        {
+          title: "Quản Trị & Hệ Thống",
+          type: "header"
+        },
+        {
+          title: "Nhân Viên",
+          icon: "bx-user-pin",
+          path: "/portal/nhan-vien",
+          permission: "Quản lý Nhân sự",
+          type: "item"
+        },
+        {
+          title: "Phân Quyền",
+          icon: "bx-shield-quarter",
+          path: "/portal/phan-quyen",
+          permission: "Quản lý Vai trò",
+          type: "item"
+        },
+        {
+          title: "Cấu Hình Hệ Thống",
+          icon: "bx-cog",
+          path: "/portal/cau-hinh-he-thong",
+          permission: "Cấu hình chung",
+          type: "item"
+        },
+        {
+          title: "Lịch Sử Hoạt Động",
+          icon: "bx-history",
+          path: "/portal/lich-su-hoat-dong",
+          permissions: ["Cấu hình chung", "Quản lý Nhân sự", "Quản lý Vai trò"],
           type: "item"
         }
       ]

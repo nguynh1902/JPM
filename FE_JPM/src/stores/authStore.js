@@ -15,6 +15,7 @@ export const useAuthStore = defineStore("auth", {
     token: localStorage.getItem("auth_token") || null, // Token của Sanctum
     loading: false, // Trạng thái đang gọi API
     error: null, // Thông báo lỗi nếu có
+    errorCode: null, // Mã lỗi nghiệp vụ (PORTAL_LOGIN_REQUIRED, ACCOUNT_LOCKED...)
   }),
 
   getters: {
@@ -107,30 +108,82 @@ export const useAuthStore = defineStore("auth", {
 
   actions: {
     /**
-     * Hàm xử lý Gọi API Đăng Nhập
+     * Hàm xử lý Gọi API Đăng Nhập (hỗ trợ tách cổng client/portal và bước 2FA)
      */
     async login(payload) {
       this.loading = true;
       this.error = null;
+      this.errorCode = null;
 
       try {
-        const response = await axiosClient.post("/login", {
-          login_id: payload.login_id, 
-          password: payload.password
-        });
-        
+        const body = {
+          login_id: payload.login_id,
+          password: payload.password,
+        };
+        if (payload.login_channel) {
+          body.login_channel = payload.login_channel;
+        }
+        const response = await axiosClient.post("/login", body);
+
+        if (response.success && response.requires_2fa) {
+          return {
+            ok: true,
+            requires2fa: true,
+            challengeToken: response.data?.challenge_token || "",
+            maskedEmail: response.data?.masked_email || "",
+            expiresIn: response.data?.expires_in || 300,
+          };
+        }
+
         if (response.success) {
           const { token, user } = response.data;
           this.token = token;
           this.user = user;
           localStorage.setItem("auth_token", token);
           localStorage.setItem("auth_user", JSON.stringify(user));
-          
-          return true;
+
+          return { ok: true, requires2fa: false };
         }
+
+        return { ok: false, errorCode: response.error_code || null, message: response.message };
       } catch (err) {
-        this.error = err.response?.data?.message || "Đăng nhập thất bại, vui lòng thử lại!";
-        return false;
+        const errData = err.response?.data || {};
+        this.error = errData.message || "Đăng nhập thất bại, vui lòng thử lại!";
+        this.errorCode = errData.error_code || null;
+        return { ok: false, errorCode: this.errorCode, message: this.error };
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    /**
+     * Bước 2 đăng nhập khi tài khoản đã bật Xác thực 2 lớp (2FA)
+     */
+    async verifyTwoFactor(challengeToken, code) {
+      this.loading = true;
+      this.error = null;
+      this.errorCode = null;
+
+      try {
+        const response = await axiosClient.post("/login/2fa", {
+          challenge_token: challengeToken,
+          code,
+        });
+
+        if (response.success && response.data?.token && response.data?.user) {
+          const { token, user } = response.data;
+          this.token = token;
+          this.user = user;
+          localStorage.setItem("auth_token", token);
+          localStorage.setItem("auth_user", JSON.stringify(user));
+          return { ok: true };
+        }
+
+        this.error = response.message || "Xác thực 2 lớp thất bại.";
+        return { ok: false, message: this.error };
+      } catch (err) {
+        this.error = err.response?.data?.message || "Mã xác thực 2FA không chính xác.";
+        return { ok: false, message: this.error };
       } finally {
         this.loading = false;
       }
@@ -187,6 +240,7 @@ export const useAuthStore = defineStore("auth", {
      * Hàm xử lý Đăng Xuất
      */
     async logout() {
+      const wasPortalUser = this.isStaffOrAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/portal') || window.location.pathname.startsWith('/admin')));
       try {
         if (this.token) {
           await axiosClient.post("/logout");
@@ -200,7 +254,7 @@ export const useAuthStore = defineStore("auth", {
         localStorage.removeItem("auth_token");
         localStorage.removeItem("auth_user");
         localStorage.removeItem("jpm_cart");
-        window.location.href = "/dang-nhap"; // Đẩy về trang đăng nhập
+        window.location.href = wasPortalUser ? "/portal/login" : "/dang-nhap";
       }
     }
   }

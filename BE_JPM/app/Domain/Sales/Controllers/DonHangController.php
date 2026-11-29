@@ -441,6 +441,10 @@ class DonHangController extends Controller
 
             DB::commit();
 
+            // Tự động gửi Email Hóa Đơn Xác Nhận Cọc cho khách hàng
+            app(\App\Domain\Communication\Services\DocumentMailService::class)
+                ->sendInvoiceEmail($donHang, 'deposit_confirmed');
+
             return response()->json([
                 'success' => true,
                 'message' => 'Đã xác nhận nhận cọc ' . number_format($amount, 0, ',', '.') . ' đ thành công!',
@@ -694,6 +698,10 @@ class DonHangController extends Controller
             }
 
             DB::commit();
+
+            // Tự động gửi Email Hóa Đơn Hoàn Thành cho khách hàng
+            app(\App\Domain\Communication\Services\DocumentMailService::class)
+                ->sendInvoiceEmail($donHang, 'completed');
 
             return response()->json([
                 'success' => true,

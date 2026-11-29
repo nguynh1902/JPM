@@ -14,7 +14,7 @@
             <router-link class="nav-link active" :to="`${basePath}/ho-so`"><i class="bx bx-user me-1"></i> Hồ sơ</router-link>
           </li>
           <li class="nav-item">
-            <router-link class="nav-link" :to="`${basePath}/doi-mat-khau`"><i class="bx bx-lock-alt me-1"></i> Đổi mật khẩu</router-link>
+            <router-link class="nav-link" :to="`${basePath}/doi-mat-khau`"><i class="bx bx-shield-quarter me-1"></i> Bảo mật &amp; 2FA</router-link>
           </li>
         </ul>
         
@@ -189,7 +189,6 @@ const confirmLogout = async () => {
 
   if (result.isConfirmed) {
     await authStore.logout();
-    window.location.href = '/dang-nhap';
   }
 };
 
@@ -316,7 +315,6 @@ const deactivateAccountMutation = useMutation({
         confirmButtonColor: '#696cff'
       }).then(() => {
         authStore.logout();
-        window.location.href = '/dang-nhap';
       });
     }
   },

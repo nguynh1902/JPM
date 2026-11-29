@@ -38,9 +38,11 @@ axiosClient.interceptors.response.use(
       localStorage.removeItem("auth_token");
       localStorage.removeItem("auth_user");
       const path = window.location.pathname || "";
-      const isProtectedPath = path.startsWith("/portal") || path.startsWith("/admin") || path.startsWith("/tai-khoan") || path.startsWith("/garage") || path.startsWith("/lich-su");
-      if ((hadToken || isProtectedPath) && path !== "/dang-nhap") {
-        window.location.href = "/dang-nhap";
+      const isPortalPath = path.startsWith("/portal") || path.startsWith("/admin");
+      const isProtectedPath = isPortalPath || path.startsWith("/tai-khoan") || path.startsWith("/garage") || path.startsWith("/lich-su");
+      const isLoginPage = path === "/dang-nhap" || path === "/portal/login" || path === "/admin/login";
+      if ((hadToken || isProtectedPath) && !isLoginPage) {
+        window.location.href = isPortalPath ? "/portal/login" : "/dang-nhap";
       }
     }
     return Promise.reject(error);

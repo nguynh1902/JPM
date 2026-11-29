@@ -87,9 +87,42 @@
           <transition name="fade" mode="out-in">
             <!-- FORM ĐĂNG NHẬP -->
             <div v-if="activeForm === 'login'" key="login">
-              <h2 class="text-white mb-3 auth-heading">Đăng Nhập</h2>
-              <p class="mb-4 auth-subtext">Chưa có tài khoản? <a href="#" @click.prevent="switchToRegister" class="text-decoration-none ms-1" style="color: var(--jpm-color-red-marine, #F82249); font-weight: 600;">Đăng ký ngay</a>
+              <div
+                v-if="isPortalMode"
+                class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3"
+                style="background: rgba(23, 162, 184, 0.2); border: 1px solid rgba(23, 162, 184, 0.5); color: #7dd3fc; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.6px;"
+              >
+                <i class="bi bi-shield-lock-fill"></i>
+                <span>CỔNG QUẢN TRỊ NỘI BỘ</span>
+              </div>
+
+              <h2 class="text-white mb-3 auth-heading">
+                {{ isPortalMode ? 'Đăng Nhập Quản Trị' : 'Đăng Nhập' }}
+              </h2>
+
+              <p v-if="!isPortalMode" class="mb-4 auth-subtext">
+                Chưa có tài khoản?
+                <a href="#" @click.prevent="switchToRegister" class="text-decoration-none ms-1" style="color: var(--jpm-color-red-marine, #F82249); font-weight: 600;">Đăng ký ngay</a>
               </p>
+              <p v-else class="mb-4 auth-subtext">
+                Dành riêng cho Quản trị viên &amp; Nhân sự JPM Marine.
+              </p>
+
+              <!-- Cảnh báo định tuyến cổng khi nhầm cổng đăng nhập -->
+              <div
+                v-if="portalRedirectNotice"
+                class="p-3 rounded-3 mb-3"
+                style="background: rgba(248, 34, 73, 0.14); border: 1px solid rgba(248, 34, 73, 0.4); color: #fecdd3; font-size: 0.84rem;"
+              >
+                <div class="mb-2">{{ portalRedirectNotice.message }}</div>
+                <router-link
+                  :to="portalRedirectNotice.targetPath"
+                  class="btn btn-sm fw-semibold text-white px-3"
+                  style="background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);"
+                >
+                  {{ portalRedirectNotice.buttonLabel }} <i class="bi bi-arrow-right ms-1"></i>
+                </router-link>
+              </div>
 
               <form @submit.prevent="handleLogin">
                 <div class="mb-3">
@@ -115,8 +148,52 @@
 
                 <button type="submit" class="btn w-100 text-white fw-semibold hover-lift-btn auth-submit-btn" :disabled="isLoading">
                   <span v-if="isLoading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                  Đăng nhập
+                  {{ isPortalMode ? 'Đăng nhập vào Portal' : 'Đăng nhập' }}
                 </button>
+              </form>
+            </div>
+
+            <!-- BƯỚC 2: XÁC THỰC 2 LỚP (2FA OTP / MÃ DỰ PHÒNG) -->
+            <div v-else-if="activeForm === 'two_factor'" key="two_factor">
+              <div
+                class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3"
+                style="background: rgba(23, 162, 184, 0.2); border: 1px solid rgba(23, 162, 184, 0.5); color: #7dd3fc; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.6px;"
+              >
+                <i class="bi bi-shield-check"></i>
+                <span>XÁC THỰC 2 LỚP (2FA)</span>
+              </div>
+
+              <h2 class="text-white mb-2 auth-heading">Nhập Mã Bảo Mật</h2>
+              <p class="mb-4 auth-subtext">
+                Mở ứng dụng <strong>Google / Microsoft Authenticator</strong> cho tài khoản
+                <span class="text-white fw-semibold">{{ twoFactorState.maskedEmail }}</span> và nhập mã 6 chữ số (hoặc mã dự phòng dạng <code>XXXX-XXXX</code>).
+              </p>
+
+              <form @submit.prevent="handleVerifyTwoFactor">
+                <div class="mb-4">
+                  <label class="form-label text-white auth-label">Mã xác thực 6 số / Mã dự phòng</label>
+                  <input
+                    type="text"
+                    class="form-control minimal-input text-center fw-bold"
+                    style="letter-spacing: 0.28em; font-size: 1.2rem;"
+                    placeholder="000000"
+                    v-model="twoFactorState.code"
+                    autocomplete="one-time-code"
+                    maxlength="12"
+                    required
+                  />
+                </div>
+
+                <button type="submit" class="btn w-100 text-white fw-semibold hover-lift-btn auth-submit-btn mb-3" :disabled="isLoading">
+                  <span v-if="isLoading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Xác thực &amp; Đăng nhập
+                </button>
+
+                <div class="text-center">
+                  <a href="#" @click.prevent="cancelTwoFactor" class="text-white text-decoration-none small opacity-75">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại đăng nhập
+                  </a>
+                </div>
               </form>
             </div>
 
@@ -248,12 +325,18 @@ export default {
   name: 'XacThuc',
   data() {
     return {
-      activeForm: 'login', // 'login', 'register', 'forgot', 'reset'
+      activeForm: 'login', // 'login', 'two_factor', 'register', 'forgot', 'reset'
       localLoading: false,
       showPw: false,
       showRegPw: false,
-      
+      portalRedirectNotice: null,
+
       loginForm: { login_id: '', password: '' },
+      twoFactorState: {
+        challengeToken: '',
+        maskedEmail: '',
+        code: '',
+      },
       
       registerForm: {
         ho: '', ten: '', email: '', phone: '', so_dien_thoai: '', password: '', password_confirmation: '', mat_khau: '', mat_khau_confirmation: '', role: 'user'
@@ -272,6 +355,10 @@ export default {
     },
     isLoading() {
       return this.authStore.loading || this.localLoading;
+    },
+    isPortalMode() {
+      const path = this.$route.path || '';
+      return path === '/portal/login' || path === '/admin/login' || !!this.$route.meta?.portalAuth;
     }
   },
   watch: {
@@ -288,7 +375,8 @@ export default {
   methods: {
     syncFormFromRoute() {
       const path = this.$route.path || '';
-      if (path.includes('dang-ky')) {
+      this.portalRedirectNotice = null;
+      if (path.includes('dang-ky') && !this.isPortalMode) {
         this.activeForm = 'register';
       } else if (path.includes('quen-mat-khau')) {
         this.activeForm = 'forgot';
@@ -299,7 +387,13 @@ export default {
       }
       if (this.authStore) {
         this.authStore.error = null;
+        this.authStore.errorCode = null;
       }
+    },
+    cancelTwoFactor() {
+      this.twoFactorState = { challengeToken: '', maskedEmail: '', code: '' };
+      this.activeForm = 'login';
+      this.authStore.error = null;
     },
     switchToRegister() {
       this.authStore.error = null;
@@ -366,8 +460,24 @@ export default {
     },
     async handleLogin() {
       const authStore = useAuthStore();
-      const success = await authStore.login(this.loginForm);
-      if (success) {
+      this.portalRedirectNotice = null;
+
+      const result = await authStore.login({
+        ...this.loginForm,
+        login_channel: this.isPortalMode ? 'portal' : 'client',
+      });
+
+      if (result?.ok && result.requires2fa) {
+        this.twoFactorState = {
+          challengeToken: result.challengeToken,
+          maskedEmail: result.maskedEmail,
+          code: '',
+        };
+        this.activeForm = 'two_factor';
+        return;
+      }
+
+      if (result?.ok) {
         const cartStore = useCartStore();
         await cartStore.fetchFromCloud();
 
@@ -378,9 +488,48 @@ export default {
         } else {
           this.$router.push('/');
         }
+        return;
+      }
+
+      if (result?.errorCode === 'PORTAL_LOGIN_REQUIRED') {
+        this.portalRedirectNotice = {
+          message: result.message || 'Tài khoản Quản trị / Nhân sự vui lòng đăng nhập qua Cổng Quản Trị Nội Bộ.',
+          targetPath: '/portal/login',
+          buttonLabel: 'Mở Cổng Quản Trị',
+        };
+        return;
+      }
+
+      if (result?.errorCode === 'CLIENT_ACCOUNT_ON_PORTAL') {
+        this.portalRedirectNotice = {
+          message: result.message || 'Tài khoản Khách hàng không có quyền truy cập Cổng Quản Trị Nội Bộ.',
+          targetPath: '/dang-nhap',
+          buttonLabel: 'Về Cổng Khách Hàng',
+        };
+        return;
+      }
+
+      const msg = result?.message || authStore.error || "Đăng nhập thất bại, vui lòng kiểm tra lại thông tin!";
+      this.notify('error', msg);
+    },
+    async handleVerifyTwoFactor() {
+      const authStore = useAuthStore();
+      const result = await authStore.verifyTwoFactor(
+        this.twoFactorState.challengeToken,
+        this.twoFactorState.code
+      );
+
+      if (result?.ok) {
+        const cartStore = useCartStore();
+        await cartStore.fetchFromCloud();
+        this.notify('success', "Xác thực 2 lớp & Đăng nhập thành công!");
+        if (authStore.isStaffOrAdmin) {
+          this.$router.push('/portal/dashboard');
+        } else {
+          this.$router.push('/');
+        }
       } else {
-        const msg = authStore.error || "Đăng nhập thất bại, vui lòng kiểm tra lại thông tin!";
-        this.notify('error', msg);
+        this.notify('error', result?.message || "Mã xác thực 2FA không chính xác.");
       }
     },
     async handleRegister() {

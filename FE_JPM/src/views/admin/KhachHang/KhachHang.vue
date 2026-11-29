@@ -1,7 +1,7 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-      <span class="text-muted fw-light">Khách Hàng /</span> Danh Sách Khách Hàng
+      <span class="text-muted fw-light">Kinh Doanh &amp; Khách Hàng /</span> Danh Sách Khách Hàng
     </h4>
 
     <!-- Card danh sách -->

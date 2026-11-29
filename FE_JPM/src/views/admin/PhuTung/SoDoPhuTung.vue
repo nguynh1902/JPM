@@ -1,7 +1,7 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-      <span class="text-muted fw-light">Động cơ & Phương tiện /</span> Sơ Đồ Phụ Tùng 
+      <span class="text-muted fw-light">Động Cơ &amp; Phụ Tùng /</span> Sơ Đồ Phụ Tùng
     </h4>
 
     <!-- Card danh sách -->

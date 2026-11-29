@@ -2,12 +2,41 @@
 
 namespace App\Domain\IAM\Services;
 
+use App\Domain\IAM\Models\SystemLog;
 use App\Domain\IAM\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Exception;
 
 class AuthService
 {
+    private const MAX_FAILED_ATTEMPTS = 5;
+    private const LOCKOUT_MINUTES = 15;
+    private const TWO_FACTOR_CHALLENGE_TTL_SECONDS = 300; // 5 phút
+
+    public function __construct(
+        protected ?TotpService $totpService = null
+    ) {
+        $this->totpService = $totpService ?? new TotpService();
+    }
+
+    /**
+     * Kiểm tra user có phải nhân sự nội bộ (Admin / Staff) hay không.
+     */
+    public function isStaffOrAdminUser(User $user): bool
+    {
+        $roles = $user->getRoleNames();
+        if ($roles->isEmpty()) {
+            return false;
+        }
+        return $roles->contains(function ($roleName) {
+            $cur = mb_strtolower(trim((string) $roleName), 'UTF-8');
+            return $cur !== 'customer' && $cur !== 'khách hàng';
+        });
+    }
 
     /**
      * Handle user registration.
@@ -18,9 +47,8 @@ class AuthService
      */
     public function register(array $data): array
     {
-        \Illuminate\Support\Facades\DB::beginTransaction();
+        DB::beginTransaction();
         try {
-            // 1. Create User Account
             $user = User::create([
                 'name' => $data['ho'] . ' ' . $data['ten'],
                 'email' => $data['email'],
@@ -29,37 +57,34 @@ class AuthService
                 'status' => 1,
             ]);
 
-            // 2. Assign 'Customer' Role
             $user->assignRole('customer');
 
-            // 3. Create KhachHang Profile
             \App\Domain\IAM\Models\KhachHang::create([
                 'id_tai_khoan' => $user->id,
                 'ho_ten' => $user->name,
                 'so_dien_thoai' => $user->phone,
             ]);
 
-            // 4. Generate Token
-            $token = $user->createToken('auth_token')->plainTextToken;
+            $token = $user->createToken($this->buildTokenName('client'))->plainTextToken;
 
-            // 5. Update last login
             $user->last_login_at = now();
             $user->save();
 
-            \Illuminate\Support\Facades\DB::commit();
+            DB::commit();
 
             return [
                 'user' => $user,
                 'token' => $token
             ];
         } catch (Exception $e) {
-            \Illuminate\Support\Facades\DB::rollBack();
+            DB::rollBack();
             throw new Exception('Lỗi khi đăng ký tài khoản: ' . $e->getMessage(), 500);
         }
     }
 
     /**
-     * Handle user login.
+     * Handle user login (hỗ trợ tách cổng client/portal, khóa chống brute-force theo tài khoản,
+     * ghi Audit Log thất bại & bước thử thách 2FA chuẩn RFC 6238).
      *
      * @param array $credentials
      * @return array
@@ -67,71 +92,302 @@ class AuthService
      */
     public function login(array $credentials): array
     {
-        $user = User::where('email', $credentials['login_id'])
-            ->orWhere('phone', $credentials['login_id'])
+        $loginId = trim((string) ($credentials['login_id'] ?? ''));
+        $channel = $credentials['login_channel'] ?? null; // 'client' | 'portal' | null
+
+        $user = User::where('email', $loginId)
+            ->orWhere('phone', $loginId)
             ->first();
 
-        // Validate user existence and password
-        if (!$user || !Hash::check($credentials['password'], $user->password)) {
-            throw new Exception('Email hoặc mật khẩu không chính xác.', 401);
+        // 1. Kiểm tra khóa tạm theo tài khoản (chống dò mật khẩu đổi IP)
+        if ($user) {
+            $lockKey = $this->accountLockKey($user->id);
+            $lockedUntil = Cache::get($lockKey);
+            if ($lockedUntil && $lockedUntil > time()) {
+                $remainingMin = max(1, (int) ceil(($lockedUntil - time()) / 60));
+                $this->recordSecurityLog($user->id, 'LOGIN_LOCKED', "Từ chối đăng nhập do tài khoản đang tạm khóa ({$loginId})");
+                return [
+                    'status'     => 'rejected',
+                    'http_code'  => 423,
+                    'error_code' => 'ACCOUNT_LOCKED',
+                    'message'    => "Tài khoản tạm khóa bảo vệ do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau {$remainingMin} phút.",
+                ];
+            }
         }
 
-        // Validate account status
+        // 2. Xác thực tài khoản & mật khẩu
+        if (!$user || !Hash::check((string) ($credentials['password'] ?? ''), $user->password)) {
+            if ($user) {
+                $failKey = $this->accountFailKey($user->id);
+                $attempts = (int) Cache::get($failKey, 0) + 1;
+                Cache::put($failKey, $attempts, now()->addMinutes(self::LOCKOUT_MINUTES));
+
+                $this->recordSecurityLog(
+                    $user->id,
+                    'LOGIN_FAILED',
+                    "Sai mật khẩu lần {$attempts}/" . self::MAX_FAILED_ATTEMPTS . " qua cổng " . ($channel ?: 'default') . " ({$loginId})"
+                );
+
+                if ($attempts >= self::MAX_FAILED_ATTEMPTS) {
+                    Cache::put($this->accountLockKey($user->id), time() + (self::LOCKOUT_MINUTES * 60), now()->addMinutes(self::LOCKOUT_MINUTES));
+                    Cache::forget($failKey);
+                    return [
+                        'status'     => 'rejected',
+                        'http_code'  => 423,
+                        'error_code' => 'ACCOUNT_LOCKED',
+                        'message'    => 'Nhập sai mật khẩu quá 5 lần. Tài khoản đã được tạm khóa bảo vệ trong 15 phút.',
+                    ];
+                }
+            }
+            throw new Exception('Email/SĐT hoặc mật khẩu không chính xác.', 401);
+        }
+
+        // 3. Kiểm tra trạng thái tài khoản
         if ((int) $user->status !== 1) {
+            $this->recordSecurityLog($user->id, 'LOGIN_FAILED', "Tài khoản đang bị khóa cố đăng nhập ({$user->email})");
             throw new Exception('Tài khoản của bạn đã bị khóa hoặc chưa kích hoạt.', 403);
         }
 
-        // Chặn đăng nhập nếu toàn bộ vai trò được gán đều đang bị khóa (status = 0)
+        // 4. Chặn đăng nhập nếu toàn bộ vai trò được gán đều đang bị khóa
         $roles = $user->roles()->get();
         if ($roles->isNotEmpty() && !$roles->contains(fn($r) => (int) ($r->status ?? 1) === 1)) {
+            $this->recordSecurityLog($user->id, 'LOGIN_FAILED', "Tài khoản có vai trò bị khóa cố đăng nhập ({$user->email})");
             throw new Exception('Vai trò của bạn hiện đang bị tạm khóa. Vui lòng liên hệ Quản trị viên.', 403);
         }
 
-        // Xóa token cũ (không giữ nhiều token, tiết kiệm bộ nhớ DB)
+        // 5. Phân tách cổng đăng nhập chuẩn doanh nghiệp (Portal Nội Bộ vs Cổng Khách Hàng)
+        $isStaffOrAdmin = $this->isStaffOrAdminUser($user);
+
+        if ($channel === 'portal' && !$isStaffOrAdmin) {
+            $this->recordSecurityLog($user->id, 'LOGIN_PORTAL_DENIED', "Tài khoản khách hàng ({$user->email}) cố đăng nhập vào Cổng Quản Trị");
+            return [
+                'status'     => 'rejected',
+                'http_code'  => 403,
+                'error_code' => 'CLIENT_ACCOUNT_ON_PORTAL',
+                'message'    => 'Tài khoản Khách hàng không có quyền truy cập Cổng Quản Trị Nội Bộ. Vui lòng đăng nhập tại trang dành cho Khách hàng.',
+            ];
+        }
+
+        if ($channel === 'client' && $isStaffOrAdmin) {
+            $this->recordSecurityLog($user->id, 'LOGIN_PORTAL_DENIED', "Tài khoản nội bộ ({$user->email}) nhập vào cổng khách hàng — điều hướng sang /portal/login");
+            return [
+                'status'     => 'rejected',
+                'http_code'  => 403,
+                'error_code' => 'PORTAL_LOGIN_REQUIRED',
+                'message'    => 'Tài khoản Quản trị / Nhân sự vui lòng đăng nhập qua Cổng Quản Trị Nội Bộ.',
+            ];
+        }
+
+        // Mật khẩu đã đúng → xóa bộ đếm sai mật khẩu
+        Cache::forget($this->accountFailKey($user->id));
+
+        // 6. Kiểm tra Xác thực 2 lớp (2FA) nếu tài khoản đã kích hoạt
+        if (!empty($user->two_factor_confirmed_at) && !empty($user->two_factor_secret)) {
+            $challengeToken = Str::random(64);
+            Cache::put(
+                $this->twoFactorChallengeKey($challengeToken),
+                [
+                    'user_id'       => $user->id,
+                    'login_channel' => $channel ?: ($isStaffOrAdmin ? 'portal' : 'client'),
+                    'ip'            => request()->ip(),
+                    'attempts'      => 0,
+                ],
+                now()->addSeconds(self::TWO_FACTOR_CHALLENGE_TTL_SECONDS)
+            );
+
+            return [
+                'status'          => 'requires_2fa',
+                'challenge_token' => $challengeToken,
+                'masked_email'    => $this->maskEmail((string) $user->email),
+                'expires_in'      => self::TWO_FACTOR_CHALLENGE_TTL_SECONDS,
+            ];
+        }
+
+        return $this->issueAuthenticatedSession($user, $channel ?: ($isStaffOrAdmin ? 'portal' : 'client'));
+    }
+
+    /**
+     * Hoàn tất bước 2 của luồng đăng nhập 2FA (kiểm tra OTP 6 số hoặc Mã dự phòng).
+     */
+    public function verifyTwoFactorLogin(string $challengeToken, string $code): array
+    {
+        $cacheKey = $this->twoFactorChallengeKey($challengeToken);
+        $challenge = Cache::get($cacheKey);
+
+        if (!is_array($challenge) || empty($challenge['user_id'])) {
+            throw new Exception('Phiên xác thực 2FA đã hết hạn. Vui lòng đăng nhập lại.', 401);
+        }
+
+        $user = User::find($challenge['user_id']);
+        if (!$user || (int) $user->status !== 1 || empty($user->two_factor_secret)) {
+            Cache::forget($cacheKey);
+            throw new Exception('Tài khoản không hợp lệ hoặc đã bị khóa.', 403);
+        }
+
+        $verified = false;
+        $usedRecovery = false;
+
+        try {
+            $decryptedSecret = Crypt::decryptString($user->two_factor_secret);
+            if ($this->totpService->verifyCode($decryptedSecret, $code, 1)) {
+                $verified = true;
+            }
+        } catch (\Throwable $e) {
+            // Fall through to recovery code check
+        }
+
+        if (!$verified && !empty($user->two_factor_recovery_codes)) {
+            $hashedCodes = json_decode($user->two_factor_recovery_codes, true);
+            if (is_array($hashedCodes)) {
+                $remaining = $this->totpService->consumeRecoveryCode($hashedCodes, $code);
+                if ($remaining !== null) {
+                    $verified = true;
+                    $usedRecovery = true;
+                    $user->two_factor_recovery_codes = json_encode($remaining);
+                    $user->save();
+                }
+            }
+        }
+
+        if (!$verified) {
+            $attempts = ((int) ($challenge['attempts'] ?? 0)) + 1;
+            $this->recordSecurityLog(
+                $user->id,
+                'LOGIN_2FA_FAILED',
+                "Sai mã xác thực 2FA lần {$attempts}/5 ({$user->email}) — cảnh báo khả năng lộ mật khẩu"
+            );
+
+            if ($attempts >= 5) {
+                Cache::forget($cacheKey);
+                throw new Exception('Nhập sai mã xác thực 2FA quá 5 lần. Phiên đã bị hủy, vui lòng đăng nhập lại.', 429);
+            }
+
+            $challenge['attempts'] = $attempts;
+            Cache::put($cacheKey, $challenge, now()->addSeconds(self::TWO_FACTOR_CHALLENGE_TTL_SECONDS));
+            throw new Exception('Mã xác thực 2FA hoặc mã dự phòng không chính xác.', 422);
+        }
+
+        Cache::forget($cacheKey);
+
+        $channel = (string) ($challenge['login_channel'] ?? 'portal');
+        $extraNote = $usedRecovery ? ' [Dùng mã dự phòng 2FA]' : ' [Đã xác thực 2FA]';
+        return $this->issueAuthenticatedSession($user, $channel, $extraNote);
+    }
+
+    /**
+     * Cấp Sanctum Token, làm ấm cache role và ghi Audit Log đăng nhập thành công.
+     */
+    protected function issueAuthenticatedSession(User $user, string $channel = 'client', string $extraLog = ''): array
+    {
         // Mỗi người chỉ giữ tối đa 3 token gần nhất (multi-device hợp lý)
         $currentTokenCount = $user->tokens()->count();
         if ($currentTokenCount >= 3) {
             $user->tokens()->oldest()->limit($currentTokenCount - 2)->delete();
+            CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
         }
 
-        // Create API Token
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $token = $user->createToken($this->buildTokenName($channel))->plainTextToken;
 
-        // Cache user roles để không phải JOIN bảng permissions mỗi request
         try {
             $cacheKey = 'user_roles:' . $user->id;
-            \Illuminate\Support\Facades\Cache::put(
-                $cacheKey,
-                $user->getRoleNames()->toArray(),
-                now()->addHours(2)
-            );
+            Cache::put($cacheKey, $user->getRoleNames()->toArray(), now()->addHours(2));
         } catch (\Throwable $e) {
             // Silently ignore cache failure
         }
 
-        // Update last login timestamp (async: không block response)
-        \Illuminate\Support\Facades\DB::table('users')
+        DB::table('users')
             ->where('id', $user->id)
             ->update(['last_login_at' => now()]);
 
+        $portalLabel = $channel === 'portal' ? 'Cổng Quản Trị' : 'Cổng Khách Hàng';
+        $this->recordSecurityLog(
+            $user->id,
+            'LOGIN',
+            "Đăng nhập {$portalLabel} ({$user->email}){$extraLog}"
+        );
+
+        return [
+            'status' => 'authenticated',
+            'user'   => $user,
+            'token'  => $token,
+        ];
+    }
+
+    public function recordSecurityLog(?int $userId, string $action, string $description): void
+    {
         try {
-            \App\Domain\IAM\Models\SystemLog::create([
-                'user_id' => $user->id,
-                'action' => 'LOGIN',
-                'description' => 'Đăng nhập hệ thống (' . $user->email . ')',
-                'ip_address' => request()->ip(),
+            SystemLog::create([
+                'user_id'     => $userId,
+                'action'      => $action,
+                'description' => $description,
+                'ip_address'  => request()?->ip(),
             ]);
         } catch (\Throwable $e) {
             // Non-blocking audit log
         }
+    }
 
-        return [
-            'user'  => $user,
-            'token' => $token,
-        ];
+    private function buildTokenName(string $channel): string
+    {
+        $prefix = $channel === 'portal' ? 'Portal' : 'Client';
+        $ua = (string) (request()?->userAgent() ?? '');
+        $browser = 'Web';
+        if (stripos($ua, 'Edg') !== false) {
+            $browser = 'Edge';
+        } elseif (stripos($ua, 'Chrome') !== false) {
+            $browser = 'Chrome';
+        } elseif (stripos($ua, 'Firefox') !== false) {
+            $browser = 'Firefox';
+        } elseif (stripos($ua, 'Safari') !== false) {
+            $browser = 'Safari';
+        }
+
+        $os = '';
+        if (stripos($ua, 'Windows') !== false) {
+            $os = 'Windows';
+        } elseif (stripos($ua, 'Mac') !== false) {
+            $os = 'macOS';
+        } elseif (stripos($ua, 'Android') !== false) {
+            $os = 'Android';
+        } elseif (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPad') !== false) {
+            $os = 'iOS';
+        } elseif (stripos($ua, 'Linux') !== false) {
+            $os = 'Linux';
+        }
+
+        $ip = (string) (request()?->ip() ?? '');
+        $label = $os ? "{$prefix} • {$browser} ({$os})" : "{$prefix} • {$browser}";
+        if ($ip !== '') {
+            $label .= " • {$ip}";
+        }
+        return Str::limit($label, 120, '');
+    }
+
+    private function maskEmail(string $email): string
+    {
+        if (!str_contains($email, '@')) {
+            return $email;
+        }
+        [$local, $domain] = explode('@', $email, 2);
+        $len = strlen($local);
+        if ($len <= 2) {
+            return substr($local, 0, 1) . '***@' . $domain;
+        }
+        return substr($local, 0, 2) . str_repeat('*', min(5, max(2, $len - 2))) . '@' . $domain;
+    }
+
+    private function accountFailKey(int $userId): string
+    {
+        return "auth:login_fail:user:{$userId}";
+    }
+
+    private function accountLockKey(int $userId): string
+    {
+        return "auth:login_lock:user:{$userId}";
+    }
+
+    private function twoFactorChallengeKey(string $token): string
+    {
+        return "auth:2fa_challenge:" . hash('sha256', $token);
     }
 }
-
-
-
-

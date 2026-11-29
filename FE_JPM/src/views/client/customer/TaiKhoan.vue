@@ -47,6 +47,9 @@
                 required
                 class="tk-form-input"
               >
+              <div v-if="isEditingProfile" class="form-text mt-1" style="font-size: 11.5px;">
+                Dùng để đăng nhập (hoặc dùng SĐT) và mặc định nhận báo giá.
+              </div>
             </div>
           </div>
 
@@ -337,10 +340,21 @@ const updateProfileMutation = useMutation({
   onSuccess: (response) => {
     const updatedUser = response.user || response.data?.user || response;
     queryClient.setQueryData(['clientProfile'], updatedUser);
-    authStore.user = updatedUser;
-    localStorage.setItem('auth_user', JSON.stringify(authStore.user));
+    // Giữ nguyên roles & permissions của tài khoản khi đồng bộ lại authStore / localStorage
+    const mergedUser = {
+      ...(authStore.user || {}),
+      ...updatedUser,
+      roles: authStore.user?.roles || updatedUser?.roles,
+      permissions: authStore.user?.permissions || updatedUser?.permissions,
+    };
+    authStore.user = mergedUser;
+    localStorage.setItem('auth_user', JSON.stringify(mergedUser));
     isEditingProfile.value = false;
-    toaster.success("Cập nhật thông tin thành công!");
+    if (response?.email_changed) {
+      toaster.success("Đã đổi Email! Từ lần sau hãy đăng nhập bằng Email mới hoặc SĐT.");
+    } else {
+      toaster.success("Cập nhật thông tin thành công!");
+    }
   },
   onError: (error) => {
     if (error.response?.status === 422) {
@@ -356,16 +370,17 @@ const saveProfile = async () => {
   const emailChanged = profileForm.value.email !== profileData.value?.email;
 
   if (emailChanged) {
-    // Email bị đổi → bắt xác nhận mật khẩu trước khi lưu
+    // Email bị đổi → bắt xác nhận mật khẩu trước khi lưu và cảnh báo rõ luồng đăng nhập
     const result = await Swal.fire({
-      title: 'Xác nhận đổi Email',
-      html: `<p class="text-muted" style="font-size:14px;">Bạn đang thay đổi Email đăng nhập.<br>Nhập mật khẩu hiện tại để xác nhận.</p>`,
+      title: 'Xác nhận đổi Email đăng nhập',
+      html: `<p class="text-muted mb-0" style="font-size:13.5px; line-height:1.6;">Email mới <strong>${profileForm.value.email}</strong> sẽ được dùng để đăng nhập từ lần sau (bạn vẫn có thể đăng nhập bằng SĐT) và tự động đăng xuất các thiết bị khác.<br>Nhập mật khẩu hiện tại để xác nhận.</p>`,
       input: 'password',
       inputLabel: 'Mật khẩu hiện tại',
       inputPlaceholder: 'Nhập mật khẩu...',
       inputAttributes: { autocomplete: 'current-password' },
       showCancelButton: true,
-      confirmButtonText: 'Xác nhận',
+      confirmButtonColor: '#0A1128',
+      confirmButtonText: 'Xác nhận đổi Email',
       cancelButtonText: 'Hủy',
       inputValidator: (value) => {
         if (!value) return 'Vui lòng nhập mật khẩu!';

@@ -25,12 +25,33 @@ class AuthController extends Controller
     }
 
     /**
-     * API Login
+     * API Login (hỗ trợ tách cổng client/portal & bước thử thách 2FA)
      */
     public function login(LoginRequest $request)
     {
         try {
             $result = $this->authService->login($request->validated());
+
+            if (($result['status'] ?? null) === 'rejected') {
+                return response()->json([
+                    'success'    => false,
+                    'error_code' => $result['error_code'] ?? 'AUTH_REJECTED',
+                    'message'    => $result['message'] ?? 'Không thể đăng nhập.',
+                ], (int) ($result['http_code'] ?? 403));
+            }
+
+            if (($result['status'] ?? null) === 'requires_2fa') {
+                return response()->json([
+                    'success'      => true,
+                    'requires_2fa' => true,
+                    'message'      => 'Vui lòng nhập mã xác thực 2 lớp (2FA) từ ứng dụng Authenticator.',
+                    'data'         => [
+                        'challenge_token' => $result['challenge_token'],
+                        'masked_email'    => $result['masked_email'],
+                        'expires_in'      => $result['expires_in'],
+                    ],
+                ], 200);
+            }
 
             return response()->json([
                 'success' => true,
@@ -47,6 +68,46 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => $e->getMessage()
+            ], $statusCode);
+        }
+    }
+
+    /**
+     * Bước 2 đăng nhập khi tài khoản đã kích hoạt Xác thực 2 lớp (2FA)
+     */
+    public function verifyTwoFactorLogin(Request $request)
+    {
+        try {
+            $data = $request->validate([
+                'challenge_token' => 'required|string|min:32',
+                'code'            => 'required|string|min:6|max:16',
+            ], [
+                'challenge_token.required' => 'Phiên xác thực 2FA không hợp lệ.',
+                'code.required'            => 'Vui lòng nhập mã xác thực 6 số hoặc mã dự phòng.',
+            ]);
+
+            $result = $this->authService->verifyTwoFactorLogin($data['challenge_token'], $data['code']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Xác thực 2 lớp thành công',
+                'data'    => [
+                    'token' => $result['token'],
+                    'user'  => new UserResource($result['user']),
+                ],
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors'  => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            $code = (int) $e->getCode();
+            $statusCode = ($code >= 100 && $code <= 599) ? $code : 500;
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
             ], $statusCode);
         }
     }
@@ -104,15 +165,16 @@ class AuthController extends Controller
                     ]
                 );
 
-                // Gửi liên kết khôi phục qua Mail (hoặc log mailer ở môi trường dev)
+                // Gửi liên kết khôi phục qua Mail — dùng động SMTP & Email Công Ty trong Cấu Hình Hệ Thống
                 try {
+                    $mailService = app(\App\Domain\Communication\Services\DocumentMailService::class);
+                    $companyMail = $mailService->resolveCompanyMailContext();
                     $frontendUrl = rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/');
                     $resetUrl = $frontendUrl . '/dat-lai-mat-khau?token=' . urlencode($token) . '&email=' . urlencode($user->email);
-                    \Illuminate\Support\Facades\Mail::raw(
-                        "Chào {$user->name},\n\nBạn vừa yêu cầu đặt lại mật khẩu tại JPM Marine.\nNhấn vào liên kết sau (hiệu lực 60 phút):\n{$resetUrl}\n\nNếu không phải bạn yêu cầu, vui lòng bỏ qua email này.",
-                        function ($message) use ($user) {
-                            $message->to($user->email)->subject('JPM Marine — Khôi phục mật khẩu tài khoản');
-                        }
+                    $mailService->sendPlainEmail(
+                        (string) $user->email,
+                        "{$companyMail['name']} — Khôi phục mật khẩu tài khoản",
+                        "Chào {$user->name},\n\nBạn vừa yêu cầu đặt lại mật khẩu tại {$companyMail['name']}.\nNhấn vào liên kết sau (hiệu lực 60 phút):\n{$resetUrl}\n\nNếu không phải bạn yêu cầu, vui lòng bỏ qua email này."
                     );
                 } catch (\Throwable $mailErr) {
                     \Illuminate\Support\Facades\Log::warning('Password reset mail dispatch failed', [
@@ -432,5 +494,271 @@ class AuthController extends Controller
                 'message' => 'Lỗi khi đăng xuất.',
             ], 500);
         }
+    }
+
+    /**
+     * Tổng quan bảo mật tài khoản: trạng thái 2FA + danh sách phiên đăng nhập đang hoạt động
+     */
+    public function securityOverview(Request $request)
+    {
+        $user = $request->user();
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        $recoveryRemaining = 0;
+        if (!empty($user->two_factor_recovery_codes)) {
+            $decoded = json_decode($user->two_factor_recovery_codes, true);
+            $recoveryRemaining = is_array($decoded) ? count($decoded) : 0;
+        }
+
+        $sessions = $user->tokens()
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function ($token) use ($currentTokenId) {
+                return [
+                    'id'           => $token->id,
+                    'name'         => $token->name ?: 'Phiên đăng nhập web',
+                    'is_current'   => $currentTokenId && ((int) $token->id === (int) $currentTokenId),
+                    'last_used_at' => $token->last_used_at ? $token->last_used_at->toIso8601String() : null,
+                    'created_at'   => $token->created_at ? $token->created_at->toIso8601String() : null,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                'two_factor_enabled'      => !empty($user->two_factor_confirmed_at) && !empty($user->two_factor_secret),
+                'two_factor_confirmed_at' => $user->two_factor_confirmed_at ? $user->two_factor_confirmed_at->toIso8601String() : null,
+                'recovery_codes_count'    => $recoveryRemaining,
+                'sessions'                => $sessions,
+            ],
+        ], 200);
+    }
+
+    /**
+     * Bước 1 bật 2FA: sinh khóa bí mật tạm (lưu Cache 10 phút) & trả về otpauth URI tạo mã QR offline
+     */
+    public function setupTwoFactor(Request $request)
+    {
+        $user = $request->user();
+        $totp = app(\App\Domain\IAM\Services\TotpService::class);
+        $secret = $totp->generateSecret(32);
+
+        \Illuminate\Support\Facades\Cache::put(
+            "auth:2fa_setup:user:{$user->id}",
+            \Illuminate\Support\Facades\Crypt::encryptString($secret),
+            now()->addMinutes(10)
+        );
+
+        $otpAuthUri = $totp->getOtpAuthUri('JPM Marine Portal', (string) $user->email, $secret);
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                'otpauth_uri' => $otpAuthUri,
+                'manual_key'  => trim(chunk_split($secret, 4, ' ')),
+            ],
+        ], 200);
+    }
+
+    /**
+     * Bước 2 bật 2FA: xác thực mã OTP 6 số đầu tiên, lưu DB & phát 8 mã dự phòng 1 lần duy nhất
+     */
+    public function confirmTwoFactor(Request $request)
+    {
+        try {
+            $data = $request->validate([
+                'code' => 'required|string|min:6|max:10',
+            ], [
+                'code.required' => 'Vui lòng nhập mã xác thực 6 chữ số từ ứng dụng Authenticator.',
+            ]);
+
+            $user = $request->user();
+            $setupKey = "auth:2fa_setup:user:{$user->id}";
+            $encryptedPending = \Illuminate\Support\Facades\Cache::get($setupKey);
+
+            if (!$encryptedPending) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Phiên thiết lập 2FA đã hết hạn. Vui lòng tạo lại mã QR.',
+                ], 422);
+            }
+
+            $secret = \Illuminate\Support\Facades\Crypt::decryptString($encryptedPending);
+            $totp = app(\App\Domain\IAM\Services\TotpService::class);
+
+            if (!$totp->verifyCode($secret, $data['code'], 1)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mã 6 số chưa chính xác. Vui lòng kiểm tra lại đồng hồ điện thoại và nhập mã mới nhất.',
+                ], 422);
+            }
+
+            $recovery = $totp->generateRecoveryCodes(8);
+
+            $user->two_factor_secret = \Illuminate\Support\Facades\Crypt::encryptString($secret);
+            $user->two_factor_recovery_codes = json_encode($recovery['hashed']);
+            $user->two_factor_confirmed_at = now();
+            $user->save();
+
+            \Illuminate\Support\Facades\Cache::forget($setupKey);
+
+            // Thu hồi các thiết bị khác để buộc đăng nhập lại bằng 2FA
+            $currentTokenId = $user->currentAccessToken()?->id;
+            if ($currentTokenId) {
+                $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+                \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            }
+
+            $this->authService->recordSecurityLog($user->id, '2FA_ENABLED', "Đã bật xác thực 2 lớp (2FA) cho tài khoản {$user->email}");
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Kích hoạt xác thực 2 lớp (2FA) thành công!',
+                'data'    => [
+                    'recovery_codes' => $recovery['plain'],
+                    'user'           => new UserResource($user),
+                ],
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors'  => $e->errors(),
+            ], 422);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể kích hoạt 2FA lúc này: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Tắt 2FA: bắt buộc nhập đúng Mật khẩu hiện tại + Mã OTP 6 số (hoặc mã dự phòng)
+     */
+    public function disableTwoFactor(Request $request)
+    {
+        try {
+            $data = $request->validate([
+                'current_password' => 'required|string',
+                'code'             => 'required|string|min:6|max:16',
+            ], [
+                'current_password.required' => 'Vui lòng nhập mật khẩu hiện tại.',
+                'code.required'             => 'Vui lòng nhập mã 2FA hiện tại hoặc mã dự phòng.',
+            ]);
+
+            $user = $request->user();
+            if (!Hash::check($data['current_password'], $user->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mật khẩu hiện tại không chính xác.',
+                ], 422);
+            }
+
+            if (empty($user->two_factor_secret) || empty($user->two_factor_confirmed_at)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tài khoản hiện chưa bật xác thực 2 lớp.',
+                ], 422);
+            }
+
+            $totp = app(\App\Domain\IAM\Services\TotpService::class);
+            $secret = \Illuminate\Support\Facades\Crypt::decryptString($user->two_factor_secret);
+            $verified = $totp->verifyCode($secret, $data['code'], 1);
+
+            if (!$verified && !empty($user->two_factor_recovery_codes)) {
+                $hashedCodes = json_decode($user->two_factor_recovery_codes, true);
+                if (is_array($hashedCodes) && $totp->consumeRecoveryCode($hashedCodes, $data['code']) !== null) {
+                    $verified = true;
+                }
+            }
+
+            if (!$verified) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mã 2FA hoặc mã dự phòng không chính xác.',
+                ], 422);
+            }
+
+            $user->two_factor_secret = null;
+            $user->two_factor_recovery_codes = null;
+            $user->two_factor_confirmed_at = null;
+            $user->save();
+
+            $this->authService->recordSecurityLog($user->id, '2FA_DISABLED', "Đã tắt xác thực 2 lớp (2FA) cho tài khoản {$user->email}");
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã tắt xác thực 2 lớp (2FA).',
+                'data'    => [
+                    'user' => new UserResource($user),
+                ],
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors'  => $e->errors(),
+            ], 422);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể tắt 2FA lúc này.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Thu hồi 1 phiên đăng nhập cụ thể
+     */
+    public function revokeSession(Request $request, $tokenId)
+    {
+        $user = $request->user();
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        if ($currentTokenId && (int) $tokenId === (int) $currentTokenId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể thu hồi phiên hiện tại tại đây. Hãy dùng nút Đăng xuất.',
+            ], 422);
+        }
+
+        $deleted = $user->tokens()->where('id', $tokenId)->delete();
+        if ($deleted) {
+            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            $this->authService->recordSecurityLog($user->id, 'SESSIONS_REVOKED', "Thu hồi phiên đăng nhập #{$tokenId} ({$user->email})");
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Đã thu hồi phiên đăng nhập.',
+        ], 200);
+    }
+
+    /**
+     * Đăng xuất tất cả các thiết bị khác (giữ lại phiên hiện tại)
+     */
+    public function revokeOtherSessions(Request $request)
+    {
+        $user = $request->user();
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        $query = $user->tokens();
+        if ($currentTokenId) {
+            $query->where('id', '!=', $currentTokenId);
+        }
+        $count = $query->delete();
+
+        if ($count > 0) {
+            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            $this->authService->recordSecurityLog($user->id, 'SESSIONS_REVOKED', "Đăng xuất {$count} thiết bị khác ({$user->email})");
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $count > 0 ? "Đã đăng xuất {$count} thiết bị khác." : 'Không có thiết bị nào khác đang đăng nhập.',
+        ], 200);
     }
 }

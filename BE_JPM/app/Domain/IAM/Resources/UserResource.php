@@ -21,6 +21,7 @@ class UserResource extends JsonResource
             'avatar' => $this->avatar,
             'phone' => $this->phone,
             'status' => $this->status,
+            'two_factor_enabled' => !empty($this->two_factor_confirmed_at) && !empty($this->two_factor_secret),
             'roles' => $this->getRoleNames(),
             'permissions' => $this->getAllPermissions()->pluck('name'),
         ];

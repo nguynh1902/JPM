@@ -138,4 +138,43 @@ class CauHinhController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * API gửi email kiểm thử thật (Phiếu Báo Giá mẫu) dùng cấu hình Gmail/SMTP miễn phí trong Cấu Hình Hệ Thống.
+     */
+    public function testEmail(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'to_email' => 'required|email|max:255',
+        ], [
+            'to_email.required' => 'Vui lòng nhập địa chỉ email nhận thư kiểm thử.',
+            'to_email.email'    => 'Địa chỉ email nhận thư kiểm thử không hợp lệ.',
+        ]);
+
+        try {
+            $result = app(\App\Domain\Communication\Services\DocumentMailService::class)
+                ->sendTestEmail(trim($data['to_email']));
+
+            return response()->json([
+                'success' => true,
+                'message' => "Đã gửi email kiểm thử thành công tới {$result['to']} (từ {$result['from']}). Vui lòng kiểm tra hộp thư!",
+                'data'    => $result,
+            ], 200);
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (\Throwable $e) {
+            $rawMsg = $e->getMessage();
+            $friendly = str_contains($rawMsg, '535') || stripos($rawMsg, 'Username and Password not accepted') !== false
+                ? 'Sai Email Gmail hoặc Mật khẩu ứng dụng (App Password). Hãy đảm bảo Gmail đã bật Xác minh 2 bước và nhập đúng Mật khẩu ứng dụng 16 ký tự.'
+                : 'Gửi email kiểm thử thất bại: ' . $rawMsg;
+
+            return response()->json([
+                'success' => false,
+                'message' => $friendly,
+            ], 422);
+        }
+    }
 }

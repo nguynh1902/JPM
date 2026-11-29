@@ -1,7 +1,7 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-      <span class="text-muted fw-light">Dữ Liệu Nền Tảng /</span> Model Động Cơ
+      <span class="text-muted fw-light">Động Cơ &amp; Phụ Tùng /</span> Model Động Cơ
     </h4>
 
 

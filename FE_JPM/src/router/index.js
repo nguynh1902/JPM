@@ -124,11 +124,18 @@ const routes = [
     ]
   },
 
-  // AUTHENTICATION
+  // AUTHENTICATION (Cổng Khách hàng & Cổng Quản Trị Nội Bộ tách biệt)
   {
     path: "/dang-nhap",
     component: () => import("../views/auth/XacThuc.vue"),
     meta: { layout: "auth" },
+  },
+  {
+    path: "/portal/login",
+    alias: ["/admin/login"],
+    name: "PortalLogin",
+    component: () => import("../views/auth/XacThuc.vue"),
+    meta: { layout: "auth", portalAuth: true },
   },
   {
     path: "/dang-ky",
@@ -474,7 +481,7 @@ router.beforeEach((to, from, next) => {
   }
 
   // Chặn các trang Auth nếu đã đăng nhập rồi: Nhân sự vào Portal Dashboard, Khách vào Trang chủ
-  const authGuestPaths = ["/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-lai-mat-khau"];
+  const authGuestPaths = ["/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-lai-mat-khau", "/portal/login", "/admin/login"];
   if (authGuestPaths.includes(to.path) && authStore.isLoggedIn) {
     if (authStore.isStaffOrAdmin) return next("/portal/dashboard");
     return next("/");
@@ -483,7 +490,10 @@ router.beforeEach((to, from, next) => {
   // Kiểm tra Route có yêu cầu Auth không
   if (to.meta.requiresAuth) {
     if (!authStore.isLoggedIn) {
-      // Chưa đăng nhập, đẩy về trang đăng nhập
+      // Chưa đăng nhập: đẩy về đúng cổng (Portal -> /portal/login, Client -> /dang-nhap)
+      if (to.path.startsWith('/portal') || to.path.startsWith('/admin') || to.path.startsWith('/staff')) {
+        return next("/portal/login");
+      }
       return next("/dang-nhap");
     }
 

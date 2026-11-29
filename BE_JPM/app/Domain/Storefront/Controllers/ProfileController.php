@@ -68,8 +68,22 @@ class ProfileController extends Controller
                 $user->khachHang->save();
             }
 
+            // Nếu đổi Email đăng nhập: thu hồi các phiên đăng nhập khác (giữ lại phiên hiện tại để UX mượt)
+            if ($emailChanged) {
+                $currentTokenId = $user->currentAccessToken()?->id;
+                if ($currentTokenId) {
+                    $user->tokens()->where('id', '!=', $currentTokenId)->delete();
+                }
+            }
+
             DB::commit();
-            return response()->json(['message' => 'Cập nhật thông tin thành công.', 'user' => $user->load('khachHang')]);
+            return response()->json([
+                'message'       => $emailChanged
+                    ? 'Cập nhật thông tin và Email đăng nhập thành công.'
+                    : 'Cập nhật thông tin thành công.',
+                'email_changed' => $emailChanged,
+                'user'          => $user->load('khachHang'),
+            ]);
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Update Profile Error: ' . $e->getMessage());

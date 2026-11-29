@@ -31,6 +31,65 @@ class YeuCauBaoGiaController extends Controller
             return str_contains($name, 'đại lý') || str_contains($name, 'b2b');
         });
     }
+
+    /**
+     * Tự động loại bỏ các phụ tùng/sản phẩm vừa gửi báo giá hoặc đặt đơn khỏi giỏ hàng cloud của user
+     * trong cùng transaction để tránh trường hợp tải lại trang bị đồng bộ ngược lại sản phẩm cũ.
+     */
+    private function removeSubmittedItemsFromUserCart(?int $userId, array $submittedItems): void
+    {
+        if (!$userId || empty($submittedItems)) {
+            return;
+        }
+
+        $user = User::find($userId);
+        if (!$user || empty($user->cart_data)) {
+            return;
+        }
+
+        $cloudCart = json_decode($user->cart_data, true);
+        if (!is_array($cloudCart) || empty($cloudCart)) {
+            return;
+        }
+
+        $submittedKeys = [];
+        $submittedCodesWithoutModel = [];
+        foreach ($submittedItems as $item) {
+            $code = trim((string) ($item['ma_phu_tung'] ?? $item['ma_san_pham'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $model = trim((string) ($item['model_may'] ?? $item['engine_model'] ?? ''));
+            $submittedKeys["{$code}::{$model}"] = true;
+            if ($model === '') {
+                $submittedCodesWithoutModel[$code] = true;
+            }
+        }
+
+        if (empty($submittedKeys)) {
+            return;
+        }
+
+        $remaining = array_values(array_filter($cloudCart, function ($cartItem) use ($submittedKeys, $submittedCodesWithoutModel) {
+            if (!is_array($cartItem)) {
+                return false;
+            }
+            $code = trim((string) ($cartItem['ma_phu_tung'] ?? $cartItem['ma_san_pham'] ?? ''));
+            $model = trim((string) ($cartItem['model_may'] ?? ''));
+            if (isset($submittedKeys["{$code}::{$model}"])) {
+                return false;
+            }
+            if ($model === '' && isset($submittedCodesWithoutModel[$code])) {
+                return false;
+            }
+            return true;
+        }));
+
+        if (count($remaining) !== count($cloudCart)) {
+            $user->cart_data = json_encode($remaining);
+            $user->save();
+        }
+    }
     /**
      * API gửi yêu cầu báo giá hoặc tạo đơn trực tiếp từ Client (Public & Guest & Member)
      */
@@ -375,6 +434,9 @@ class YeuCauBaoGiaController extends Controller
                 $responseCode = $maCode;
             }
 
+            // Tự động dọn các sản phẩm vừa gửi khỏi giỏ hàng cloud của user ngay trong DB transaction
+            $this->removeSubmittedItemsFromUserCart($verifiedUserId, (array) $request->input('chi_tiet', []));
+
             DB::commit();
 
             $resBody = [
@@ -494,6 +556,7 @@ class YeuCauBaoGiaController extends Controller
         DB::beginTransaction();
         try {
             $quote = YeuCauBaoGia::with('chiTiet')->findOrFail($id);
+            $previousStatus = (int) $quote->trang_thai;
 
             $freightCollect = (bool) $request->input('freight_collect', $request->input('khach_tu_tra_cuoc', $quote->khach_tu_tra_cuoc));
             $shippingFee = $freightCollect ? 0 : max(0, (float) $request->input('shipping_fee', $request->input('phi_van_chuyen', $quote->phi_van_chuyen)));
@@ -615,10 +678,17 @@ class YeuCauBaoGiaController extends Controller
 
             DB::commit();
 
+            $freshQuote = $quote->fresh('chiTiet');
+
+            // Khi Admin chuyển báo giá từ Chờ báo giá (0) sang Đã báo giá (1) -> gửi Email Phiếu Báo Giá cho khách
+            if ($previousStatus < 1 && (int) $freshQuote->trang_thai === 1) {
+                app(\App\Domain\Communication\Services\DocumentMailService::class)->sendQuoteEmail($freshQuote);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Cập nhật báo giá thành công',
-                'data'    => $quote->fresh('chiTiet')
+                'data'    => $freshQuote
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1129,7 +1199,7 @@ class YeuCauBaoGiaController extends Controller
                 ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
                 ->first();
             if (!$existingOrder) {
-                $this->createOrderFromQuote($quote, [
+                $existingOrder = $this->createOrderFromQuote($quote, [
                     'da_thu' => $amount,
                     'trang_thai' => 1,
                     'trang_thai_thanh_toan' => 1,
@@ -1152,6 +1222,12 @@ class YeuCauBaoGiaController extends Controller
             }
 
             DB::commit();
+
+            // Tự động gửi Email Hóa Đơn Xác Nhận Cọc cho khách hàng
+            if ($existingOrder) {
+                app(\App\Domain\Communication\Services\DocumentMailService::class)
+                    ->sendInvoiceEmail($existingOrder, 'deposit_confirmed');
+            }
 
             return response()->json([
                 'success' => true,
@@ -1198,6 +1274,12 @@ class YeuCauBaoGiaController extends Controller
             }
 
             DB::commit();
+
+            // Tự động gửi Email Hóa Đơn Hoàn Thành cho khách hàng
+            if ($linkedOrder) {
+                app(\App\Domain\Communication\Services\DocumentMailService::class)
+                    ->sendInvoiceEmail($linkedOrder, 'completed');
+            }
 
             return response()->json([
                 'success' => true,

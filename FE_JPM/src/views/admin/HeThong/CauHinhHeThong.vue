@@ -3,7 +3,7 @@
     <!-- Header & Thanh thao tác đồng bộ chuẩn chiều cao mọi trang Admin (py-3 + mb-4) -->
     <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-center gap-2 mb-4 cau-hinh-header">
       <h4 class="fw-bold py-3 mb-0">
-        <span class="text-muted fw-light">Hệ Thống /</span> Cấu Hình Hệ Thống
+        <span class="text-muted fw-light">Quản Trị &amp; Hệ Thống /</span> Cấu Hình Hệ Thống
       </h4>
 
       <div
@@ -378,6 +378,144 @@
                     placeholder="https://tiktok.com/@..."
                     v-model="formData.social_tiktok"
                   />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gửi Email Tự Động (Gmail SMTP — Miễn Phí 100%) -->
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div>
+                <h5 class="mb-0 fw-bold text-dark">Gửi Email Tự Động (Báo Giá &amp; Hóa Đơn)</h5>
+                <small class="text-muted">Kết nối trực tiếp Gmail miễn phí (tối đa ~500 mail/ngày) — tự động gửi Phiếu Báo Giá &amp; Hóa Đơn cho khách.</small>
+              </div>
+              <div class="d-flex align-items-center gap-3">
+                <span
+                  class="badge fw-semibold px-2 py-2"
+                  :class="formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'bg-label-primary' : (formData.smtp_enabled === '1' ? 'bg-label-warning' : 'bg-label-secondary')"
+                >
+                  {{ formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'Đang hoạt động' : (formData.smtp_enabled === '1' ? 'Thiếu App Password' : 'Đang tắt') }}
+                </span>
+                <div class="form-check form-switch mb-0">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="smtp_enabled_switch"
+                    :checked="formData.smtp_enabled === '1'"
+                    @change="formData.smtp_enabled = $event.target.checked ? '1' : '0'"
+                    style="cursor: pointer;"
+                  />
+                  <label class="form-check-label fw-semibold text-dark small" for="smtp_enabled_switch">Bật gửi mail</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body pt-4">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="smtp_username" class="form-label fw-medium text-dark">
+                    Tài Khoản Gmail Gửi Mail
+                  </label>
+                  <input
+                    type="email"
+                    id="smtp_username"
+                    class="form-control"
+                    :placeholder="formData.company_email || 'tauthuyennhatbanjpvn@gmail.com'"
+                    v-model="formData.smtp_username"
+                  />
+                  <div class="form-text">Để trống sẽ tự dùng <strong>Email Liên Hệ</strong> ({{ formData.company_email || 'chưa nhập' }}).</div>
+                </div>
+
+                <div class="col-md-6">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <label for="smtp_password" class="form-label fw-medium text-dark mb-1">
+                      Mật Khẩu Ứng Dụng Gmail (App Password)
+                    </label>
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="small text-primary text-decoration-none"
+                    >
+                      Lấy App Password miễn phí <i class="bx bx-link-external"></i>
+                    </a>
+                  </div>
+                  <div class="input-group input-group-merge">
+                    <input
+                      :type="showSmtpPassword ? 'text' : 'password'"
+                      id="smtp_password"
+                      class="form-control font-monospace"
+                      :placeholder="smtpPasswordConfigured ? 'Đã lưu an toàn (để trống nếu giữ nguyên)' : 'Nhập 16 ký tự App Password của Google...'"
+                      v-model="formData.smtp_password"
+                      autocomplete="new-password"
+                    />
+                    <span class="input-group-text cursor-pointer" @click="showSmtpPassword = !showSmtpPassword">
+                      <i class="bx" :class="showSmtpPassword ? 'bx-show' : 'bx-hide'"></i>
+                    </span>
+                  </div>
+                  <div class="form-text">
+                    Bật Xác minh 2 bước trên Gmail → tạo App Password 16 ký tự và dán vào đây (tự mã hóa AES-256).
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tùy chọn nâng cao SMTP (Mặc định sẵn Gmail miễn phí) -->
+              <div class="mt-3">
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 text-decoration-none text-muted"
+                  @click="showAdvancedSmtp = !showAdvancedSmtp"
+                >
+                  <i class="bx me-1" :class="showAdvancedSmtp ? 'bx-chevron-up' : 'bx-chevron-down'"></i>
+                  Cấu hình máy chủ nâng cao (Mặc định: Gmail <code>smtp.gmail.com:587</code>)
+                </button>
+
+                <div v-if="showAdvancedSmtp" class="row g-3 mt-1 pt-2 border-top">
+                  <div class="col-md-5">
+                    <label for="smtp_host" class="form-label small fw-medium text-dark">Máy chủ SMTP (Host)</label>
+                    <input type="text" id="smtp_host" class="form-control form-control-sm" placeholder="smtp.gmail.com" v-model="formData.smtp_host" />
+                  </div>
+                  <div class="col-md-3">
+                    <label for="smtp_port" class="form-label small fw-medium text-dark">Cổng (Port)</label>
+                    <input type="number" id="smtp_port" class="form-control form-control-sm" placeholder="587" v-model="formData.smtp_port" />
+                  </div>
+                  <div class="col-md-4">
+                    <label for="smtp_encryption" class="form-label small fw-medium text-dark">Mã hóa</label>
+                    <select id="smtp_encryption" class="form-select form-select-sm" v-model="formData.smtp_encryption">
+                      <option value="tls">TLS / STARTTLS (Cổng 587 — Khuyên dùng)</option>
+                      <option value="ssl">SSL (Cổng 465)</option>
+                      <option value="">Không mã hóa</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Gửi Email Kiểm Thử Ngay -->
+              <div class="mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="small text-muted">
+                  Bấm <strong>Lưu Thay Đổi</strong> phía trên sau khi nhập App Password, rồi gửi thử 1 Phiếu Báo Giá mẫu:
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0">
+                  <input
+                    type="email"
+                    class="form-control form-control-sm"
+                    style="min-width: 240px;"
+                    v-model="testEmailRecipient"
+                    :placeholder="formData.company_email || 'Nhập email nhận thư test...'"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary text-nowrap px-3"
+                    :disabled="isSendingTestEmail"
+                    @click="handleSendTestEmail"
+                  >
+                    <span v-if="isSendingTestEmail" class="spinner-border spinner-border-sm me-1"></span>
+                    <i v-else class="bx bx-mail-send me-1"></i>
+                    {{ isSendingTestEmail ? 'Đang gửi...' : 'Gửi Mail Test' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -874,9 +1012,20 @@ export default {
       vietqr_account_name: 'NGUYEN THANH VIET',
       vietqr_template: 'compact',
       vietqr_prefix: 'COC',
+      smtp_enabled: '0',
+      smtp_host: 'smtp.gmail.com',
+      smtp_port: '587',
+      smtp_encryption: 'tls',
+      smtp_username: '',
+      smtp_password: '',
     };
 
     const formData = reactive({ ...defaultData });
+    const smtpPasswordConfigured = ref(false);
+    const showSmtpPassword = ref(false);
+    const showAdvancedSmtp = ref(false);
+    const testEmailRecipient = ref('');
+    const isSendingTestEmail = ref(false);
     const branches = ref(parseCompanyBranches(defaultData));
     const activeBranchIndex = ref(0);
     const initialSnapshot = ref('');
@@ -1002,10 +1151,18 @@ export default {
     watch(serverConfigs, (newConfigs) => {
       if (Array.isArray(newConfigs) && newConfigs.length > 0) {
         newConfigs.forEach((item) => {
+          if (item.khoa_cau_hinh === 'smtp_password_configured') {
+            smtpPasswordConfigured.value = item.gia_tri === '1';
+            return;
+          }
           if (Object.prototype.hasOwnProperty.call(formData, item.khoa_cau_hinh)) {
             formData[item.khoa_cau_hinh] = item.gia_tri ?? '';
           }
         });
+        formData.smtp_password = '';
+        if (!testEmailRecipient.value && formData.company_email) {
+          testEmailRecipient.value = formData.company_email;
+        }
         branches.value = parseCompanyBranches(formData);
         activeBranchIndex.value = Math.max(0, branches.value.findIndex((b) => b.is_primary));
         initialSnapshot.value = serializeState();
@@ -1018,6 +1175,10 @@ export default {
         return await axiosClient.post('/admin/cau-hinh', { settings: payload });
       },
       onSuccess: () => {
+        if (String(formData.smtp_password || '').trim() !== '') {
+          smtpPasswordConfigured.value = true;
+          formData.smtp_password = '';
+        }
         queryClient.invalidateQueries({ queryKey: ['admin-site-settings'] });
         queryClient.invalidateQueries({ queryKey: ['public-site-settings-v2'] });
         initialSnapshot.value = serializeState();
@@ -1027,6 +1188,27 @@ export default {
         toaster.error(err.response?.data?.message || err.message || 'Không thể lưu cấu hình.');
       },
     });
+
+    const handleSendTestEmail = async () => {
+      const targetEmail = String(testEmailRecipient.value || formData.company_email || '').trim();
+      if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+        toaster.warning('Vui lòng nhập địa chỉ email hợp lệ để nhận thư kiểm thử.');
+        return;
+      }
+      if (hasUnsavedChanges.value) {
+        toaster.warning('Bạn có thay đổi chưa lưu. Vui lòng bấm "Lưu Thay Đổi" trước khi gửi mail test.');
+        return;
+      }
+      isSendingTestEmail.value = true;
+      try {
+        const res = await axiosClient.post('/admin/cau-hinh/test-email', { to_email: targetEmail });
+        toaster.success(res?.message || `Đã gửi email kiểm thử thành công tới ${targetEmail}!`);
+      } catch (err) {
+        toaster.error(err.response?.data?.message || 'Gửi email kiểm thử thất bại.');
+      } finally {
+        isSendingTestEmail.value = false;
+      }
+    };
 
     const validateBeforeSave = () => {
       if (!String(formData.company_name || '').trim()) {
@@ -1212,6 +1394,12 @@ export default {
       handleBannerFileUpload,
       clearBannerImage,
       getPreviewUrl,
+      smtpPasswordConfigured,
+      showSmtpPassword,
+      showAdvancedSmtp,
+      testEmailRecipient,
+      isSendingTestEmail,
+      handleSendTestEmail,
     };
   },
 };

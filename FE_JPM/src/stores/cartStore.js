@@ -25,6 +25,29 @@ export const useCartStore = defineStore('cart', () => {
 
   let syncTimer = null
   let syncSeq = 0
+  let mutationSeq = 0
+  let storageBound = false
+
+  function readLocalCart() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('jpm_cart') || '[]')
+      if (!Array.isArray(parsed)) return []
+      return parsed.filter(i => i && i.ma_phu_tung && i.ten_phu_tung).slice(0, MAX_CART_ITEMS)
+    } catch {
+      return []
+    }
+  }
+
+  // Đồng bộ giỏ hàng tức thì giữa nhiều tab cùng mở trên trình duyệt
+  if (typeof window !== 'undefined' && !storageBound) {
+    storageBound = true
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'jpm_cart') {
+        mutationSeq++
+        items.value = readLocalCart()
+      }
+    })
+  }
 
   // ─── GETTERS ──────────────────────────────────────────────
   const totalItems = computed(() => items.value.length)
@@ -35,15 +58,15 @@ export const useCartStore = defineStore('cart', () => {
 
   // ─── HELPERS ──────────────────────────────────────────────
   function scheduleCloudSync(immediate = false) {
-    if (!localStorage.getItem('auth_token')) return
+    if (!localStorage.getItem('auth_token')) return Promise.resolve()
 
     const currentSeq = ++syncSeq
     const snapshot = items.value.slice(0, MAX_CART_ITEMS)
 
     const runSync = () => {
       syncTimer = null
-      if (currentSeq !== syncSeq) return
-      axiosClient
+      if (currentSeq !== syncSeq) return Promise.resolve()
+      return axiosClient
         .post('/client/profile/cart', { cart_data: snapshot })
         .catch(e => console.error('Lỗi sync giỏ hàng', e))
     }
@@ -54,10 +77,13 @@ export const useCartStore = defineStore('cart', () => {
     }
 
     if (immediate) {
-      runSync()
-    } else {
-      syncTimer = setTimeout(runSync, SYNC_DEBOUNCE_MS)
+      return runSync()
     }
+    return new Promise((resolve) => {
+      syncTimer = setTimeout(() => {
+        runSync().finally(resolve)
+      }, SYNC_DEBOUNCE_MS)
+    })
   }
 
   function persist({ syncCloud = true, immediate = false } = {}) {
@@ -67,15 +93,20 @@ export const useCartStore = defineStore('cart', () => {
       console.error('Lỗi lưu localStorage giỏ hàng', e)
     }
     if (syncCloud) {
-      scheduleCloudSync(immediate)
+      return scheduleCloudSync(immediate)
     }
+    return Promise.resolve()
   }
 
   async function fetchFromCloud() {
     if (!localStorage.getItem('auth_token')) return
 
+    const seqBeforeFetch = mutationSeq
     try {
       const res = await axiosClient.get('/client/profile/cart')
+      // Nếu người dùng vừa thao tác (xóa/gửi báo giá/thêm món) trong lúc đang tải cloud, bỏ qua dữ liệu cloud cũ để không ghi đè
+      if (mutationSeq !== seqBeforeFetch) return
+
       const cloudCart = Array.isArray(res?.cart_data) ? [...res.cart_data] : []
       const localCart = items.value
 
@@ -98,7 +129,7 @@ export const useCartStore = defineStore('cart', () => {
         })
 
         items.value = cloudCart.slice(0, MAX_CART_ITEMS)
-        persist({ syncCloud: true, immediate: true })
+        await persist({ syncCloud: true, immediate: true })
       }
     } catch (error) {
       console.error('Lỗi tải giỏ hàng từ cloud', error)
@@ -123,6 +154,7 @@ export const useCartStore = defineStore('cart', () => {
     const qty = Math.max(1, parseInt(quantity, 10) || 1)
     const ma_item = product.ma_phu_tung || product.ma_san_pham
     if (!ma_item) return
+    mutationSeq++
     const modelMay = String(product.model_may || '').trim() || null
 
     const existing = items.value.find(
@@ -156,6 +188,7 @@ export const useCartStore = defineStore('cart', () => {
     const idx = findItemIndex(keyOrCode, modelMay)
     const item = idx !== -1 ? items.value[idx] : null
     if (item) {
+      mutationSeq++
       const qty = parseInt(newQuantity, 10) || 0
       if (qty <= 0) {
         removeItem(getCartItemKey(item))
@@ -169,6 +202,7 @@ export const useCartStore = defineStore('cart', () => {
   function removeItem(keyOrCode, modelMay = null) {
     const idx = findItemIndex(keyOrCode, modelMay)
     if (idx !== -1) {
+      mutationSeq++
       items.value.splice(idx, 1)
       persist()
     }
@@ -179,15 +213,23 @@ export const useCartStore = defineStore('cart', () => {
    * @param {String[]} keysOrCodes
    */
   function removeItems(keysOrCodes) {
-    if (!Array.isArray(keysOrCodes) || keysOrCodes.length === 0) return
+    if (!Array.isArray(keysOrCodes) || keysOrCodes.length === 0) return Promise.resolve()
+    mutationSeq++
     const keySet = new Set(keysOrCodes)
     items.value = items.value.filter(i => !keySet.has(getCartItemKey(i)) && !keySet.has(i.ma_phu_tung))
-    persist({ syncCloud: true, immediate: true })
+    return persist({ syncCloud: true, immediate: true })
   }
 
   function clearCart() {
+    mutationSeq++
     items.value = []
-    persist({ syncCloud: true, immediate: true })
+    return persist({ syncCloud: true, immediate: true })
+  }
+
+  function resetLocal() {
+    mutationSeq++
+    items.value = []
+    persist({ syncCloud: false })
   }
 
   return {
@@ -199,6 +241,7 @@ export const useCartStore = defineStore('cart', () => {
     removeItem,
     removeItems,
     clearCart,
+    resetLocal,
     fetchFromCloud,
   }
 })

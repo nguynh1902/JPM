@@ -207,13 +207,19 @@
                     </div>
                   </div>
 
-                  <!-- Email nhận báo giá / hóa đơn (Dùng chung cho cả Khách vãng lai & Khách đã đăng nhập) -->
+                  <!-- Email nhận báo giá / hóa đơn (Cấp chứng từ đơn hàng, tách biệt với địa chỉ vận chuyển) -->
                   <div class="mb-3">
                     <label class="form-label field-label">
                       <span>Email nhận báo giá / hóa đơn</span>
                       <span class="field-optional-tag">(Không bắt buộc)</span>
                     </label>
-                    <input type="email" class="form-control custom-form-input" v-model="checkoutForm.email" placeholder="Nhập email nhận báo giá hoặc hóa đơn...">
+                    <input
+                      type="email"
+                      class="form-control custom-form-input"
+                      v-model="checkoutForm.email"
+                      @input="hasEditedCheckoutEmail = true"
+                      placeholder="Nhập email nhận báo giá hoặc hóa đơn..."
+                    >
                   </div>
 
                   <!-- Ghi chú chung (Gọn gàng 2 dòng) -->
@@ -341,8 +347,16 @@
                     <input type="checkbox" class="form-check-input custom-checkbox modal-checkbox-input" id="laMacDinh" v-model="addressForm.la_mac_dinh">
                     <label class="form-check-label small fw-medium text-secondary cursor-pointer mb-0" for="laMacDinh">Đặt làm địa chỉ nhận hàng mặc định</label>
                   </div>
-                  <div class="d-flex justify-content-end gap-2 pt-3 mt-4 border-top">
-                    <button type="button" class="btn btn-outline-secondary px-4 btn-rounded-8" @click="modalState = 'list'">Hủy</button>
+                  <div
+                    v-if="!editingAddressId && (addressForm.ten_nguoi_nhan || addressForm.so_dien_thoai)"
+                    class="d-flex align-items-start gap-2 mb-3 px-3 py-2 rounded-2"
+                    style="background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1; font-size: 12.5px; line-height: 1.5;"
+                  >
+                    <i class="bi bi-info-circle-fill flex-shrink-0" style="margin-top: 2px;"></i>
+                    <span>Đã gợi ý Họ tên &amp; SĐT từ tài khoản của bạn — có thể sửa nếu người khác nhận hàng.</span>
+                  </div>
+                  <div class="d-flex justify-content-end gap-2 pt-3 mt-3 border-top">
+                    <button type="button" class="btn btn-outline-secondary px-4 btn-rounded-8" @click="cancelAddressForm">Hủy</button>
                     <button type="submit" class="btn btn-danger px-4 btn-rounded-8" :disabled="isSavingAddress">
                       <span v-if="isSavingAddress" class="spinner-border spinner-border-sm me-2"></span>
                       Lưu địa chỉ
@@ -460,6 +474,7 @@
 
 <script>
 import { useCartStore, getCartItemKey } from '../../../stores/cartStore'
+import { useAuthStore } from '../../../stores/authStore'
 import { useSiteSettings } from '../../../composables/useSiteSettings'
 import axiosClient from '../../../api/axiosClient'
 import { getImageUrl as resolveImageUrl } from '../../../utils/imageUrl'
@@ -471,10 +486,11 @@ export default {
   name: 'GioHang',
   setup() {
     const cartStore = useCartStore()
+    const authStore = useAuthStore()
     const queryClient = useQueryClient()
     const { settings: siteSettings } = useSiteSettings()
     const toaster = createToaster({ position: 'top-right', duration: 2200 })
-    return { cartStore, queryClient, siteSettings, toaster }
+    return { cartStore, authStore, queryClient, siteSettings, toaster }
   },
   data() {
     return {
@@ -501,6 +517,7 @@ export default {
       // Thông tin khách đã đăng nhập (Member)
       isAuthenticated: false,
       userProfile: null,
+      hasEditedCheckoutEmail: false,
       addresses: [],
       selectedAddressId: null,
       modalState: 'list', // 'list' | 'form'
@@ -584,22 +601,27 @@ export default {
         const validKeys = new Set((items || []).map(item => getCartItemKey(item)))
         this.selectedItems = this.selectedItems.filter(k => validKeys.has(k))
       }
+    },
+    'authStore.user': {
+      deep: true,
+      handler(user) {
+        if (user && (this.authStore.token || localStorage.getItem('auth_token'))) {
+          this.applyAuthenticatedProfile(user)
+        }
+      }
     }
   },
   mounted() {
     try {
-      const userStr = localStorage.getItem('auth_user')
-      const token = localStorage.getItem('auth_token')
-      if (userStr && token) {
-        this.isAuthenticated = true
-        const user = JSON.parse(userStr)
-        this.userProfile = user
-        
-        this.checkoutForm.name = user.ho_ten || user.name || ''
-        this.checkoutForm.phone = user.so_dien_thoai || user.phone || ''
-        this.checkoutForm.email = user.email || ''
-
+      const token = this.authStore.token || localStorage.getItem('auth_token')
+      const user = this.authStore.user || (localStorage.getItem('auth_user') ? JSON.parse(localStorage.getItem('auth_user')) : null)
+      if (user && token) {
+        this.applyAuthenticatedProfile(user)
         this.fetchAddresses()
+        // Đảm bảo có đủ SĐT từ hồ sơ mới nhất để gợi ý khi bấm Thêm địa chỉ mới
+        if (!this.getRegisteredPhone(user)) {
+          this.fetchFreshClientProfile()
+        }
       }
     } catch (e) {
       console.warn('Cannot parse user info', e)
@@ -657,10 +679,52 @@ export default {
         this.selectedItems = []
       }
     },
+    getRegisteredName(user = this.userProfile) {
+      return (user?.khach_hang?.ho_ten || user?.ho_ten || user?.name || '').trim()
+    },
+    getRegisteredPhone(user = this.userProfile) {
+      return (user?.khach_hang?.so_dien_thoai || user?.so_dien_thoai || user?.phone || '').trim()
+    },
+    applyAuthenticatedProfile(user) {
+      this.isAuthenticated = true
+      this.userProfile = user
+      this.checkoutForm.name = this.getRegisteredName(user)
+      this.checkoutForm.phone = this.getRegisteredPhone(user)
+      if (!this.hasEditedCheckoutEmail) {
+        this.checkoutForm.email = user?.email || ''
+      }
+    },
+    async fetchFreshClientProfile() {
+      try {
+        const profile = await axiosClient.get('/client/profile')
+        if (profile && profile.id) {
+          this.applyAuthenticatedProfile({ ...(this.userProfile || {}), ...profile })
+        }
+      } catch (_) {}
+    },
+    hideAddressModal() {
+      const modalEl = document.getElementById('addressModal')
+      if (modalEl && typeof window !== 'undefined' && window.bootstrap) {
+        const instance = window.bootstrap.Modal.getInstance(modalEl)
+        if (instance) instance.hide()
+      }
+    },
     openAddAddress() {
       this.editingAddressId = null
-      this.addressForm = { ten_nguoi_nhan: '', so_dien_thoai: '', dia_chi_cu_the: '', la_mac_dinh: this.addresses.length === 0 }
+      this.addressForm = {
+        ten_nguoi_nhan: this.getRegisteredName(),
+        so_dien_thoai: this.getRegisteredPhone(),
+        dia_chi_cu_the: '',
+        la_mac_dinh: this.addresses.length === 0
+      }
       this.modalState = 'form'
+    },
+    cancelAddressForm() {
+      if (this.addresses.length === 0) {
+        this.hideAddressModal()
+      } else {
+        this.modalState = 'list'
+      }
     },
     openEditAddress(addr) {
       this.editingAddressId = addr.id
@@ -668,22 +732,33 @@ export default {
         ten_nguoi_nhan: addr.ten_nguoi_nhan, 
         so_dien_thoai: addr.so_dien_thoai, 
         dia_chi_cu_the: addr.dia_chi_cu_the, 
-        la_mac_dinh: addr.la_mac_dinh === 1 
+        la_mac_dinh: addr.la_mac_dinh == 1 
       }
       this.modalState = 'form'
     },
     async saveAddress() {
       this.isSavingAddress = true
+      const hadNoAddresses = this.addresses.length === 0
       try {
+        let createdAddressId = null
         if (this.editingAddressId) {
           await axiosClient.put(`/client/profile/addresses/${this.editingAddressId}`, this.addressForm)
-          Swal.fire({ icon: 'success', title: 'Thành công', text: 'Cập nhật địa chỉ thành công!', timer: 1500, showConfirmButton: false })
+          this.toaster.success('Cập nhật địa chỉ thành công!')
         } else {
-          await axiosClient.post('/client/profile/addresses', this.addressForm)
-          Swal.fire({ icon: 'success', title: 'Thành công', text: 'Thêm địa chỉ mới thành công!', timer: 1500, showConfirmButton: false })
+          const res = await axiosClient.post('/client/profile/addresses', this.addressForm)
+          createdAddressId = res?.address?.id || res?.data?.address?.id || null
+          this.toaster.success('Đã lưu địa chỉ nhận hàng mới!')
         }
+        this.queryClient.invalidateQueries({ queryKey: ['clientAddresses'] })
         await this.fetchAddresses()
-        this.modalState = 'list'
+        if (createdAddressId) {
+          this.selectedAddressId = createdAddressId
+        }
+        if (hadNoAddresses && !this.editingAddressId) {
+          this.hideAddressModal()
+        } else {
+          this.modalState = 'list'
+        }
       } catch (error) {
         console.error(error)
         Swal.fire({ icon: 'error', title: 'Lỗi', text: 'Không thể lưu địa chỉ. Vui lòng thử lại!', confirmButtonColor: '#f82249' })
@@ -759,7 +834,8 @@ export default {
         }
       }
 
-      const selectedCartItems = this.cartItems.filter(item => this.selectedItems.includes(getCartItemKey(item)))
+      const submittedKeys = [...this.selectedItems]
+      const selectedCartItems = this.cartItems.filter(item => submittedKeys.includes(getCartItemKey(item)))
       
       let finalName = (this.checkoutForm.name || '').trim()
       let finalPhone = (this.checkoutForm.phone || '').trim()
@@ -803,7 +879,7 @@ export default {
             text: 'Hệ thống phát hiện mất kết nối mạng. Đơn hàng của bạn đã được lưu tạm và sẽ tự động gửi đi khi có mạng trở lại.',
             confirmButtonColor: '#f82249'
           })
-          this.cartStore.removeItems(this.selectedItems)
+          await this.cartStore.removeItems(submittedKeys)
           this.selectedItems = []
           this.isSubmitting = false
           return
@@ -811,12 +887,12 @@ export default {
 
         const submittedCount = selectedCartItems.reduce((sum, item) => sum + (item.quantity || 1), 0)
         const res = await axiosClient.post('/public/yeu-cau-bao-gia', payload)
-        if (res.success || (res.data && res.data.success)) {
-          const responseData = res.success ? res.data : res.data.data
-          this.pendingOrderId = responseData.code || responseData.ma_yeu_cau || ('YCBG-' + Date.now())
+        if (res?.success || res?.data?.success) {
+          const responseData = (res?.success ? res.data : res?.data?.data) || res || {}
+          this.pendingOrderId = responseData.code || responseData.ma_yeu_cau || res?.code || ('YCBG-' + Date.now())
           const token = responseData.token || null
 
-          this.cartStore.removeItems(this.selectedItems)
+          await this.cartStore.removeItems(submittedKeys)
           this.selectedItems = []
           this.queryClient.invalidateQueries({ queryKey: ['clientQuotesHistory'] })
           this.queryClient.invalidateQueries({ queryKey: ['clientOrdersHistory'] })

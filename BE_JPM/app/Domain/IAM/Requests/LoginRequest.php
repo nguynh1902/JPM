@@ -23,7 +23,8 @@ class LoginRequest extends FormRequest
     {
         return [
             'login_id' => 'required|string',
-            'password' => 'required'
+            'password' => 'required',
+            'login_channel' => 'nullable|string|in:client,portal',
         ];
     }
 

@@ -1,7 +1,7 @@
 <template>
   <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-      <span class="text-muted fw-light">Hệ Thống /</span> Hỗ Trợ Khách Hàng
+      <span class="text-muted fw-light">Kinh Doanh &amp; Khách Hàng /</span> Hỗ Trợ Khách Hàng
     </h4>
 
     <!-- Thống kê nhanh (nhấp để lọc nhanh theo trạng thái) -->

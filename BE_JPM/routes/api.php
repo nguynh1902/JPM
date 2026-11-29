@@ -14,6 +14,7 @@ Route::get('/user', function (Request $request) {
 
 // Auth Routes (Public) - Protected by Rate Limiting
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/login/2fa', [AuthController::class, 'verifyTwoFactorLogin'])->middleware('throttle:login');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:login');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:login');
@@ -82,6 +83,14 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/me/deactivate', [AuthController::class, 'deactivateAccount']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    // Security & 2FA Management (TOTP chuẩn RFC 6238 + Quản lý phiên đăng nhập)
+    Route::get('/security/overview', [AuthController::class, 'securityOverview']);
+    Route::post('/2fa/setup', [AuthController::class, 'setupTwoFactor']);
+    Route::post('/2fa/confirm', [AuthController::class, 'confirmTwoFactor']);
+    Route::post('/2fa/disable', [AuthController::class, 'disableTwoFactor']);
+    Route::delete('/sessions/{tokenId}', [AuthController::class, 'revokeSession']);
+    Route::post('/sessions/revoke-others', [AuthController::class, 'revokeOtherSessions']);
+
     // Client Routes
     Route::prefix('client')->group(function () {
         Route::get('/profile', [\App\Domain\Storefront\Controllers\ProfileController::class, 'getProfile']);
@@ -136,6 +145,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('admin/cau-hinh', [\App\Domain\Core\Controllers\CauHinhController::class, 'adminIndex']);
         Route::post('admin/cau-hinh', [\App\Domain\Core\Controllers\CauHinhController::class, 'adminUpdate']);
         Route::post('admin/cau-hinh/upload-banner', [\App\Domain\Core\Controllers\CauHinhController::class, 'uploadBanner']);
+        Route::post('admin/cau-hinh/test-email', [\App\Domain\Core\Controllers\CauHinhController::class, 'testEmail']);
 
         Route::post('admin/he-thong/clear-cache', function (\Illuminate\Http\Request $request, \App\Domain\MarineCatalog\Services\CatalogCacheService $cacheService) {
             $warmup = $request->boolean('warmup', true);
