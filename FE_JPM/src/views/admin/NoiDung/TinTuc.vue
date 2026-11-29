@@ -181,13 +181,19 @@
                       <i class="bx bx-image-add fs-4 cursor-pointer"></i>
                     </div>
                     <div class="ms-auto">
-                      <input type="file" accept=".docx" class="d-none" ref="wordInput" @change="handleWordUpload" />
-                      <button type="button" class="btn btn-sm btn-outline-primary shadow-sm" @click="$refs.wordInput.click()">
-                        <i class="bx bx-file-blank me-1"></i> Nhập từ file Word (.docx)
+                      <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="d-none" ref="wordInput" @change="handleWordUpload" />
+                      <button type="button" class="btn btn-sm btn-outline-primary shadow-sm" :disabled="isImportingWord || isSubmitting" @click="$refs.wordInput.click()">
+                        <span v-if="isImportingWord" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        <i v-else class="bx bx-file-blank me-1"></i>
+                        {{ isImportingWord ? 'Đang nhập Word...' : 'Nhập từ file Word (.docx)' }}
                       </button>
                     </div>
                   </div>
                   <textarea class="form-control content-textarea" v-model="formData.content" rows="20" placeholder="Soạn thảo nội dung chi tiết bài viết ở đây..." required></textarea>
+                  <div class="d-flex justify-content-between align-items-center mt-1">
+                    <small class="text-muted">Ảnh trong file Word sẽ tự động được nén và tải lên máy chủ khi nhập.</small>
+                    <small class="text-muted fw-medium">Dung lượng: {{ contentSizeLabel }}</small>
+                  </div>
                 </div>
               </div>
 
@@ -269,7 +275,7 @@
           </div>
           <div class="modal-footer border-top pt-3">
             <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal" @click="resetForm">Hủy Bỏ</button>
-                        <button type="submit" class="btn btn-primary px-4 shadow-sm" :disabled="isSubmitting">
+                        <button type="submit" class="btn btn-primary px-4 shadow-sm" :disabled="isSubmitting || isImportingWord">
               <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
               {{ isEditMode ? 'Cập Nhật Bài Viết' : 'Lưu & Đăng Bài' }}
             </button>
@@ -349,11 +355,15 @@ export default {
 
     const saveMutation = useMutation({
       mutationFn: async ({ payload, isEdit, id }) => {
+        const requestConfig = {
+          headers: { "Content-Type": "multipart/form-data" },
+          timeout: 120000,
+        };
         if (isEdit) {
           payload.append("_method", "PUT");
-          return axiosClient.post(`/admin/tin-tuc/${id}`, payload, { headers: { "Content-Type": "multipart/form-data" } });
+          return axiosClient.post(`/admin/tin-tuc/${id}`, payload, requestConfig);
         } else {
-          return axiosClient.post("/admin/tin-tuc", payload, { headers: { "Content-Type": "multipart/form-data" } });
+          return axiosClient.post("/admin/tin-tuc", payload, requestConfig);
         }
       },
       onSuccess: () => {
@@ -378,12 +388,19 @@ export default {
         },
         isEditMode: false,
         isSubmitting: false,
+        isImportingWord: false,
         galleryFiles: [],
         thumbnailFile: null,
         formData: this.getInitialFormData()
       };
     },
     computed: {
+    contentSizeLabel() {
+      const content = String(this.formData?.content || '');
+      if (!content) return '0 B';
+      const bytes = new TextEncoder().encode(content).length;
+      return formatBytes(bytes);
+    },
     isFetching() {
       return this.isFetchingArticles || this.isFetchingCategories;
     },
@@ -411,26 +428,123 @@ export default {
     }
   },
     methods: {
+    async uploadWordEmbeddedImage(image) {
+      const contentType = String(image?.contentType || 'image/png').toLowerCase();
+      const rawExt = (contentType.split(/\/|\\/).pop() || 'png').replace(/[^a-z0-9]/g, '');
+      const buffer = await image.readAsArrayBuffer();
+      const rawFile = new File([buffer], `word-img.${rawExt || 'png'}`, { type: contentType });
+
+      // Nén ảnh thành WebP/JPEG trên client (max 1200px) trước khi đẩy lên server
+      const optimized = await compressImage(rawFile, {
+        maxWidth: 1200,
+        maxHeight: 1200,
+        quality: 0.82,
+      });
+
+      const uploadFile = optimized?.file || rawFile;
+      const isSupportedUpload = /^image\/(jpeg|jpg|png|webp)$/i.test(uploadFile.type || '');
+      if (!isSupportedUpload) {
+        return null;
+      }
+
+      const body = new FormData();
+      body.append('image', uploadFile);
+      const res = await axiosClient.post('/admin/tin-tuc/upload-image', body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+      return res?.url || null;
+    },
     async handleWordUpload(event) {
-      const file = event.target.files[0];
+      const file = event.target.files?.[0];
       if (!file) return;
-      this.isSubmitting = true;
-      const reader = new FileReader();
-      reader.onload = async (e) => {
+
+      const lowerName = String(file.name || '').toLowerCase();
+      if (lowerName.endsWith('.doc') && !lowerName.endsWith('.docx')) {
+        this.$toast?.error('Định dạng .doc cũ chưa được hỗ trợ. Vui lòng mở bằng Word và Lưu dưới dạng .docx!');
+        event.target.value = '';
+        return;
+      }
+      if (!lowerName.endsWith('.docx')) {
+        this.$toast?.error('Vui lòng chọn file Word định dạng .docx!');
+        event.target.value = '';
+        return;
+      }
+
+      this.isImportingWord = true;
+      let uploadedImagesCount = 0;
+      let skippedImagesCount = 0;
+
+      // Giới hạn tối đa 3 ảnh upload song song để file Word nhiều ảnh không làm nghẽn mạng / rate-limit
+      let activeUploads = 0;
+      const waitQueue = [];
+      const runWithUploadLimit = async (task) => {
+        if (activeUploads >= 3) {
+          await new Promise((resolve) => waitQueue.push(resolve));
+        }
+        activeUploads++;
         try {
-          const arrayBuffer = e.target.result;
-          const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
-          this.formData.content = result.value;
-          this.$toast?.success('Đã nhập thành công nội dung từ file Word!');
-        } catch (error) {
-          console.error(error);
-          this.$toast?.error('Lỗi khi đọc file Word! Vui lòng kiểm tra lại file.');
+          return await task();
         } finally {
-          this.isSubmitting = false;
-          event.target.value = '';
+          activeUploads--;
+          const next = waitQueue.shift();
+          if (next) next();
         }
       };
-      reader.readAsArrayBuffer(file);
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.convertToHtml(
+          { arrayBuffer },
+          {
+            convertImage: mammoth.images.imgElement((image) =>
+              runWithUploadLimit(async () => {
+                try {
+                  const uploadedUrl = await this.uploadWordEmbeddedImage(image);
+                  if (uploadedUrl) {
+                    uploadedImagesCount++;
+                    return { src: uploadedUrl, loading: 'lazy' };
+                  }
+                  skippedImagesCount++;
+                  return { 'data-jpm-skip': '1' };
+                } catch (imgErr) {
+                  console.warn('Không thể tải ảnh nhúng từ file Word:', imgErr);
+                  skippedImagesCount++;
+                  return { 'data-jpm-skip': '1' };
+                }
+              })
+            ),
+          }
+        );
+
+        const cleanedHtml = String(result?.value || '')
+          .replace(/<img\b[^>]*\bdata-jpm-skip="1"[^>]*\/?>/gi, '')
+          .replace(/(?:<p>\s*(?:&nbsp;|\u00a0|<br\s*\/?>)*\s*<\/p>\s*){2,}/gi, '<p><br></p>')
+          .trim();
+
+        this.formData.content = cleanedHtml;
+
+        if (skippedImagesCount > 0) {
+          this.$toast?.warning(
+            `Đã nhập file Word (tối ưu ${uploadedImagesCount} ảnh, bỏ qua ${skippedImagesCount} ảnh định dạng không hỗ trợ).`
+          );
+        } else if (uploadedImagesCount > 0) {
+          this.$toast?.success(`Đã nhập thành công file Word và tối ưu ${uploadedImagesCount} ảnh!`);
+        } else {
+          this.$toast?.success('Đã nhập thành công nội dung từ file Word!');
+        }
+      } catch (error) {
+        console.error(error);
+        const msg =
+          error?.response?.data?.message ||
+          'Lỗi khi đọc file Word! Hãy đảm bảo file đúng chuẩn .docx và không bị đặt mật khẩu.';
+        this.$toast?.error(msg);
+      } finally {
+        this.isImportingWord = false;
+        if (event?.target) {
+          event.target.value = '';
+        }
+      }
     },
     async handleGalleryUpload(event) {
       const files = Array.from(event.target.files || []);
@@ -609,8 +723,10 @@ export default {
 
 <style scoped>
 .content-textarea {
-  min-height: 250px !important;
-  height: 250px !important;
+  min-height: 250px;
+  height: 300px;
+  max-height: 65vh;
+  resize: vertical;
 }
 .text-wrap {
   display: -webkit-box;

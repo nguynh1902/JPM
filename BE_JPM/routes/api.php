@@ -207,6 +207,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::middleware(['role_or_permission:admin|Super Admin|Soạn thảo Tin tức & CMS|Cấu hình chung,sanctum'])->group(function () {
         Route::post('admin/chuyen-muc', [\App\Domain\CMS\Controllers\ChuyenMucController::class, 'store']);
         Route::put('admin/chuyen-muc/{id}', [\App\Domain\CMS\Controllers\ChuyenMucController::class, 'update']);
+        Route::post('admin/tin-tuc/upload-image', [\App\Domain\CMS\Controllers\TinTucController::class, 'uploadContentImage']);
         Route::post('admin/tin-tuc', [\App\Domain\CMS\Controllers\TinTucController::class, 'store']);
         Route::put('admin/tin-tuc/{id}', [\App\Domain\CMS\Controllers\TinTucController::class, 'update']);
         Route::post('admin/faq', [\App\Domain\CMS\Controllers\FaqController::class, 'store']);

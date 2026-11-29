@@ -1167,7 +1167,7 @@ small,
 /*--------------------------------------------------------------
 # Global Sections
 --------------------------------------------------------------*/
-section:not([aria-live]):not([aria-label^="Notifications"]),
+section,
 .section {
   color: var(--default-color);
   background-color: var(--background-color);
@@ -1186,7 +1186,7 @@ section[aria-label^="Notifications"] {
 
 @media (max-width: 1199px) {
 
-  section:not([aria-live]):not([aria-label^="Notifications"]),
+  section,
   .section {
     scroll-margin-top: 76px;
     }

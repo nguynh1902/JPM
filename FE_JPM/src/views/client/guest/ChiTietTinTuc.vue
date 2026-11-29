@@ -605,9 +605,17 @@ export default {
         raw = buildStructuredArticleHtml(article.value, raw);
       }
 
+      const htmlWithResolvedImages = raw.replace(
+        /(<img\b[^>]*\bsrc\s*=\s*)(["'])\/(uploads|storage)\/([^"']+)\2/gi,
+        (match, prefix, quote, folder, rest) => {
+          const resolved = getImageUrl(`/${folder}/${rest}`);
+          return `${prefix}${quote}${resolved}${quote}`;
+        }
+      );
+
       const toc = [];
       let secIdx = 1;
-      const htmlWithIds = raw.replace(/<(h[23])([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
+      const htmlWithIds = htmlWithResolvedImages.replace(/<(h[23])([^>]*)>([\s\S]*?)<\/\1>/gi, (match, tag, attrs, inner) => {
         const plainText = inner.replace(/<[^>]+>/g, '').trim();
         const id = `toc-section-${secIdx++}`;
         if (plainText) {
