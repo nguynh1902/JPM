@@ -59,6 +59,8 @@ class DonHangController extends Controller
                 'id_khach_hang' => $data['id_khach_hang'],
                 'id_dia_chi_giao_hang' => $data['id_dia_chi_giao_hang'],
                 'ghi_chu_khach_hang' => $request->ghi_chu_khach_hang,
+                'ten_don_vi_van_chuyen' => $request->filled('ten_don_vi_van_chuyen') ? trim((string) $request->input('ten_don_vi_van_chuyen')) : null,
+                'ma_van_don' => $request->filled('ma_van_don') ? trim((string) $request->input('ma_van_don')) : null,
                 'tong_tien' => 0,
             ]);
 
@@ -115,7 +117,7 @@ class DonHangController extends Controller
         }
     }
     public function index(Request $request) { 
-        $query = DonHang::with(['khachHang', 'diaChi', 'chiTiet.phuTung', 'chiTiet.sanPham'])->orderBy('id', 'desc');
+        $query = DonHang::with(['khachHang', 'diaChi', 'chiTiet.phuTung', 'chiTiet.sanPham', 'yeuCauBaoGia:id,ma_yeu_cau,token'])->orderBy('id', 'desc');
 
         if ($request->filled('search')) {
             $s = trim($request->input('search'));
@@ -144,13 +146,16 @@ class DonHangController extends Controller
         $perPage = $all ? null : min(max((int) $request->input('per_page', 50), 1), 100);
 
         if ($all || !$perPage) {
+            $collection = $query->limit(500)->get();
+            $this->attachQuoteMetadata($collection);
             return response()->json([
                 'success' => true,
-                'data' => $query->limit(500)->get()
+                'data' => $collection
             ]);
         }
 
         $paginated = $query->paginate($perPage);
+        $this->attachQuoteMetadata($paginated->getCollection());
         return response()->json([
             'success' => true,
             'data' => $paginated->items(),
@@ -163,10 +168,52 @@ class DonHangController extends Controller
         ]);
     }
 
+    private function attachQuoteMetadata($orders): void
+    {
+        $missingCodes = collect($orders)->map(function ($order) {
+            if ($order->yeuCauBaoGia) {
+                return null;
+            }
+            if (!empty($order->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $order->ghi_chu_khach_hang, $m)) {
+                return $m[0];
+            }
+            return null;
+        })->filter()->unique()->values();
+
+        $quotesByCode = $missingCodes->isNotEmpty()
+            ? YeuCauBaoGia::whereIn('ma_yeu_cau', $missingCodes)->get(['id', 'ma_yeu_cau', 'token'])->keyBy('ma_yeu_cau')
+            : collect();
+
+        foreach ($orders as $order) {
+            $quote = $order->yeuCauBaoGia;
+            if (!$quote && !empty($order->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $order->ghi_chu_khach_hang, $m)) {
+                $quote = $quotesByCode->get($m[0]);
+            }
+            $order->setAttribute('quote_id', $quote?->id ?? $order->yeu_cau_bao_gia_id);
+            $order->setAttribute('quote_code', $quote?->ma_yeu_cau);
+            $order->setAttribute('quote_token', $quote?->token);
+        }
+    }
+
+    private function findLinkedQuote(DonHang $donHang): ?YeuCauBaoGia
+    {
+        if (!empty($donHang->yeu_cau_bao_gia_id)) {
+            $linked = YeuCauBaoGia::find($donHang->yeu_cau_bao_gia_id);
+            if ($linked) {
+                return $linked;
+            }
+        }
+        if (!empty($donHang->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $donHang->ghi_chu_khach_hang, $m)) {
+            return YeuCauBaoGia::where('ma_yeu_cau', $m[0])->first();
+        }
+        return null;
+    }
+
     public function show($id)
     {
         try {
-            $donHang = DonHang::with(['khachHang.user', 'diaChi', 'chiTiet.phuTung', 'chiTiet.sanPham'])->findOrFail($id);
+            $donHang = DonHang::with(['khachHang.user', 'diaChi', 'chiTiet.phuTung', 'chiTiet.sanPham', 'yeuCauBaoGia:id,ma_yeu_cau,token'])->findOrFail($id);
+            $this->attachQuoteMetadata(collect([$donHang]));
             return response()->json([
                 'success' => true,
                 'data' => $donHang
@@ -189,10 +236,16 @@ class DonHangController extends Controller
                 ? (int) $request->input('status')
                 : ($request->has('trang_thai') ? (int) $request->input('trang_thai') : (int) $donHang->trang_thai);
 
-            // Khi chuyển sang trạng thái Đã Hủy (4) lần đầu -> tự động hoàn kho / giảm giữ chỗ
+            // Khi chuyển sang trạng thái Đã Hủy (4) lần đầu -> tự động hoàn kho / giảm giữ chỗ và đồng bộ báo giá gốc
             if ($newStatus === 4 && (int) $donHang->trang_thai !== 4) {
                 $orderService = new OrderService();
                 $orderService->cancelOrderInventory($donHang, auth()->id() ?? 1);
+
+                $linkedQuote = $this->findLinkedQuote($donHang);
+                if ($linkedQuote && (int) $linkedQuote->trang_thai !== 3) {
+                    $linkedQuote->trang_thai = 3; // Đã hủy
+                    $linkedQuote->save();
+                }
             }
 
             $donHang->trang_thai = $newStatus;
@@ -247,8 +300,8 @@ class DonHangController extends Controller
                 $donHang->dia_chi_text = trim((string) $request->input('dia_chi_text', $request->input('address')));
             }
             if ($request->has('ten_don_vi_van_chuyen')) {
-                // Cột ten_don_vi_van_chuyen trong DB không cho phép NULL
-                $donHang->ten_don_vi_van_chuyen = trim((string) $request->input('ten_don_vi_van_chuyen'));
+                $carrier = trim((string) $request->input('ten_don_vi_van_chuyen'));
+                $donHang->ten_don_vi_van_chuyen = $carrier !== '' ? $carrier : null;
             }
             if ($request->has('ma_van_don')) {
                 $tracking = trim((string) $request->input('ma_van_don'));
@@ -633,13 +686,11 @@ class DonHangController extends Controller
             $donHang->save();
 
             // Cập nhật yêu cầu báo giá tương ứng nếu đơn hàng này sinh ra từ báo giá
-            if (!empty($donHang->ghi_chu_khach_hang) && preg_match('/Báo giá #(YCBG-[^\s|]+)/', $donHang->ghi_chu_khach_hang, $m)) {
-                $linkedQuote = YeuCauBaoGia::where('ma_yeu_cau', $m[1])->first();
-                if ($linkedQuote) {
-                    $linkedQuote->da_thu = $total;
-                    $linkedQuote->trang_thai = 4; // Hoàn thành
-                    $linkedQuote->save();
-                }
+            $linkedQuote = $this->findLinkedQuote($donHang);
+            if ($linkedQuote) {
+                $linkedQuote->da_thu = $total;
+                $linkedQuote->trang_thai = 4; // Hoàn thành
+                $linkedQuote->save();
             }
 
             DB::commit();

@@ -80,7 +80,7 @@ class HistoryController extends Controller
         $user = $request->user();
         $khachHang = KhachHang::where('id_tai_khoan', $user->id)->first();
 
-        $query = DonHang::with(['chiTiet.phuTung', 'chiTiet.sanPham', 'diaChi', 'khachHang'])
+        $query = DonHang::with(['chiTiet.phuTung', 'chiTiet.sanPham', 'diaChi', 'khachHang', 'yeuCauBaoGia:id,ma_yeu_cau,token'])
             ->where(function ($q) use ($user, $khachHang) {
                 if ($khachHang) {
                     $q->where('id_khach_hang', $khachHang->id);
@@ -104,23 +104,29 @@ class HistoryController extends Controller
 
         $collection = $isPaginated ? $orders->getCollection() : $orders;
 
-        // Gắn lại token báo giá gốc (nếu đơn được lên từ phiếu YCBG) để khách vẫn mở được "Xem đơn báo giá"
+        // Gắn lại token báo giá gốc (ưu tiên FK yeu_cau_bao_gia_id, fallback regex ghi chú) để khách vẫn mở được "Xem đơn báo giá"
         $quoteCodes = $collection->map(function ($order) {
+            if ($order->yeuCauBaoGia) {
+                return null;
+            }
             if (!empty($order->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $order->ghi_chu_khach_hang, $m)) {
                 return $m[0];
             }
             return null;
         })->filter()->unique()->values();
 
-        $quoteTokens = $quoteCodes->isNotEmpty()
-            ? YeuCauBaoGia::whereIn('ma_yeu_cau', $quoteCodes)->pluck('token', 'ma_yeu_cau')
+        $quotesByCode = $quoteCodes->isNotEmpty()
+            ? YeuCauBaoGia::whereIn('ma_yeu_cau', $quoteCodes)->get(['id', 'ma_yeu_cau', 'token'])->keyBy('ma_yeu_cau')
             : collect();
 
         foreach ($collection as $order) {
-            $matchedQuoteToken = null;
-            if (!empty($order->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $order->ghi_chu_khach_hang, $m)) {
-                $matchedQuoteToken = $quoteTokens->get($m[0]);
+            $linkedQuote = $order->yeuCauBaoGia;
+            if (!$linkedQuote && !empty($order->ghi_chu_khach_hang) && preg_match('/YCBG-[^\s|\]]+/', $order->ghi_chu_khach_hang, $m)) {
+                $linkedQuote = $quotesByCode->get($m[0]);
             }
+            $matchedQuoteToken = $linkedQuote?->token;
+            $order->setAttribute('quote_id', $linkedQuote?->id ?? $order->yeu_cau_bao_gia_id);
+            $order->setAttribute('quote_code', $linkedQuote?->ma_yeu_cau);
             $order->setAttribute('quote_token', $matchedQuoteToken);
             $order->setAttribute('token', $matchedQuoteToken);
             $items = [];

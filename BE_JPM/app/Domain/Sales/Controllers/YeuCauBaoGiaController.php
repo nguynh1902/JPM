@@ -106,8 +106,8 @@ class YeuCauBaoGiaController extends Controller
                 'da_thu'             => $daThu,
                 'anh_chuyen_khoan'   => $request->anh_chuyen_khoan,
                 'anh_chuyen_khoan_2' => $request->anh_chuyen_khoan_2,
-                'ten_don_vi_van_chuyen' => $request->ten_don_vi_van_chuyen,
-                'ma_van_don'         => $request->ma_van_don,
+                'ten_don_vi_van_chuyen' => $request->filled('ten_don_vi_van_chuyen') ? trim((string) $request->ten_don_vi_van_chuyen) : null,
+                'ma_van_don'         => $request->filled('ma_van_don') ? trim((string) $request->ma_van_don) : null,
                 'trang_thai'         => $targetStatus,
                 'token'              => Str::random(32),
             ]);
@@ -140,14 +140,15 @@ class YeuCauBaoGiaController extends Controller
                 $maDonHang = 'DH-' . date('ymd') . '-' . strtoupper(substr(uniqid(), -4));
                 $donHang = DonHang::create([
                     'ma_don_hang'           => $maDonHang,
+                    'yeu_cau_bao_gia_id'    => $quote->id,
                     'khach_hang_ten'        => $quote->khach_hang_ten,
                     'khach_hang_sdt'        => $quote->khach_hang_sdt,
                     'khach_hang_email'      => $quote->khach_hang_email,
                     'dia_chi_text'          => $quote->dia_chi_giao_hang,
                     'anh_chuyen_khoan'      => $quote->anh_chuyen_khoan,
                     'anh_chuyen_khoan_2'    => $quote->anh_chuyen_khoan_2,
-                    'ten_don_vi_van_chuyen' => $quote->ten_don_vi_van_chuyen,
-                    'ma_van_don'            => $quote->ma_van_don,
+                    'ten_don_vi_van_chuyen' => !empty($quote->ten_don_vi_van_chuyen) ? trim((string) $quote->ten_don_vi_van_chuyen) : null,
+                    'ma_van_don'            => !empty($quote->ma_van_don) ? trim((string) $quote->ma_van_don) : null,
                     'ghi_chu_khach_hang'    => 'Báo giá #' . $quote->ma_yeu_cau . ($quote->ghi_chu_khach_hang ? ' | ' . $quote->ghi_chu_khach_hang : ''),
                     'tong_tien'             => $quote->tong_tien,
                     'phi_van_chuyen'        => $quote->phi_van_chuyen,
@@ -274,6 +275,8 @@ class YeuCauBaoGiaController extends Controller
                     'khach_hang_email'      => trim($request->khach_hang_email),
                     'dia_chi_text'          => $request->dia_chi_giao_hang,
                     'ghi_chu_khach_hang'    => $request->ghi_chu_khach_hang,
+                    'ten_don_vi_van_chuyen' => null,
+                    'ma_van_don'            => null,
                     'tong_tien'             => 0,
                     'loai_don'              => $loaiDon,
                     'khach_tu_tra_cuoc'     => $khachTuTraCuoc,
@@ -759,7 +762,9 @@ class YeuCauBaoGiaController extends Controller
                 }
 
                 // Nếu không yêu cầu cọc (0đ - COD 100%): tự động tạo DonHang Đang xử lý ngay
-                $existingOrder = DonHang::where('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')->first();
+                $existingOrder = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
+                    ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                    ->first();
                 if (!$existingOrder) {
                     $existingOrder = $this->createOrderFromQuote($quote, [
                         'da_thu' => 0,
@@ -864,7 +869,10 @@ class YeuCauBaoGiaController extends Controller
                 $quote->thoi_gian_bao_coc = now();
                 $quote->save();
 
-                $linkedOrder = DonHang::where('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                $linkedOrder = DonHang::where(function ($q) use ($quote) {
+                        $q->where('yeu_cau_bao_gia_id', $quote->id)
+                          ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%');
+                    })
                     ->where('trang_thai', 0)
                     ->first();
                 if ($linkedOrder) {
@@ -950,6 +958,7 @@ class YeuCauBaoGiaController extends Controller
         $maDonHang = 'DH-' . date('ymd') . '-' . strtoupper(substr(uniqid(), -4));
         $donHang = DonHang::create([
             'ma_don_hang'           => $maDonHang,
+            'yeu_cau_bao_gia_id'    => $quote->id,
             'id_khach_hang'         => $idKhachHang,
             'khach_hang_ten'        => $quote->khach_hang_ten,
             'khach_hang_sdt'        => $quote->khach_hang_sdt,
@@ -957,6 +966,8 @@ class YeuCauBaoGiaController extends Controller
             'dia_chi_text'          => $quote->dia_chi_giao_hang,
             'anh_chuyen_khoan'      => $quote->anh_chuyen_khoan,
             'anh_chuyen_khoan_2'    => $quote->anh_chuyen_khoan_2,
+            'ten_don_vi_van_chuyen' => !empty($quote->ten_don_vi_van_chuyen) ? trim((string) $quote->ten_don_vi_van_chuyen) : null,
+            'ma_van_don'            => !empty($quote->ma_van_don) ? trim((string) $quote->ma_van_don) : null,
             'da_bao_chuyen_khoan'   => (bool) $quote->da_bao_chuyen_khoan,
             'thoi_gian_bao_coc'     => $quote->thoi_gian_bao_coc,
             'ghi_chu_khach_hang'    => 'Báo giá #' . $quote->ma_yeu_cau . ($quote->ghi_chu_khach_hang ? ' | ' . $quote->ghi_chu_khach_hang : '') . ($quote->ghi_chu_zalo ? ' | ' . $quote->ghi_chu_zalo : ''),
@@ -1026,7 +1037,9 @@ class YeuCauBaoGiaController extends Controller
             $quote = YeuCauBaoGia::with('chiTiet')->lockForUpdate()->findOrFail($id);
 
             // Kiểm tra đã tồn tại đơn hàng được chuyển từ báo giá này chưa
-            $alreadyConverted = DonHang::where('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')->exists();
+            $alreadyConverted = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
+                ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                ->exists();
             if ($alreadyConverted || (int) $quote->trang_thai === 4) {
                 DB::rollBack();
                 return response()->json([
@@ -1103,7 +1116,9 @@ class YeuCauBaoGiaController extends Controller
             $quote->save();
 
             // Tự động tạo/cập nhật Đơn hàng chính thức để nhân viên lên đơn Nhật
-            $existingOrder = DonHang::where('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')->first();
+            $existingOrder = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
+                ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                ->first();
             if (!$existingOrder) {
                 $this->createOrderFromQuote($quote, [
                     'da_thu' => $amount,
@@ -1163,7 +1178,9 @@ class YeuCauBaoGiaController extends Controller
             $quote->save();
 
             // Nếu có đơn hàng liên kết tương ứng, cũng cập nhật hoàn thành
-            $linkedOrder = DonHang::where('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')->first();
+            $linkedOrder = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
+                ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                ->first();
             if ($linkedOrder) {
                 $linkedOrder->da_thu = $total;
                 $linkedOrder->trang_thai_thanh_toan = 2; // Đã thanh toán 100%

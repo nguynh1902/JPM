@@ -359,7 +359,7 @@
           <span class="lux-footer-hint">Cần hỗ trợ thêm về giao dịch này?</span>
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <router-link
-              v-if="result.type === 'order'"
+              v-if="result.type === 'order' && (Number(result.data.trang_thai) === 2 || Number(result.data.trang_thai) === 3)"
               :to="`/don-hang/${result.data.ma_don_hang}?phone=${encodeURIComponent(form.phone || result.data.khach_hang_sdt || '')}`"
               class="btn btn-outline-primary lux-btn"
             >

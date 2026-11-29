@@ -11,6 +11,19 @@
           <button 
             type="button"
             class="nav-link d-flex align-items-center" 
+            :class="{ active: currentTab === 'all' }"
+            @click="switchTab('all')"
+            role="tab"
+            title="Toàn bộ báo giá và đơn hàng"
+          >
+            <span>Tất Cả</span>
+          </button>
+        </li>
+
+        <li class="nav-item">
+          <button 
+            type="button"
+            class="nav-link d-flex align-items-center" 
             :class="{ active: currentTab === 'pending_quotes' }"
             @click="switchTab('pending_quotes')"
             role="tab"
@@ -89,19 +102,6 @@
             title="Yêu cầu hoặc đơn hàng đã bị hủy"
           >
             <span>Đã Hủy</span>
-          </button>
-        </li>
-
-        <li class="nav-item">
-          <button 
-            type="button"
-            class="nav-link d-flex align-items-center" 
-            :class="{ active: currentTab === 'all' }"
-            @click="switchTab('all')"
-            role="tab"
-            title="Toàn bộ báo giá và đơn hàng"
-          >
-            <span>Tất Cả</span>
           </button>
         </li>
       </ul>
@@ -192,7 +192,7 @@
                   <th class="text-uppercase" style="width: 21%">Khách Hàng</th>
                   <th class="text-uppercase" style="width: 13%">Thời Gian</th>
                   <th class="text-end text-uppercase" style="width: 13%">Tổng Tiền</th>
-                  <th class="text-end text-uppercase" style="width: 13%">Tiền Cọc</th>
+                  <th class="text-end text-uppercase" style="width: 13%">Đã Thu / Cọc</th>
                   <th class="text-center text-uppercase" style="width: 11%">Trạng Thái</th>
                   <th class="text-center text-uppercase" style="width: 8%; min-width: 100px;">Hành Động</th>
                 </tr>
@@ -625,8 +625,8 @@
                           </div>
                         </div>
 
-                        <!-- Đã Thu (Cọc): chỉ hiển thị khi báo giá đã xác nhận cọc (status >= 2) -->
-                        <div class="mb-3 pb-3 border-bottom" v-if="selectedQuote && selectedQuote.status >= 2">
+                        <!-- Đã Thu (Cọc): chỉ hiển thị khi báo giá đã xác nhận cọc hoặc có số tiền đã thu -->
+                        <div class="mb-3 pb-3 border-bottom" v-if="selectedQuote && (selectedQuote.status === 2 || selectedQuote.status === 4 || Number(selectedQuote.da_thu || 0) > 0)">
                           <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
                             <label class="text-dark fw-semibold mb-0" style="font-size: 0.85rem;">Đã Thu (Cọc)</label>
                             <span class="fw-bold text-danger fs-6">{{ formatCurrency(selectedQuote.da_thu || 0) }}</span>
@@ -645,12 +645,16 @@
                               </div>
                               <div 
                                 class="d-flex flex-column justify-content-center align-items-center border rounded bg-light position-relative p-1" 
-                                style="height: 100px; cursor: pointer;"
-                                :style="!selectedQuote.receipt_image ? 'border-style: dashed !important; border-color: #94a3b8 !important;' : ''"
+                                :style="{
+                                  height: '100px',
+                                  cursor: selectedQuote.receipt_image || !isQuoteReceiptReadOnly ? 'pointer' : 'default',
+                                  borderStyle: !selectedQuote.receipt_image ? 'dashed' : 'solid',
+                                  borderColor: !selectedQuote.receipt_image ? '#cbd5e1' : ''
+                                }"
                                 @paste="onPasteReceipt($event, 'quote', 1)"
                                 @click="!selectedQuote.receipt_image && !isQuoteReceiptReadOnly ? triggerAddReceiptSlot('quote', 1) : null"
                                 tabindex="0"
-                                :title="selectedQuote.receipt_image ? 'Nhấp để xem phóng to' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán'"
+                                :title="selectedQuote.receipt_image ? 'Nhấp để xem phóng to' : (isQuoteReceiptReadOnly ? 'Không có ảnh biên lai' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán')"
                               >
                                 <div v-if="uploadingKey === 'quote_1'" class="text-center">
                                   <span class="spinner-border spinner-border-sm text-primary"></span>
@@ -677,8 +681,8 @@
                                   </button>
                                 </template>
                                 <div v-else class="text-center text-muted">
-                                  <i class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
-                                  <span style="font-size: 0.68rem;">Biên lai cọc</span>
+                                  <i v-if="!isQuoteReceiptReadOnly" class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
+                                  <span style="font-size: 0.68rem;">{{ isQuoteReceiptReadOnly ? 'Không có ảnh' : 'Biên lai cọc' }}</span>
                                 </div>
                               </div>
                             </div>
@@ -689,12 +693,16 @@
                               </div>
                               <div 
                                 class="d-flex flex-column justify-content-center align-items-center border rounded bg-light position-relative p-1" 
-                                style="height: 100px; cursor: pointer;"
-                                :style="!selectedQuote.receipt_image_2 ? 'border-style: dashed !important; border-color: #94a3b8 !important;' : ''"
+                                :style="{
+                                  height: '100px',
+                                  cursor: selectedQuote.receipt_image_2 || !isQuoteReceiptReadOnly ? 'pointer' : 'default',
+                                  borderStyle: !selectedQuote.receipt_image_2 ? 'dashed' : 'solid',
+                                  borderColor: !selectedQuote.receipt_image_2 ? '#cbd5e1' : ''
+                                }"
                                 @paste="onPasteReceipt($event, 'quote', 2)"
                                 @click="!selectedQuote.receipt_image_2 && !isQuoteReceiptReadOnly ? triggerAddReceiptSlot('quote', 2) : null"
                                 tabindex="0"
-                                :title="selectedQuote.receipt_image_2 ? 'Nhấp để xem phóng to' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán'"
+                                :title="selectedQuote.receipt_image_2 ? 'Nhấp để xem phóng to' : (isQuoteReceiptReadOnly ? 'Không có ảnh biên lai' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán')"
                               >
                                 <div v-if="uploadingKey === 'quote_2'" class="text-center">
                                   <span class="spinner-border spinner-border-sm text-primary"></span>
@@ -721,8 +729,8 @@
                                   </button>
                                 </template>
                                 <div v-else class="text-center text-muted">
-                                  <i class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
-                                  <span style="font-size: 0.68rem;">Biên lai thu COD</span>
+                                  <i v-if="!isQuoteReceiptReadOnly" class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
+                                  <span style="font-size: 0.68rem;">{{ isQuoteReceiptReadOnly ? 'Không có ảnh' : 'Biên lai thu COD' }}</span>
                                 </div>
                               </div>
                             </div>
@@ -761,12 +769,22 @@
               </button>
 
               <div class="d-flex align-items-center flex-wrap gap-2 ms-auto">
-                <!-- Nhóm tiện ích chia sẻ cho khách (chỉ hiện khi báo giá đang hiệu lực) -->
-                <template v-if="selectedQuote && (selectedQuote.status === 1 || selectedQuote.status === 2)">
+                <!-- Nhóm tiện ích chứng từ & chia sẻ -->
+                <template v-if="selectedQuote && selectedQuote.status >= 1 && selectedQuote.token">
                   <button 
                     type="button" 
                     class="btn tx-btn-utility" 
-                    v-if="selectedQuote.token" 
+                    @click.prevent="openOrderQuote({ quote_token: selectedQuote.token })"
+                    title="Mở trang xem phiếu báo giá"
+                  >
+                    <i class="bx bx-file"></i>
+                    <span>Xem Báo Giá</span>
+                  </button>
+
+                  <button 
+                    type="button" 
+                    class="btn tx-btn-utility" 
+                    v-if="selectedQuote.status === 1 || selectedQuote.status === 2"
                     @click.prevent="copyQuoteLink(selectedQuote)"
                     title="Sao chép link báo giá gửi khách"
                   >
@@ -1113,11 +1131,13 @@
                         </div>
                       </div>
 
-                      <!-- Đã Thu (Cọc): chỉ hiển thị khi đơn đã xác nhận cọc (status >= 1) -->
+                      <!-- Đã Thu / Đã Thanh Toán: chỉ hiển thị khi đơn đã xác nhận cọc (status >= 1) -->
                       <div class="mb-3 pb-3 border-bottom" v-if="selectedOrder && isOrderInfoReadOnly">
                         <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
-                          <label class="text-dark fw-semibold mb-0" style="font-size: 0.85rem;">Đã Thu (Cọc)</label>
-                          <span class="fw-bold text-danger fs-6">{{ formatCurrency(selectedOrder.paid_amount || 0) }}</span>
+                          <label class="text-dark fw-semibold mb-0" style="font-size: 0.85rem;">
+                            {{ selectedOrder.status === 3 || (orderGrandTotal > 0 && Number(selectedOrder.paid_amount || 0) >= orderGrandTotal) ? 'Đã Thanh Toán' : 'Đã Thu (Cọc)' }}
+                          </label>
+                          <span :class="selectedOrder.status === 3 ? 'fw-bold text-success fs-6' : 'fw-bold text-danger fs-6'">{{ formatCurrency(selectedOrder.paid_amount || 0) }}</span>
                         </div>
                       </div>
 
@@ -1133,12 +1153,16 @@
                             </div>
                             <div 
                               class="d-flex flex-column justify-content-center align-items-center border rounded bg-light position-relative p-1" 
-                              style="height: 100px; cursor: pointer;"
-                              :style="!selectedOrder.receipt_image ? 'border-style: dashed !important; border-color: #94a3b8 !important;' : ''"
+                              :style="{
+                                height: '100px',
+                                cursor: selectedOrder.receipt_image || !isOrderReceiptReadOnly ? 'pointer' : 'default',
+                                borderStyle: !selectedOrder.receipt_image ? 'dashed' : 'solid',
+                                borderColor: !selectedOrder.receipt_image ? '#cbd5e1' : ''
+                              }"
                               @paste="onPasteReceipt($event, 'order', 1)"
                               @click="!selectedOrder.receipt_image && !isOrderReceiptReadOnly ? triggerAddReceiptSlot('order', 1) : null"
                               tabindex="0"
-                              :title="selectedOrder.receipt_image ? 'Nhấp để xem phóng to' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán'"
+                              :title="selectedOrder.receipt_image ? 'Nhấp để xem phóng to' : (isOrderReceiptReadOnly ? 'Không có ảnh biên lai' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán')"
                             >
                               <div v-if="uploadingKey === 'order_1'" class="text-center">
                                 <span class="spinner-border spinner-border-sm text-primary"></span>
@@ -1165,8 +1189,8 @@
                                 </button>
                               </template>
                               <div v-else class="text-center text-muted">
-                                <i class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
-                                <span style="font-size: 0.68rem;">Biên lai cọc</span>
+                                <i v-if="!isOrderReceiptReadOnly" class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
+                                <span style="font-size: 0.68rem;">{{ isOrderReceiptReadOnly ? 'Không có ảnh' : 'Biên lai cọc' }}</span>
                               </div>
                             </div>
                           </div>
@@ -1177,12 +1201,16 @@
                             </div>
                             <div 
                               class="d-flex flex-column justify-content-center align-items-center border rounded bg-light position-relative p-1" 
-                              style="height: 100px; cursor: pointer;"
-                              :style="!selectedOrder.receipt_image_2 ? 'border-style: dashed !important; border-color: #94a3b8 !important;' : ''"
+                              :style="{
+                                height: '100px',
+                                cursor: selectedOrder.receipt_image_2 || !isOrderReceiptReadOnly ? 'pointer' : 'default',
+                                borderStyle: !selectedOrder.receipt_image_2 ? 'dashed' : 'solid',
+                                borderColor: !selectedOrder.receipt_image_2 ? '#cbd5e1' : ''
+                              }"
                               @paste="onPasteReceipt($event, 'order', 2)"
                               @click="!selectedOrder.receipt_image_2 && !isOrderReceiptReadOnly ? triggerAddReceiptSlot('order', 2) : null"
                               tabindex="0"
-                              :title="selectedOrder.receipt_image_2 ? 'Nhấp để xem phóng to' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán'"
+                              :title="selectedOrder.receipt_image_2 ? 'Nhấp để xem phóng to' : (isOrderReceiptReadOnly ? 'Không có ảnh biên lai' : 'Nhấp để tải ảnh hoặc Ctrl+V để dán')"
                             >
                               <div v-if="uploadingKey === 'order_2'" class="text-center">
                                 <span class="spinner-border spinner-border-sm text-primary"></span>
@@ -1209,8 +1237,8 @@
                                 </button>
                               </template>
                               <div v-else class="text-center text-muted">
-                                <i class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
-                                <span style="font-size: 0.68rem;">Biên lai thu COD</span>
+                                <i v-if="!isOrderReceiptReadOnly" class="bx bx-image-add fs-3 d-block text-secondary mb-1"></i>
+                                <span style="font-size: 0.68rem;">{{ isOrderReceiptReadOnly ? 'Không có ảnh' : 'Biên lai thu COD' }}</span>
                               </div>
                             </div>
                           </div>
@@ -1225,8 +1253,13 @@
                         <span class="fw-bold text-danger fs-5">{{ formatCurrency(calculateTotal(selectedOrder.items) + (selectedOrder.freight_collect ? 0 : (selectedOrder.shipping_fee || 0))) }}</span>
                       </div>
                       <div class="d-flex justify-content-between align-items-center pt-2" style="border-top: 1px dashed #fca5a5;">
-                        <span class="text-dark fw-bold" style="font-size: 0.9rem;">Thu COD</span>
-                        <span :class="selectedOrder.status === 3 ? 'fw-bold text-primary fs-5' : 'fw-bold fs-5'" style="color: #0f172a;">
+                        <span class="text-dark fw-bold" style="font-size: 0.9rem;">
+                          {{ selectedOrder.status === 3 ? 'Còn Lại (COD)' : 'Thu COD' }}
+                        </span>
+                        <span v-if="selectedOrder.status === 3" class="fw-bold text-success fs-6">
+                          Đã thanh toán đủ
+                        </span>
+                        <span v-else class="fw-bold fs-5" style="color: #0f172a;">
                           {{ formatCurrency(Math.max(0, (calculateTotal(selectedOrder.items) + (selectedOrder.freight_collect ? 0 : (selectedOrder.shipping_fee || 0))) - (selectedOrder.paid_amount || 0))) }}
                         </span>
                       </div>
@@ -1249,12 +1282,22 @@
             </button>
 
             <div class="d-flex align-items-center flex-wrap gap-2 ms-auto">
-              <!-- Nhóm tiện ích chia sẻ & in ấn (hiện Copy link / In Hóa Đơn sau khi đã lập hóa đơn hoặc xuất kho) -->
-              <template v-if="selectedOrder && selectedOrder.status < 4 && (hasOrderInvoice || selectedOrder.status === 0)">
+              <!-- Nhóm tiện ích chia sẻ & chứng từ (Xem Báo Giá gốc kể cả đơn đã hủy; Copy link & In Hóa Đơn khi đơn đang hiệu lực) -->
+              <template v-if="selectedOrder && ((selectedOrder.status < 4 && (hasOrderInvoice || selectedOrder.status === 0)) || selectedOrder.quote_token)">
                 <button 
                   type="button" 
                   class="btn tx-btn-utility" 
-                  v-if="hasOrderInvoice || selectedOrder.status === 0"
+                  v-if="selectedOrder.quote_token"
+                  @click.prevent="openOrderQuote(selectedOrder)" 
+                  title="Mở trang báo giá gốc của đơn hàng này"
+                >
+                  <i class="bx bx-file"></i>
+                  <span>Xem Báo Giá</span>
+                </button>
+                <button 
+                  type="button" 
+                  class="btn tx-btn-utility" 
+                  v-if="selectedOrder.status < 4 && (hasOrderInvoice || selectedOrder.status === 0)"
                   @click.prevent="copyQuoteLink(selectedOrder)" 
                   :title="selectedOrder.status === 0 ? 'Sao chép link đơn hàng gửi khách' : 'Sao chép link hóa đơn gửi khách'"
                 >
@@ -1264,7 +1307,7 @@
                 <button 
                   type="button" 
                   class="btn tx-btn-utility" 
-                  v-if="selectedOrder.status === 0 || selectedOrder.status === 2"
+                  v-if="selectedOrder.status === 0"
                   @click="openVietQrModal(selectedOrder)" 
                   title="Xem mã VietQR"
                 >
@@ -1274,7 +1317,7 @@
                 <button 
                   type="button" 
                   class="btn tx-btn-utility" 
-                  v-if="hasOrderInvoice"
+                  v-if="selectedOrder.status < 4 && hasOrderInvoice"
                   @click="printOrder"
                 >
                   <i class="bx bx-printer"></i>
@@ -1287,7 +1330,7 @@
               <!-- Nhóm điều hướng & xử lý nghiệp vụ chính -->
               <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
               <button type="button" class="btn btn-outline-primary" @click="saveOrder" v-if="(!isOrderInfoReadOnly || !isOrderAddressReadOnly) && canEditOrders">
-                {{ selectedOrder && selectedOrder.status === 1 ? 'Lưu & Tạo Hóa Đơn' : 'Lưu' }}
+                {{ selectedOrder && selectedOrder.status === 1 && hasDraftOrderShipping ? 'Lưu & Tạo Hóa Đơn' : 'Lưu' }}
               </button>
               <button 
                 type="button" 
@@ -1311,7 +1354,7 @@
               </button>
               <button 
                 type="button" 
-                class="btn btn-success shadow-sm" 
+                class="btn btn-primary shadow-sm" 
                 v-if="selectedOrder && selectedOrder.status === 2" 
                 @click="completeOrderBtn(selectedOrder)" 
                 title="Khách hàng đã nhận hàng & chuyển tiền -> Hoàn thành đơn"
@@ -2095,11 +2138,11 @@ export default {
   data() {
     return {
       currentUserRole: JSON.parse(localStorage.getItem('auth_user') || '{}').roles?.[0]?.toUpperCase() || 'ADMIN',
-      currentTab: 'pending_quotes',
+      currentTab: 'all',
       searchQuery: '',
       typeFilter: 'all',
       selectedOrderIds: [],
-      invoiceCreatedOrderIds: JSON.parse(localStorage.getItem('jpm_created_invoice_ids') || '[]'),
+      invoiceCreatedOrderIds: JSON.parse(localStorage.getItem('jpm_invoice_created_v2') || '[]'),
       isExportingPO: false,
       selectedQuote: null,
       selectedOrder: null,
@@ -2261,12 +2304,22 @@ export default {
     isOrderAddressReadOnly() {
       return !this.selectedOrder || Number(this.selectedOrder.status) >= 2;
     },
+    hasDraftOrderShipping() {
+      if (!this.selectedOrder) return false;
+      return Boolean(
+        String(this.selectedOrder.ten_don_vi_van_chuyen || '').trim() ||
+        String(this.selectedOrder.ma_van_don || '').trim()
+      );
+    },
     hasOrderInvoice() {
       if (!this.selectedOrder) return false;
+      if (Number(this.selectedOrder.status) >= 2) return true;
+      const savedCarrier = String(this.selectedOrder._savedCarrier || '').trim();
+      const savedTracking = String(this.selectedOrder._savedTracking || '').trim();
+      if (!savedCarrier && !savedTracking) return false;
       const id = this.selectedOrder.id;
       return (
-        Number(this.selectedOrder.status) >= 2 ||
-        Boolean(String(this.selectedOrder.ma_van_don || '').trim()) ||
+        Boolean(savedCarrier && savedTracking) ||
         (Array.isArray(this.invoiceCreatedOrderIds) && this.invoiceCreatedOrderIds.includes(id))
       );
     },
@@ -2319,15 +2372,18 @@ export default {
     processingOrders() {
       const list = [];
       const quoteCodes = new Set();
+      const quoteIds = new Set();
       this.orders.filter(o => o.status === 1).forEach(o => {
         list.push({ ...o, _type: 'order' });
-        if (o.customer_notes) {
-          const m = o.customer_notes.match(/YCBG-[^\s|]+/);
+        if (o.quote_id) quoteIds.add(Number(o.quote_id));
+        if (o.quote_code) quoteCodes.add(o.quote_code);
+        else if (o.customer_notes) {
+          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
           if (m) quoteCodes.add(m[0]);
         }
       });
       this.quotes.filter(q => q.status === 2).forEach(q => {
-        if (!quoteCodes.has(q.code)) {
+        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
           list.push({ ...q, _type: 'quote' });
         }
       });
@@ -2353,42 +2409,78 @@ export default {
     completedOrders() {
       const list = [];
       const quoteCodes = new Set();
-      this.quotes.filter(q => q.status === 4).forEach(q => {
-        list.push({ ...q, _type: 'quote' });
-        quoteCodes.add(q.code);
-      });
+      const quoteIds = new Set();
+      // Ưu tiên hiển thị Đơn Hàng chính thức (DH-...) để giữ đủ thông tin vận chuyển, biên lai & hóa đơn
       this.orders.filter(o => o.status === 3).forEach(o => {
-        const matchQuote = o.customer_notes && Array.from(quoteCodes).some(code => o.customer_notes.includes(code));
-        if (!matchQuote) {
-          list.push({ ...o, _type: 'order' });
+        list.push({ ...o, _type: 'order' });
+        if (o.quote_id) quoteIds.add(Number(o.quote_id));
+        if (o.quote_code) quoteCodes.add(o.quote_code);
+        else if (o.customer_notes) {
+          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
+          if (m) quoteCodes.add(m[0]);
+        }
+      });
+      this.quotes.filter(q => q.status === 4).forEach(q => {
+        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
+          list.push({ ...q, _type: 'quote' });
         }
       });
       return list.sort((a, b) => {
-        const aRep = a.da_bao_chuyen_khoan && Number((a._type === 'quote' ? a.da_thu : a.paid_amount) || 0) <= 0 ? 1 : 0;
-        const bRep = b.da_bao_chuyen_khoan && Number((b._type === 'quote' ? b.da_thu : b.paid_amount) || 0) <= 0 ? 1 : 0;
-        if (aRep !== bRep) return bRep - aRep;
+        const aTs = a.created_at_ts || 0;
+        const bTs = b.created_at_ts || 0;
+        if (bTs !== aTs) return bTs - aTs;
         return b.id - a.id;
       });
     },
     cancelledItems() {
       const list = [];
-      this.quotes.filter(q => q.status === 3).forEach(q => list.push({ ...q, _type: 'quote' }));
-      this.orders.filter(o => o.status === 4).forEach(o => list.push({ ...o, _type: 'order' }));
+      const quoteCodes = new Set();
+      const quoteIds = new Set();
+      this.orders.filter(o => o.status === 4).forEach(o => {
+        list.push({ ...o, _type: 'order' });
+        if (o.quote_id) quoteIds.add(Number(o.quote_id));
+        if (o.quote_code) quoteCodes.add(o.quote_code);
+        else if (o.customer_notes) {
+          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
+          if (m) quoteCodes.add(m[0]);
+        }
+      });
+      this.quotes.filter(q => q.status === 3).forEach(q => {
+        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
+          list.push({ ...q, _type: 'quote' });
+        }
+      });
       return list.sort((a, b) => {
-        const aRep = a.da_bao_chuyen_khoan && Number((a._type === 'quote' ? a.da_thu : a.paid_amount) || 0) <= 0 ? 1 : 0;
-        const bRep = b.da_bao_chuyen_khoan && Number((b._type === 'quote' ? b.da_thu : b.paid_amount) || 0) <= 0 ? 1 : 0;
-        if (aRep !== bRep) return bRep - aRep;
+        const aTs = a.created_at_ts || 0;
+        const bTs = b.created_at_ts || 0;
+        if (bTs !== aTs) return bTs - aTs;
         return b.id - a.id;
       });
     },
     allTransactionsList() {
-      const list = [];
-      this.quotes.forEach(q => list.push({ ...q, _type: 'quote' }));
-      this.orders.forEach(o => list.push({ ...o, _type: 'order' }));
-      return list.sort((a, b) => {
+      // Hợp nhất đúng các bản ghi đại diện từ từng giai đoạn để không bao giờ bị trùng dòng YCBG + DH
+      const combined = [
+        ...this.pendingQuotes,
+        ...this.quotedQuotes,
+        ...this.processingOrders,
+        ...this.shippingOrders,
+        ...this.completedOrders,
+        ...this.cancelledItems
+      ];
+      const seen = new Set();
+      const deduped = combined.filter(item => {
+        const key = `${item._type}_${item.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return deduped.sort((a, b) => {
         const aRep = a.da_bao_chuyen_khoan && Number((a._type === 'quote' ? a.da_thu : a.paid_amount) || 0) <= 0 ? 1 : 0;
         const bRep = b.da_bao_chuyen_khoan && Number((b._type === 'quote' ? b.da_thu : b.paid_amount) || 0) <= 0 ? 1 : 0;
         if (aRep !== bRep) return bRep - aRep;
+        const aTs = a.created_at_ts || 0;
+        const bTs = b.created_at_ts || 0;
+        if (bTs !== aTs) return bTs - aTs;
         return b.id - a.id;
       });
     },
@@ -2508,6 +2600,7 @@ export default {
           freight_collect: item.khach_tu_tra_cuoc == 1,
           deposit_required: Number(item.tien_coc_yeu_cau) || 0,
           da_thu: Number(item.da_thu) || 0,
+          created_at_ts: d.getTime() || 0,
           date: d.toLocaleDateString('vi-VN'),
           time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
           customer_name: item.khach_hang_ten || 'Khách Vãng Lai',
@@ -2537,11 +2630,27 @@ export default {
       });
     },
     orders() {
+      const quotesByCode = {};
+      const quotesById = {};
+      (this.rawQuotes || []).forEach(q => {
+        if (q.ma_yeu_cau) quotesByCode[q.ma_yeu_cau] = q;
+        if (q.id) quotesById[q.id] = q;
+      });
       return (this.rawOrders || []).map(item => {
         const d = new Date(item.created_at);
+        const matchedCode = item.quote_code
+          || item.yeu_cau_bao_gia?.ma_yeu_cau
+          || (item.ghi_chu_khach_hang ? item.ghi_chu_khach_hang.match(/YCBG-[^\s|\]]+/)?.[0] : null)
+          || null;
+        const linkedQuote = (item.yeu_cau_bao_gia_id ? quotesById[item.yeu_cau_bao_gia_id] : null)
+          || (matchedCode ? quotesByCode[matchedCode] : null)
+          || null;
         return {
           id: item.id,
           code: item.ma_don_hang,
+          quote_id: item.quote_id || item.yeu_cau_bao_gia_id || linkedQuote?.id || null,
+          quote_code: matchedCode || linkedQuote?.ma_yeu_cau || null,
+          quote_token: item.quote_token || item.yeu_cau_bao_gia?.token || linkedQuote?.token || null,
           status: item.trang_thai,
           payment_status: item.trang_thai_thanh_toan || 0,
           order_type: item.loai_don || 'b2c',
@@ -2552,6 +2661,7 @@ export default {
           paid_amount: Number(item.da_thu) || 0,
           ma_van_don: item.ma_van_don || '',
           ten_don_vi_van_chuyen: item.ten_don_vi_van_chuyen || '',
+          created_at_ts: d.getTime() || 0,
           date: d.toLocaleDateString('vi-VN'),
           time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
           customer_name: item.khach_hang_ten || item.khach_hang?.ho_ten || 'Khách Lẻ',
@@ -3047,6 +3157,15 @@ export default {
     handleDelete(item) {
       return this.handleCancel(item);
     },
+    openOrderQuote(order) {
+      const token = order?.quote_token;
+      if (!token) {
+        this.toaster.warning('Đơn hàng này không có trang báo giá gốc.');
+        return;
+      }
+      const routeData = this.$router.resolve(`/bao-gia/${token}`);
+      window.open(routeData.href, '_blank');
+    },
     async printOrder() {
       if (!this.selectedOrder?.id) {
         this.toaster.warning('Không tìm thấy mã đơn hàng để in hóa đơn.');
@@ -3296,7 +3415,10 @@ export default {
       this.selectedQuote = JSON.parse(JSON.stringify(item));
     },
     openOrderModal(item) {
-      this.selectedOrder = JSON.parse(JSON.stringify(item));
+      const copy = JSON.parse(JSON.stringify(item));
+      copy._savedCarrier = String(copy.ten_don_vi_van_chuyen || '').trim();
+      copy._savedTracking = String(copy.ma_van_don || '').trim();
+      this.selectedOrder = copy;
     },
     calculateTotal(items) {
       if (!items || items.length === 0) return 0;
@@ -3515,11 +3637,18 @@ export default {
             };
         await this.saveOrderMutation.mutateAsync({ id: this.selectedOrder.id, payload });
         localStorage.removeItem('draft_order_' + this.selectedOrder.id);
+        this.selectedOrder._savedCarrier = trimmedCarrier;
+        this.selectedOrder._savedTracking = trimmedTracking;
+        this.selectedOrder.ten_don_vi_van_chuyen = trimmedCarrier;
+        this.selectedOrder.ma_van_don = trimmedTracking;
 
-        if (Number(this.selectedOrder.status) === 1) {
+        if (Number(this.selectedOrder.status) === 1 && (trimmedCarrier || trimmedTracking)) {
           this.markInvoiceCreated(this.selectedOrder.id);
           this.toaster.success('Đã lưu thông tin và tạo hóa đơn thành công!');
         } else {
+          if (Number(this.selectedOrder.status) === 1) {
+            this.clearInvoiceCreated(this.selectedOrder.id);
+          }
           this.closeModal('orderModal');
           this.toaster.success('Cập nhật đơn hàng thành công!');
         }
@@ -3539,7 +3668,14 @@ export default {
       if (!orderId) return;
       if (!this.invoiceCreatedOrderIds.includes(orderId)) {
         this.invoiceCreatedOrderIds = [...this.invoiceCreatedOrderIds, orderId];
-        localStorage.setItem('jpm_created_invoice_ids', JSON.stringify(this.invoiceCreatedOrderIds));
+        localStorage.setItem('jpm_invoice_created_v2', JSON.stringify(this.invoiceCreatedOrderIds));
+      }
+    },
+    clearInvoiceCreated(orderId) {
+      if (!orderId) return;
+      if (this.invoiceCreatedOrderIds.includes(orderId)) {
+        this.invoiceCreatedOrderIds = this.invoiceCreatedOrderIds.filter(id => id !== orderId);
+        localStorage.setItem('jpm_invoice_created_v2', JSON.stringify(this.invoiceCreatedOrderIds));
       }
     },
     closeModal(modalId) {
@@ -3739,24 +3875,12 @@ export default {
                <div class="mb-1"><b>Địa chỉ giao:</b> ${trimmedAddr}</div>
                <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${carrier || '<span class="text-muted">Giao trực tiếp / Chành xe</span>'}</div>
                <div><b>Mã vận đơn:</b> ${tracking || '<span class="text-muted">Không có mã</span>'}</div>
-             </div>
-             <div class="form-check text-start mt-3">
-               <input class="form-check-input" type="checkbox" id="swalPrintInvoiceOnShip">
-               <label class="form-check-label small fw-semibold text-dark" for="swalPrintInvoiceOnShip">
-                 Mở trang In Hóa Đơn ngay sau khi xuất kho
-               </label>
              </div>`
-          : `Hệ thống sẽ tự lưu thông tin, hoàn tất hóa đơn và chuyển đơn <b class="text-nowrap font-monospace text-primary">${code}</b> sang tab <b>Đang Giao</b>.
+          : `Hệ thống sẽ tự lưu thông tin, tạo hóa đơn và chuyển đơn <b class="text-nowrap font-monospace text-primary">${code}</b> sang tab <b>Đang Giao</b>.
              <div class="mt-2 text-start bg-light p-2 rounded border small">
                <div class="mb-1"><b>Địa chỉ giao:</b> ${trimmedAddr}</div>
                <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${carrier}</div>
                <div><b>Mã vận đơn:</b> <span class="text-danger fw-bold font-monospace">${tracking}</span></div>
-             </div>
-             <div class="form-check text-start mt-3">
-               <input class="form-check-input" type="checkbox" id="swalPrintInvoiceOnShip">
-               <label class="form-check-label small fw-semibold text-dark" for="swalPrintInvoiceOnShip">
-                 Mở trang In Hóa Đơn ngay sau khi xuất kho
-               </label>
              </div>`,
         icon: isMissingShippingInfo ? 'warning' : 'question',
         iconColor: isMissingShippingInfo ? '#d97706' : undefined,
@@ -3769,17 +3893,10 @@ export default {
           confirmButton: isMissingShippingInfo ? 'btn btn-warning text-dark fw-semibold px-4 shadow-sm' : 'btn btn-primary px-4 shadow-sm',
           cancelButton: 'btn btn-outline-secondary px-4'
         },
-        buttonsStyling: false,
-        preConfirm: () => {
-          const cb = document.getElementById('swalPrintInvoiceOnShip');
-          return { shouldOpenInvoice: Boolean(cb && cb.checked) };
-        }
+        buttonsStyling: false
       });
 
       if (!result.isConfirmed) return;
-
-      const shouldOpenInvoice = Boolean(result.value?.shouldOpenInvoice);
-      const invoicePopup = shouldOpenInvoice ? window.open('about:blank', '_blank') : null;
 
       try {
         const orderId = targetOrder.id;
@@ -3791,25 +3908,14 @@ export default {
         };
         const res = await axiosClient.post(`/admin/don-hang/${orderId}/cap-nhat-van-chuyen`, payload);
         if (res?.success || res?.data?.success) {
+          this.markInvoiceCreated(orderId);
           this.toaster.success('Đã lưu đơn, tạo hóa đơn và chuyển sang Đang Giao!');
           this.closeModal('orderModal');
           this.closeModal('quoteModal');
           this.refreshData();
           this.switchTab('shipping');
-
-          if (shouldOpenInvoice) {
-            const routeData = this.$router.resolve(`/portal/don-hang/${orderId}/hoa-don`);
-            if (invoicePopup && !invoicePopup.closed) {
-              invoicePopup.location.href = routeData.href;
-            } else {
-              this.$router.push(`/portal/don-hang/${orderId}/hoa-don`);
-            }
-          }
-        } else if (invoicePopup && !invoicePopup.closed) {
-          invoicePopup.close();
         }
       } catch (err) {
-        if (invoicePopup && !invoicePopup.closed) invoicePopup.close();
         this.toaster.error(err?.response?.data?.message || 'Không thể xuất kho giao hàng.');
       }
     },
@@ -3819,7 +3925,7 @@ export default {
       this.viettelPostOrder = order;
       this.viettelPostForm = {
         ma_van_don: order.ma_van_don || '',
-        ten_don_vi_van_chuyen: order.ten_don_vi_van_chuyen || 'Chành Xe / ViettelPost'
+        ten_don_vi_van_chuyen: order.ten_don_vi_van_chuyen || ''
       };
       this.closeModal('orderModal');
       this.closeModal('quoteModal');
@@ -3882,7 +3988,7 @@ export default {
         reverseButtons: true,
         customClass: {
           popup: 'swal-shift-up',
-          confirmButton: 'btn btn-success px-4 shadow-sm',
+          confirmButton: 'btn btn-primary px-4 shadow-sm',
           cancelButton: 'btn btn-outline-secondary px-4'
         },
         buttonsStyling: false

@@ -306,7 +306,15 @@
               </div>
 
               <div
-                v-if="getGrandTotal(order) > 0 && (getStage(order) >= 2 || getDepositRequired(order) > 0)"
+                v-if="getStage(order) === 5 && getGrandTotal(order) > 0"
+                class="lux-fin-item"
+              >
+                <span class="lux-meta-divider" aria-hidden="true">|</span>
+                <span class="lux-deposit-state is-paid">Đã thanh toán đủ</span>
+              </div>
+
+              <div
+                v-else-if="getGrandTotal(order) > 0 && (getStage(order) >= 2 || getDepositRequired(order) > 0)"
                 class="lux-fin-item"
               >
                 <span class="lux-meta-divider" aria-hidden="true">|</span>
@@ -346,6 +354,15 @@
               class="btn btn-outline-secondary lux-action-btn"
             >
               Xem đơn báo giá
+            </router-link>
+
+            <!-- Hiện link Xem hóa đơn trực tiếp ngoài card khi đơn Đang giao hoặc Hoàn thành -->
+            <router-link
+              v-if="order._type === 'order' && getStage(order) >= 4"
+              :to="`/don-hang/${order.ma_don_hang || order.code}?phone=${encodeURIComponent(getOrderCustomerPhone(order) || '')}`"
+              class="btn btn-outline-secondary lux-action-btn"
+            >
+              <i class="bi bi-receipt me-1"></i>Xem hóa đơn
             </router-link>
 
             <!-- CTA chính theo từng giai đoạn -->
@@ -579,7 +596,7 @@
                       <span class="lux-info-label">Địa chỉ</span>
                       <span class="lux-info-val">{{ getOrderAddress(selectedOrderForModal) || 'Chưa cập nhật' }}</span>
                     </div>
-                    <div class="lux-info-row" v-if="selectedOrderForModal.ten_don_vi_van_chuyen || selectedOrderForModal.ma_van_don">
+                    <div class="lux-info-row" v-if="getStage(selectedOrderForModal) >= 4 && (selectedOrderForModal.ten_don_vi_van_chuyen || selectedOrderForModal.ma_van_don)">
                       <span class="lux-info-label">Vận chuyển</span>
                       <span class="lux-info-val">
                         {{ selectedOrderForModal.ten_don_vi_van_chuyen || 'Đang cập nhật' }}
@@ -590,9 +607,9 @@
                     </div>
                   </div>
 
-                  <div class="lux-note-box mt-3" v-if="selectedOrderForModal.ghi_chu_khach_hang">
+                  <div class="lux-note-box mt-3" v-if="getCleanCustomerNote(selectedOrderForModal)">
                     <span class="lux-note-label">Ghi chú:</span>
-                    <span class="lux-note-text">{{ selectedOrderForModal.ghi_chu_khach_hang }}</span>
+                    <span class="lux-note-text">{{ getCleanCustomerNote(selectedOrderForModal) }}</span>
                   </div>
                 </div>
               </div>
@@ -649,11 +666,22 @@
 
                   <div class="lux-sum-row lux-sum-total">
                     <span>
-                      {{ getGrandTotal(selectedOrderForModal) > 0 && (getStage(selectedOrderForModal) >= 2 || getDepositRequired(selectedOrderForModal) > 0) ? 'Còn lại thanh toán (COD)' : 'Tổng giá trị đơn hàng' }}
+                      <template v-if="getStage(selectedOrderForModal) === 5 && getGrandTotal(selectedOrderForModal) > 0">
+                        Đã thanh toán đủ
+                      </template>
+                      <template v-else-if="getGrandTotal(selectedOrderForModal) > 0 && (getStage(selectedOrderForModal) >= 2 || getDepositRequired(selectedOrderForModal) > 0)">
+                        Còn lại thanh toán (COD)
+                      </template>
+                      <template v-else>
+                        Tổng giá trị đơn hàng
+                      </template>
                     </span>
                     <span class="text-end">
                       <template v-if="getGrandTotal(selectedOrderForModal) !== null && getGrandTotal(selectedOrderForModal) > 0">
-                        <span class="lux-total-num">
+                        <span v-if="getStage(selectedOrderForModal) === 5" class="lux-total-num text-success">
+                          {{ formatPrice(getGrandTotal(selectedOrderForModal)) }} ₫
+                        </span>
+                        <span v-else class="lux-total-num">
                           {{ formatPrice(getStage(selectedOrderForModal) >= 2 || getDepositRequired(selectedOrderForModal) > 0 ? getRemainingAmount(selectedOrderForModal) : getGrandTotal(selectedOrderForModal)) }} ₫
                         </span>
                       </template>
@@ -672,7 +700,7 @@
             <div class="lux-modal-actions">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <router-link
-                  v-if="selectedOrderForModal.token && getStage(selectedOrderForModal) >= 2 && selectedOrderForModal._type !== 'order'"
+                  v-if="selectedOrderForModal.token && getStage(selectedOrderForModal) >= 2"
                   :to="'/bao-gia/' + selectedOrderForModal.token"
                   class="btn btn-outline-secondary lux-action-btn"
                   @click="closeProductModal"
@@ -680,7 +708,7 @@
                   Xem đơn báo giá
                 </router-link>
                 <router-link
-                  v-if="selectedOrderForModal._type === 'order'"
+                  v-if="selectedOrderForModal._type === 'order' && getStage(selectedOrderForModal) >= 4"
                   :to="`/don-hang/${selectedOrderForModal.ma_don_hang || selectedOrderForModal.code}?phone=${encodeURIComponent(getOrderCustomerPhone(selectedOrderForModal) || '')}`"
                   class="btn btn-outline-secondary lux-action-btn"
                   @click="closeProductModal"
@@ -872,15 +900,24 @@ const pollingTimer = ref(null);
 const selectedOrderForModal = ref(null);
 
 const allOrders = computed(() => {
+  const orderQuoteIds = new Set();
   const orderQuoteCodes = new Set();
   const quoteTokenByCode = {};
+  const quoteTokenById = {};
   (quotes.value || []).forEach(q => {
     if (q.ma_yeu_cau && q.token) {
       quoteTokenByCode[q.ma_yeu_cau] = q.token;
     }
+    if (q.id && q.token) {
+      quoteTokenById[Number(q.id)] = q.token;
+    }
   });
   (orders.value || []).forEach(o => {
-    if (o.ghi_chu_khach_hang) {
+    const qid = o.yeu_cau_bao_gia_id || o.quote_id;
+    if (qid) orderQuoteIds.add(Number(qid));
+    if (o.quote_code) {
+      orderQuoteCodes.add(o.quote_code);
+    } else if (o.ghi_chu_khach_hang) {
       const m = o.ghi_chu_khach_hang.match(/YCBG-[^\s|\]]+/);
       if (m) orderQuoteCodes.add(m[0]);
     }
@@ -888,8 +925,8 @@ const allOrders = computed(() => {
 
   const qList = (quotes.value || [])
     .filter(q => {
-      // Khi báo giá đã chuyển thành đơn hàng xử lý (status >= 2), chỉ hiển thị đơn hàng để tránh trùng
-      if (Number(q.trang_thai) >= 2 && orderQuoteCodes.has(q.ma_yeu_cau)) {
+      // Khi báo giá đã chuyển thành đơn hàng (status >= 2, bao gồm Đang xử lý / Đã hủy / Hoàn thành), ưu tiên hiển thị Đơn hàng để tránh trùng
+      if (Number(q.trang_thai) >= 2 && (orderQuoteIds.has(Number(q.id)) || orderQuoteCodes.has(q.ma_yeu_cau))) {
         return false;
       }
       return true;
@@ -902,12 +939,13 @@ const allOrders = computed(() => {
     }));
 
   const oList = (orders.value || []).map(o => {
-    const matchedCode = o.ghi_chu_khach_hang ? o.ghi_chu_khach_hang.match(/YCBG-[^\s|\]]+/)?.[0] : null;
+    const qid = o.yeu_cau_bao_gia_id || o.quote_id;
+    const matchedCode = o.quote_code || (o.ghi_chu_khach_hang ? o.ghi_chu_khach_hang.match(/YCBG-[^\s|\]]+/)?.[0] : null);
     return {
       ...o,
       _type: 'order',
       code: o.ma_don_hang,
-      token: o.token || o.quote_token || (matchedCode ? quoteTokenByCode[matchedCode] : null) || null,
+      token: o.token || o.quote_token || (qid ? quoteTokenById[Number(qid)] : null) || (matchedCode ? quoteTokenByCode[matchedCode] : null) || null,
       sortDate: new Date(o.created_at).getTime()
     };
   });
@@ -1078,6 +1116,13 @@ const getOrderCustomerPhone = (order) => {
 const getOrderCustomerEmail = (order) => {
   if (!order) return '';
   return order.khach_hang_email || order.khach_hang?.email || '';
+};
+
+const getCleanCustomerNote = (order) => {
+  const raw = String(order?.ghi_chu_khach_hang || '').trim();
+  if (!raw) return '';
+  const cleaned = raw.replace(/^Báo giá\s*#?YCBG-[^\s|\]]+\s*(\|\s*)?/i, '').trim();
+  return cleaned;
 };
 
 const getLogisticsStatus = (order) => {
