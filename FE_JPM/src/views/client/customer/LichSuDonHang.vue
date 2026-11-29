@@ -347,18 +347,18 @@
               Xem chi tiết ({{ getItemProducts(order).length }})
             </button>
 
-            <!-- Chỉ hiện link Xem đơn báo giá khi Admin đã báo giá (giai đoạn >= 2) -->
+            <!-- Giai đoạn 2-3 (Đã báo giá / Đang xử lý): chứng từ hiệu lực là Đơn báo giá -->
             <router-link
-              v-if="order.token && getStage(order) >= 2"
+              v-if="order.token && (getStage(order) === 2 || getStage(order) === 3)"
               :to="'/bao-gia/' + order.token"
               class="btn btn-outline-secondary lux-action-btn"
             >
               Xem đơn báo giá
             </router-link>
 
-            <!-- Hiện link Xem hóa đơn trực tiếp ngoài card khi đơn Đang giao hoặc Hoàn thành -->
+            <!-- Giai đoạn 4-5 (Đang giao / Hoàn thành): thay thế bằng Hóa đơn bán hàng chính thức (chỉ 1 nút chứng từ) -->
             <router-link
-              v-if="order._type === 'order' && getStage(order) >= 4"
+              v-else-if="order._type === 'order' && getStage(order) >= 4"
               :to="`/don-hang/${order.ma_don_hang || order.code}?phone=${encodeURIComponent(getOrderCustomerPhone(order) || '')}`"
               class="btn btn-outline-secondary lux-action-btn"
             >
@@ -699,8 +699,9 @@
           <div class="lux-modal-footer" v-if="selectedOrderForModal">
             <div class="lux-modal-actions">
               <div class="d-flex align-items-center gap-2 flex-wrap">
+                <!-- Giai đoạn 2-3: hiện Xem đơn báo giá; Giai đoạn 4-5: chuyển sang Xem & In hóa đơn (không hiện chồng 2 nút) -->
                 <router-link
-                  v-if="selectedOrderForModal.token && getStage(selectedOrderForModal) >= 2"
+                  v-if="selectedOrderForModal.token && (getStage(selectedOrderForModal) === 2 || getStage(selectedOrderForModal) === 3)"
                   :to="'/bao-gia/' + selectedOrderForModal.token"
                   class="btn btn-outline-secondary lux-action-btn"
                   @click="closeProductModal"
@@ -708,7 +709,7 @@
                   Xem đơn báo giá
                 </router-link>
                 <router-link
-                  v-if="selectedOrderForModal._type === 'order' && getStage(selectedOrderForModal) >= 4"
+                  v-else-if="selectedOrderForModal._type === 'order' && getStage(selectedOrderForModal) >= 4"
                   :to="`/don-hang/${selectedOrderForModal.ma_don_hang || selectedOrderForModal.code}?phone=${encodeURIComponent(getOrderCustomerPhone(selectedOrderForModal) || '')}`"
                   class="btn btn-outline-secondary lux-action-btn"
                   @click="closeProductModal"

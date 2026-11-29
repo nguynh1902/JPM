@@ -2338,26 +2338,51 @@ export default {
       return !this.selectedOrder || Number(this.selectedOrder.status) >= 3;
     },
 
+    // Tập hợp toàn bộ báo giá đã sinh ra Đơn Hàng chính thức (status >= 1: Đang xử lý / Đang giao / Hoàn thành / Đã hủy)
+    // Khi một YCBG đã chuyển sang DonHang, chỉ DonHang đó được hiển thị ở tab tương ứng (không bao giờ hiện bóng YCBG ở tab khác)
+    graduatedQuoteLookup() {
+      const ids = new Set();
+      const codes = new Set();
+      this.orders
+        .filter(o => Number(o.status) >= 1)
+        .forEach(o => {
+          if (o.quote_id) ids.add(Number(o.quote_id));
+          if (o.quote_code) codes.add(o.quote_code);
+          else if (o.customer_notes) {
+            const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
+            if (m) codes.add(m[0]);
+          }
+        });
+      return { ids, codes };
+    },
+
     // PIPELINE LISTS
     pendingQuotes() {
+      const { ids, codes } = this.graduatedQuoteLookup;
       return this.quotes
-        .filter(q => q.status === 0)
+        .filter(q => q.status === 0 && !ids.has(Number(q.id)) && !codes.has(q.code))
         .map(q => ({ ...q, _type: 'quote' }))
         .sort((a, b) => b.id - a.id);
     },
     quotedQuotes() {
+      const { ids, codes } = this.graduatedQuoteLookup;
       const list = [];
       const quoteCodes = new Set();
+      const quoteIds = new Set();
       this.quotes
-        .filter(q => q.status === 1)
+        .filter(q => q.status === 1 && !ids.has(Number(q.id)) && !codes.has(q.code))
         .forEach(q => {
           list.push({ ...q, _type: 'quote' });
           quoteCodes.add(q.code);
+          quoteIds.add(Number(q.id));
         });
       this.orders
         .filter(o => o.status === 0)
         .forEach(o => {
-          const matchQuote = o.customer_notes && Array.from(quoteCodes).some(code => o.customer_notes.includes(code));
+          const matchQuote =
+            (o.quote_id && quoteIds.has(Number(o.quote_id))) ||
+            (o.quote_code && quoteCodes.has(o.quote_code)) ||
+            (o.customer_notes && Array.from(quoteCodes).some(code => o.customer_notes.includes(code)));
           if (!matchQuote) {
             list.push({ ...o, _type: 'order' });
           }
@@ -2370,20 +2395,14 @@ export default {
       });
     },
     processingOrders() {
+      const { ids, codes } = this.graduatedQuoteLookup;
       const list = [];
-      const quoteCodes = new Set();
-      const quoteIds = new Set();
       this.orders.filter(o => o.status === 1).forEach(o => {
         list.push({ ...o, _type: 'order' });
-        if (o.quote_id) quoteIds.add(Number(o.quote_id));
-        if (o.quote_code) quoteCodes.add(o.quote_code);
-        else if (o.customer_notes) {
-          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
-          if (m) quoteCodes.add(m[0]);
-        }
       });
+      // Chỉ giữ các phiếu YCBG (status 2) cũ chưa có DonHang liên kết ở bất kỳ trạng thái nào (>= 1)
       this.quotes.filter(q => q.status === 2).forEach(q => {
-        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
+        if (!ids.has(Number(q.id)) && !codes.has(q.code)) {
           list.push({ ...q, _type: 'quote' });
         }
       });
@@ -2407,21 +2426,14 @@ export default {
       });
     },
     completedOrders() {
+      const { ids, codes } = this.graduatedQuoteLookup;
       const list = [];
-      const quoteCodes = new Set();
-      const quoteIds = new Set();
       // Ưu tiên hiển thị Đơn Hàng chính thức (DH-...) để giữ đủ thông tin vận chuyển, biên lai & hóa đơn
       this.orders.filter(o => o.status === 3).forEach(o => {
         list.push({ ...o, _type: 'order' });
-        if (o.quote_id) quoteIds.add(Number(o.quote_id));
-        if (o.quote_code) quoteCodes.add(o.quote_code);
-        else if (o.customer_notes) {
-          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
-          if (m) quoteCodes.add(m[0]);
-        }
       });
       this.quotes.filter(q => q.status === 4).forEach(q => {
-        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
+        if (!ids.has(Number(q.id)) && !codes.has(q.code)) {
           list.push({ ...q, _type: 'quote' });
         }
       });
@@ -2433,20 +2445,13 @@ export default {
       });
     },
     cancelledItems() {
+      const { ids, codes } = this.graduatedQuoteLookup;
       const list = [];
-      const quoteCodes = new Set();
-      const quoteIds = new Set();
       this.orders.filter(o => o.status === 4).forEach(o => {
         list.push({ ...o, _type: 'order' });
-        if (o.quote_id) quoteIds.add(Number(o.quote_id));
-        if (o.quote_code) quoteCodes.add(o.quote_code);
-        else if (o.customer_notes) {
-          const m = o.customer_notes.match(/YCBG-[^\s|\]]+/);
-          if (m) quoteCodes.add(m[0]);
-        }
       });
       this.quotes.filter(q => q.status === 3).forEach(q => {
-        if (!quoteIds.has(Number(q.id)) && !quoteCodes.has(q.code)) {
+        if (!ids.has(Number(q.id)) && !codes.has(q.code)) {
           list.push({ ...q, _type: 'quote' });
         }
       });

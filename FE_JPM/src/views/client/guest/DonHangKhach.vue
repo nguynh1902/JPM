@@ -326,22 +326,92 @@
             </div>
           </div>
 
-          <!-- 7. THANH NÚT HỖ TRỢ (Ẩn khi in) -->
+          <!-- 7. THANH NÚT HỖ TRỢ THEO TRẠNG THÁI (Ẩn khi in) -->
           <footer class="exdoc-actions-bar no-print">
-            <span class="exdoc-action-hint">
-              Cần hỗ trợ thêm về vận đơn hoặc hóa đơn #{{ order.ma_don_hang }}?
-            </span>
-            <div class="exdoc-action-btns">
-              <a
-                :href="buildZaloWithMsg('Chào JPM Marine, tôi cần hỗ trợ về đơn hàng #' + order.ma_don_hang)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn exdoc-btn exdoc-btn-outline"
-              >
-                <i class="bi bi-chat-dots"></i>
-                <span>Hỏi tiến độ qua Zalo</span>
-              </a>
-            </div>
+            <template v-if="order.trang_thai === 3">
+              <span class="exdoc-action-hint">
+                Đơn hàng #{{ order.ma_don_hang }} đã hoàn tất. Cần hỗ trợ kỹ thuật hoặc bảo hành phụ tùng?
+              </span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi cần hỗ trợ kỹ thuật / bảo hành cho đơn hàng #' + order.ma_don_hang)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Hỗ trợ bảo hành / kỹ thuật</span>
+                </a>
+              </div>
+            </template>
+
+            <template v-else-if="order.trang_thai === 4">
+              <span class="exdoc-action-hint">
+                Đơn hàng #{{ order.ma_don_hang }} đã hủy. Cần hỗ trợ đặt lại hoặc tư vấn phụ tùng?
+              </span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi cần tư vấn lại về đơn hàng #' + order.ma_don_hang)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Liên hệ CSKH qua Zalo</span>
+                </a>
+              </div>
+            </template>
+
+            <template v-else-if="order.trang_thai === 2">
+              <span class="exdoc-action-hint">
+                Cần hỗ trợ theo dõi giao nhận hoặc đối soát vận đơn #{{ order.ma_don_hang }}?
+              </span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi cần hỗ trợ giao hàng cho đơn #' + order.ma_don_hang)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Hỗ trợ giao hàng qua Zalo</span>
+                </a>
+              </div>
+            </template>
+
+            <template v-else-if="order.trang_thai === 1">
+              <span class="exdoc-action-hint">
+                Cần trao đổi về tiến độ chuẩn bị hàng cho đơn #{{ order.ma_don_hang }}?
+              </span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi muốn hỏi tiến độ chuẩn bị đơn hàng #' + order.ma_don_hang)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Hỏi tiến độ qua Zalo</span>
+                </a>
+              </div>
+            </template>
+
+            <template v-else>
+              <span class="exdoc-action-hint">
+                Cần hỗ trợ đặt cọc hoặc xác nhận thanh toán cho đơn #{{ order.ma_don_hang }}?
+              </span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi cần hỗ trợ thanh toán đơn hàng #' + order.ma_don_hang)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Tư vấn Zalo</span>
+                </a>
+              </div>
+            </template>
           </footer>
         </article>
 

@@ -146,8 +146,11 @@
               <span v-else-if="quote.trang_thai === 2" class="exdoc-inline-state text-success">
                 <i class="bi bi-check-circle-fill me-1"></i>Quý khách đã xác nhận chốt đơn. Kho JPM đang xử lý.
               </span>
+              <span v-else-if="quote.trang_thai === 4" class="exdoc-inline-state text-success">
+                <i class="bi bi-check-circle-fill me-1"></i>Đơn hàng từ báo giá này đã giao thành công &amp; hoàn tất thanh toán.
+              </span>
               <span v-else class="exdoc-inline-state text-danger">
-                <i class="bi bi-exclamation-circle me-1"></i>Báo giá đã hết hiệu lực hoặc đã đóng.
+                <i class="bi bi-exclamation-circle me-1"></i>Báo giá đã hết hiệu lực hoặc đã hủy.
               </span>
             </div>
 
@@ -264,14 +267,30 @@
                   </span>
                 </div>
 
-                <template v-if="Number(quote.tien_coc_yeu_cau) > 0">
+                <template v-if="quote.trang_thai === 4 && grandTotal !== null">
+                  <div class="qsummary-dashed"></div>
+                  <div class="qsummary-row">
+                    <span class="qsummary-label">
+                      Đã thanh toán
+                      <span class="ms-1 small fw-semibold text-success">(Đã thanh toán đủ)</span>
+                    </span>
+                    <span class="qsummary-val fw-bold text-success">
+                      {{ formatCurrency(grandTotal) }}
+                    </span>
+                  </div>
+                </template>
+
+                <template v-else-if="Number(quote.tien_coc_yeu_cau) > 0">
                   <div class="qsummary-dashed"></div>
 
                   <div class="qsummary-row">
                     <span class="qsummary-label">
                       Tiền cọc yêu cầu
-                      <span class="ms-1 small fw-semibold" :class="quote.trang_thai === 2 ? 'text-success' : 'text-warning-emphasis'">
-                        ({{ quote.trang_thai === 2 ? 'Đã nhận cọc' : 'Chưa đặt cọc' }})
+                      <span
+                        class="ms-1 small fw-semibold"
+                        :class="quote.trang_thai === 2 ? 'text-success' : (isDepositReported ? 'text-primary' : 'text-warning-emphasis')"
+                      >
+                        ({{ quote.trang_thai === 2 ? 'Đã nhận cọc' : (isDepositReported ? 'Chờ đối soát' : 'Chưa đặt cọc') }})
                       </span>
                     </span>
                     <span class="qsummary-val fw-bold text-navy">
@@ -290,8 +309,8 @@
             </div>
           </div>
 
-          <!-- 6. CHỮ KÝ CHỨNG TỪ (chỉ hiện sau khi JPM đã lập báo giá hoặc đã chốt đơn) -->
-          <div v-if="quote.trang_thai === 1 || quote.trang_thai === 2" class="exdoc-signatures">
+          <!-- 6. CHỮ KÝ CHỨNG TỪ (hiện sau khi JPM đã lập báo giá, đã chốt đơn hoặc đã hoàn thành) -->
+          <div v-if="quote.trang_thai === 1 || quote.trang_thai === 2 || quote.trang_thai === 4" class="exdoc-signatures">
             <div class="exdoc-sig-col">
               <div class="exdoc-sig-spacer">&nbsp;</div>
               <div class="exdoc-sig-title">KHÁCH ĐẶT HÀNG</div>
@@ -401,8 +420,23 @@
               </div>
             </template>
 
+            <template v-else-if="quote.trang_thai === 4">
+              <span class="exdoc-action-hint">Đơn hàng từ báo giá này đã hoàn thành. Cần hỗ trợ kỹ thuật hoặc bảo hành phụ tùng?</span>
+              <div class="exdoc-action-btns">
+                <a
+                  :href="buildZaloWithMsg('Chào JPM Marine, tôi cần hỗ trợ kỹ thuật / bảo hành cho đơn từ báo giá #' + quote.ma_yeu_cau)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn exdoc-btn exdoc-btn-outline"
+                >
+                  <i class="bi bi-chat-dots"></i>
+                  <span>Hỗ trợ bảo hành / kỹ thuật</span>
+                </a>
+              </div>
+            </template>
+
             <template v-else>
-              <span class="exdoc-action-hint">Báo giá đã quá hạn hoặc đã đóng. Cần cập nhật đơn giá mới nhất?</span>
+              <span class="exdoc-action-hint">Báo giá đã quá hạn hoặc đã hủy. Cần cập nhật đơn giá mới nhất?</span>
               <div class="exdoc-action-btns">
                 <a
                   :href="buildZaloWithMsg('Chào JPM Marine, tôi muốn báo giá lại yêu cầu #' + quote.ma_yeu_cau)"
@@ -584,6 +618,7 @@ export default {
       if (this.quote.trang_thai === 0) return 'pending'
       if (this.quote.trang_thai === 1 && !this.quote.is_expired) return 'quoted'
       if (this.quote.trang_thai === 2) return 'confirmed'
+      if (this.quote.trang_thai === 4) return 'completed'
       return 'expired'
     },
     isCustomerAccepted() {
@@ -611,6 +646,7 @@ export default {
         pending: 'Chờ báo giá',
         quoted: 'Đã báo giá',
         confirmed: 'Đã chốt đơn',
+        completed: 'Hoàn thành',
         expired: 'Hết hạn / Đã hủy'
       }
       return map[this.statusKey] || 'Chờ báo giá'

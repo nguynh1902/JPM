@@ -86,27 +86,19 @@
           </div>
         </section>
 
-        <!-- Thông tin vận đơn (nếu là đơn hàng đang giao) -->
+        <!-- Thông tin vận đơn (chỉ hiển thị cho khách khi đơn Đang giao hoặc Hoàn thành) -->
         <section
-          v-if="result.type === 'order' && result.data.ma_van_don"
+          v-if="result.type === 'order' && (Number(result.data.trang_thai) === 2 || Number(result.data.trang_thai) === 3) && (result.data.ten_don_vi_van_chuyen || result.data.ma_van_don)"
           class="lux-callout callout-navy"
         >
           <div class="lux-callout-icon"><i class="bi bi-truck"></i></div>
           <div class="lux-callout-body flex-grow-1">
             <strong>{{ result.data.ten_don_vi_van_chuyen || 'Đơn vị vận chuyển' }}</strong>
-            <p>
+            <p v-if="result.data.ma_van_don">
               Mã vận đơn: <code class="lux-inline-code">{{ result.data.ma_van_don }}</code>
             </p>
+            <p v-else>Giao trực tiếp / chành xe</p>
           </div>
-          <a
-            v-if="result.data.ten_don_vi_van_chuyen && result.data.ten_don_vi_van_chuyen.toLowerCase().includes('viettel')"
-            :href="'https://viettelpost.com.vn/tra-cuu-hanh-trinh-don/?order_number=' + result.data.ma_van_don"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-outline-secondary lux-btn-sm flex-shrink-0"
-          >
-            Tra cứu ViettelPost
-          </a>
         </section>
 
         <!-- Dải trạng thái báo giá (nếu là Quote) -->
@@ -156,6 +148,16 @@
               <strong>Yêu cầu đã được xác nhận chốt đơn</strong>
               <p>
                 Đơn hàng của bạn đã được chuyển sang quy trình chuẩn bị phụ tùng và xuất kho giao nhận.
+              </p>
+            </div>
+          </section>
+
+          <section v-else-if="result.data.trang_thai === 4" class="lux-callout callout-emerald">
+            <div class="lux-callout-icon"><i class="bi bi-check-circle-fill"></i></div>
+            <div class="lux-callout-body">
+              <strong>Đơn hàng từ báo giá này đã hoàn thành</strong>
+              <p>
+                Cảm ơn quý khách đã tin dùng phụ tùng JPM Marine. Nếu cần hỗ trợ kỹ thuật hoặc bảo hành, vui lòng liên hệ Zalo CSKH bên dưới.
               </p>
             </div>
           </section>
@@ -233,7 +235,8 @@
               <span class="lux-sum-val">
                 <template v-if="result.data.khach_tu_tra_cuoc">Khách tự trả cước chành xe</template>
                 <template v-else-if="Number(result.data.phi_van_chuyen) > 0">{{ formatCurrency(result.data.phi_van_chuyen) }}</template>
-                <template v-else><span class="lux-pending-txt">Chờ xác nhận</span></template>
+                <template v-else-if="result.type === 'quote' && Number(result.data.trang_thai) === 0"><span class="lux-pending-txt">Chờ xác nhận</span></template>
+                <template v-else><span class="text-success fw-semibold">Miễn phí</span></template>
               </span>
             </div>
 
@@ -247,7 +250,19 @@
               </span>
             </div>
 
-            <template v-if="Number(result.data.tien_coc_yeu_cau) > 0">
+            <template v-if="(result.type === 'order' && Number(result.data.trang_thai) === 3) || (result.type === 'quote' && Number(result.data.trang_thai) === 4)">
+              <div class="lux-sum-row lux-sum-deposit">
+                <span class="lux-sum-label">
+                  Trạng thái thanh toán
+                  <span class="lux-deposit-pill is-paid">Đã thanh toán đủ</span>
+                </span>
+                <span class="lux-sum-val fw-bold text-success">
+                  {{ formatCurrency(calculateItemsTotal() + (result.data.khach_tu_tra_cuoc ? 0 : Number(result.data.phi_van_chuyen || 0))) }}
+                </span>
+              </div>
+            </template>
+
+            <template v-else-if="Number(result.data.tien_coc_yeu_cau) > 0">
               <div class="lux-sum-row lux-sum-deposit">
                 <span class="lux-sum-label">
                   Tiền cọc yêu cầu
@@ -273,9 +288,9 @@
           </div>
         </section>
 
-        <!-- Thanh toán VietQR (cho đơn hàng chưa thanh toán) -->
+        <!-- Thanh toán VietQR (chỉ cho đơn hàng đang chờ cọc / chưa thanh toán ở trạng thái 0) -->
         <section
-          v-if="result.type === 'order' && result.data.trang_thai_thanh_toan === 0 && result.data.trang_thai !== 3 && result.data.trang_thai !== 4"
+          v-if="result.type === 'order' && Number(result.data.trang_thai) === 0 && Number(result.data.trang_thai_thanh_toan) === 0"
           class="lux-vietqr-panel"
         >
           <div class="lux-vietqr-head">

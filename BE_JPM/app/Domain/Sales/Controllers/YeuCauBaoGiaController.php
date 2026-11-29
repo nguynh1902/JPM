@@ -786,7 +786,14 @@ class YeuCauBaoGiaController extends Controller
                     'data' => $quote->fresh('chiTiet')
                 ]);
             } elseif ($action === 're_quote') {
-                // Khách yêu cầu báo giá lại khi đơn cũ quá hạn
+                if (in_array((int) $quote->trang_thai, [2, 4], true)) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Báo giá này đã được chốt đơn hoặc hoàn thành, không thể yêu cầu báo giá lại.'
+                    ], 422);
+                }
+                // Khách yêu cầu báo giá lại khi đơn cũ quá hạn hoặc đã hủy
                 $quote->trang_thai = 0; // Chuyển về Chờ báo giá
                 $quote->khach_da_chot = false;
                 $quote->thoi_gian_khach_chot = null;
@@ -802,11 +809,13 @@ class YeuCauBaoGiaController extends Controller
                     'message' => 'Đã gửi yêu cầu báo giá lại tới JPM Marine. Kỹ thuật viên sẽ kiểm tra lại giá và gửi bảng giá mới nhất qua Zalo cho quý khách.'
                 ]);
             } elseif ($action === 'report_deposit') {
-                if ((int) $quote->trang_thai === 3) {
+                if ((int) $quote->trang_thai !== 1) {
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
-                        'message' => 'Yêu cầu báo giá này đã đóng hoặc hết hạn.'
+                        'message' => in_array((int) $quote->trang_thai, [2, 4], true)
+                            ? 'Báo giá này đã được xác nhận đặt cọc hoặc hoàn thành.'
+                            : 'Yêu cầu báo giá này đã đóng hoặc chưa phát hành báo giá.'
                     ], 422);
                 }
 
