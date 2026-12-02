@@ -62,11 +62,11 @@
             <table class="table table-hover mb-0">
               <thead>
                 <tr>
-                  <th class="text-center text-dark fw-bold" style="width: 5%">STT</th>
-                  <th class="text-dark fw-bold" style="width: 20%">Mã Danh Mục</th>
-                  <th class="text-dark fw-bold" style="width: 45%">Tên Danh Mục</th>
+                  <th class="text-center text-dark fw-bold" style="width: 6%">STT</th>
+                  <th class="text-dark fw-bold" style="width: 12%">Mã Danh Mục</th>
+                  <th class="text-dark fw-bold" style="width: 54%">Tên Danh Mục</th>
                   <th class="text-center text-dark fw-bold" style="width: 15%">Trạng Thái</th>
-                  <th class="text-center text-dark fw-bold" style="width: 15%">Hành Động</th>
+                  <th class="text-center text-dark fw-bold" style="width: 13%">Hành Động</th>
                 </tr>
               </thead>
               <tbody class="table-border-bottom-0">
@@ -85,14 +85,10 @@
                   <td class="text-center"><strong>{{ index + 1 }}</strong></td>
                   <td><span class="fw-bold text-primary">{{ item.ma_danh_muc || "N/A" }}</span></td>
                   <td>
-                    <div v-if="!item.parent_id" class="d-flex align-items-center gap-2">
-                      <span class="fw-bold text-dark">{{ item.ten_danh_muc }}</span>
-                      <span class="badge bg-label-primary" style="font-size: 0.7rem;">Cấp 1</span>
-                    </div>
+                    <span v-if="!item.parent_id" class="fw-bold text-dark">{{ item.ten_danh_muc }}</span>
                     <div v-else class="ps-3 d-flex align-items-center gap-2">
                       <span class="text-muted">└─</span>
                       <span class="fw-medium text-dark">{{ item.ten_danh_muc }}</span>
-                      <span v-if="item.parent_name" class="text-muted small">({{ item.parent_name }})</span>
                     </div>
                   </td>
                   <td class="text-center">
