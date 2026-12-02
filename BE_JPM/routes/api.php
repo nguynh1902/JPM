@@ -8,10 +8,6 @@ use App\Domain\CMS\Controllers\SanPhamController;
 use App\Domain\MarineCatalog\Controllers\ThuongHieuController;
 use App\Domain\IAM\Controllers\SystemLogController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware(['auth:sanctum', 'throttle:api']);
-
 // Auth Routes (Public) - Protected by Rate Limiting
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/login/2fa', [AuthController::class, 'verifyTwoFactorLogin'])->middleware('throttle:login');
@@ -39,7 +35,6 @@ Route::prefix('public')->middleware(['throttle:public-api', 'cache.public'])->gr
     Route::get('/phu-tung-noi-bat', [\App\Domain\Storefront\Controllers\TraCuuController::class, 'phuTungNoiBat']);
     Route::get('/san-pham-ban-chay', [\App\Domain\Storefront\Controllers\TraCuuController::class, 'sanPhamBanChay']);
     Route::get('/faqs', [\App\Domain\Storefront\Controllers\TraCuuController::class, 'faqs']);
-    Route::post('/lien-he', [\App\Domain\Storefront\Controllers\TraCuuController::class, 'submitLienHe']);
     Route::get('/tin-tuc-moi-nhat', [\App\Domain\Storefront\Controllers\TinTucController::class, 'moiNhat']);
     Route::get('/tin-tuc', [\App\Domain\Storefront\Controllers\TinTucController::class, 'danhSach']);
     Route::get('/tin-tuc-categories', [\App\Domain\Storefront\Controllers\TinTucController::class, 'categories']);
@@ -57,6 +52,7 @@ Route::prefix('public')->middleware(['throttle:public-api', 'cache.public'])->gr
 
 // Public PII / Dynamic Quote & Order Routes (NEVER cached by cache.public!)
 Route::prefix('public')->middleware(['throttle:public-api'])->group(function () {
+    Route::post('/lien-he', [\App\Domain\Storefront\Controllers\TraCuuController::class, 'submitLienHe'])->middleware('throttle:5,10');
     Route::get('/tin-tuc/{id}', [\App\Domain\Storefront\Controllers\TinTucController::class, 'chiTiet']);
     Route::post('/yeu-cau-bao-gia', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'publicStore']);
     Route::get('/yeu-cau-bao-gia/{token}', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'showByToken']);
@@ -349,17 +345,15 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     });
 
     // =========================================================================
-    // 7. READ-ONLY OPERATIONS ROUTES (Dành cho nhân sự nội bộ có quyền Xem)
+    // 7. READ-ONLY OPERATIONS ROUTES (Phân tách chặt theo từng phân hệ RBAC)
     // =========================================================================
+    // 7a. Dashboard & Danh mục Catalog dùng chung cho nhân sự nội bộ (PIM, Kho, Bán hàng)
     Route::middleware(['role_or_permission:admin|Super Admin|staff|Nhân viên PIM|Quản lý Model & Động cơ|Xem Phụ tùng|Thêm Phụ tùng|Sửa Phụ tùng|Xóa Phụ tùng|Xem Động cơ & Thương hiệu|Thêm Động cơ & Thương hiệu|Sửa Động cơ & Thương hiệu|Xóa Động cơ & Thương hiệu|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xóa Đơn hàng|Xem Khách hàng|Thêm Khách hàng|Sửa Khách hàng|Khóa Khách hàng|Xem Tồn kho|Cập nhật Tồn kho|Xem Thẻ kho|Quản lý Danh sách kho|Quản lý Đơn nhập PO|Xem Sản phẩm|Thêm Sản phẩm|Sửa Sản phẩm|Xóa Sản phẩm|Xem Tin tức & CMS|Soạn thảo Tin tức & CMS|Xóa Tin tức & CMS|Quản lý Nhân sự|Quản lý Vai trò|Cấu hình chung,sanctum'])->group(function () {
-        // Dashboard Stats
         Route::get('admin/dashboard/stats', [\App\Domain\Analytics\Controllers\DashboardController::class, 'stats']);
+    });
 
-        // Tra cứu Khách hàng (Read-Only)
-        Route::get('admin/khach-hang', [\App\Domain\IAM\Controllers\KhachHangController::class, 'index']);
-        Route::get('admin/khach-hang/{id}', [\App\Domain\IAM\Controllers\KhachHangController::class, 'show']);
-
-        // Tra cứu Catalog, Sản phẩm, Phụ tùng, Sơ đồ, Model (Read-Only)
+    // 7b. Catalog / Sản phẩm / Phụ tùng / Sơ đồ / Model (Chỉ PIM, Sản phẩm, Động cơ, Kho, Bán hàng)
+    Route::middleware(['role_or_permission:admin|Super Admin|staff|Nhân viên PIM|Quản lý Model & Động cơ|Xem Phụ tùng|Thêm Phụ tùng|Sửa Phụ tùng|Xóa Phụ tùng|Xem Động cơ & Thương hiệu|Thêm Động cơ & Thương hiệu|Sửa Động cơ & Thương hiệu|Xóa Động cơ & Thương hiệu|Xem Sản phẩm|Thêm Sản phẩm|Sửa Sản phẩm|Xóa Sản phẩm|Xem Tồn kho|Cập nhật Tồn kho|Xem Thẻ kho|Quản lý Danh sách kho|Quản lý Đơn nhập PO|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xóa Đơn hàng,sanctum'])->group(function () {
         Route::get('admin/thuong-hieu', [ThuongHieuController::class, 'index']);
         Route::get('admin/thuong-hieu/{id}', [ThuongHieuController::class, 'show']);
         Route::get('admin/loai-dong-co', [\App\Domain\MarineCatalog\Controllers\LoaiDongCoController::class, 'index']);
@@ -378,17 +372,27 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('admin/so-do/{id}', [\App\Domain\PIM\Controllers\SoDoPhuTungController::class, 'show']);
         Route::get('admin/ma-thay-the', [\App\Domain\PIM\Controllers\MaThayTheController::class, 'index']);
         Route::get('admin/ma-thay-the/{id}', [\App\Domain\PIM\Controllers\MaThayTheController::class, 'show']);
+    });
 
-        // Xem Đơn hàng, Báo giá & Xuất PO Nhật
+    // 7c. Tra cứu Khách hàng PII (Chỉ nhóm quyền Khách hàng hoặc Bán hàng)
+    Route::middleware(['role_or_permission:admin|Super Admin|Xem Khách hàng|Thêm Khách hàng|Sửa Khách hàng|Khóa Khách hàng|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xóa Đơn hàng,sanctum'])->group(function () {
+        Route::get('admin/khach-hang', [\App\Domain\IAM\Controllers\KhachHangController::class, 'index']);
+        Route::get('admin/khach-hang/{id}', [\App\Domain\IAM\Controllers\KhachHangController::class, 'show']);
+    });
+
+    // 7d. Xem Đơn hàng, Báo giá, Giao dịch thanh toán & Xuất PO Nhật (Chỉ nhóm quyền Bán hàng)
+    Route::middleware(['role_or_permission:admin|Super Admin|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xóa Đơn hàng,sanctum'])->group(function () {
         Route::get('admin/yeu-cau-bao-gia', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'index']);
         Route::get('admin/yeu-cau-bao-gia/{id}', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'show']);
         Route::match(['get', 'post'], 'admin/don-hang/xuat-excel-po-nhat', [\App\Domain\Sales\Controllers\DonHangController::class, 'exportJapanPO']);
         Route::get('admin/don-hang', [\App\Domain\Sales\Controllers\DonHangController::class, 'index']);
         Route::get('admin/don-hang/{id}', [\App\Domain\Sales\Controllers\DonHangController::class, 'show']);
-
-        // Xem Lịch sử Thông báo & Giao dịch thanh toán & Hỗ trợ khách hàng
         Route::get('admin/thong-bao/lich-su', [\App\Domain\Communication\Controllers\NotificationController::class, 'adminNotifications']);
         Route::get('admin/thanh-toan/giao-dich', [\App\Domain\Sales\Controllers\PaymentController::class, 'adminTransactions']);
+    });
+
+    // 7e. Xem yêu cầu Hỗ trợ khách hàng (Khớp quyền /portal/ho-tro trên Frontend)
+    Route::middleware(['role_or_permission:admin|Super Admin|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xem Khách hàng|Xem Tin tức & CMS|Soạn thảo Tin tức & CMS|Cấu hình chung,sanctum'])->group(function () {
         Route::get('admin/lien-he', [\App\Domain\CMS\Controllers\LienHeController::class, 'index']);
     });
 });

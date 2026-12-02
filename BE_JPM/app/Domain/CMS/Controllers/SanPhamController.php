@@ -125,22 +125,35 @@ class SanPhamController extends Controller
             }
             unset($data['remove_main_image']);
 
-            $gallery = [];
-            if (!empty($data['thu_vien_anh_kept'])) {
-                $gallery = json_decode($data['thu_vien_anh_kept'], true) ?? [];
-            }
-            
-            if ($request->hasFile('thu_vien_anh_files')) {
-                foreach ($request->file('thu_vien_anh_files') as $file) {
-                    $gallery[] = ImageUploadService::storeUploadedFile(
-                        $file,
-                        'uploads/san_phams',
-                        'sp_gal',
-                        1600
-                    );
+            $galleryTouched = $request->has('thu_vien_anh_kept') || $request->hasFile('thu_vien_anh_files');
+            $gallery = $oldGallery;
+            if ($galleryTouched) {
+                $gallery = [];
+                if ($request->filled('thu_vien_anh_kept')) {
+                    $decoded = json_decode((string) $request->input('thu_vien_anh_kept'), true);
+                    if (is_array($decoded)) {
+                        $oldSet = array_flip(array_map('strval', $oldGallery));
+                        foreach ($decoded as $p) {
+                            if (is_string($p) && isset($oldSet[$p])) {
+                                $gallery[] = $p;
+                            }
+                        }
+                    }
                 }
+
+                if ($request->hasFile('thu_vien_anh_files')) {
+                    foreach ($request->file('thu_vien_anh_files') as $file) {
+                        $gallery[] = ImageUploadService::storeUploadedFile(
+                            $file,
+                            'uploads/san_phams',
+                            'sp_gal',
+                            1600
+                        );
+                    }
+                }
+                $data['thu_vien_anh'] = array_values($gallery);
             }
-            $data['thu_vien_anh'] = $gallery;
+            unset($data['thu_vien_anh_kept']);
 
             $sanPham = $this->sanPhamService->update($id, $data);
 
@@ -148,8 +161,10 @@ class SanPhamController extends Controller
             if (($request->hasFile('hinh_anh_chinh_file') || $request->boolean('remove_main_image')) && $oldMain && $oldMain !== $sanPham->hinh_anh_chinh) {
                 ImageUploadService::delete($oldMain);
             }
-            foreach (array_diff($oldGallery, $gallery) as $removedPath) {
-                ImageUploadService::delete((string) $removedPath);
+            if ($galleryTouched) {
+                foreach (array_diff($oldGallery, $gallery) as $removedPath) {
+                    ImageUploadService::delete((string) $removedPath);
+                }
             }
             return response()->json([
                 'success' => true,
@@ -157,7 +172,8 @@ class SanPhamController extends Controller
                 'data' => new SanPhamResource($sanPham)
             ]);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('Update SanPham failed', ['id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Không thể cập nhật sản phẩm lúc này.'], 500);
         }
     }
 

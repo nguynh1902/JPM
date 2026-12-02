@@ -263,6 +263,7 @@ import { computed } from 'vue';
   import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import Swal from 'sweetalert2';
 import { createToaster } from '../../../utils/notify';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: "DongCoModel",
@@ -364,10 +365,10 @@ export default {
   },
   computed: {
     canAdd() {
-      return this.authStore.isAdmin || this.authStore.hasPermission('Thêm Động cơ & Thương hiệu') || this.authStore.hasPermission('Quản lý Model & Động cơ');
+      return this.authStore.isAdmin || this.authStore.hasAnyPermission(['Nhân viên PIM', 'Thêm Động cơ & Thương hiệu', 'Quản lý Model & Động cơ']);
     },
     canEdit() {
-      return this.authStore.isAdmin || this.authStore.hasPermission('Sửa Động cơ & Thương hiệu') || this.authStore.hasPermission('Quản lý Model & Động cơ');
+      return this.authStore.isAdmin || this.authStore.hasAnyPermission(['Nhân viên PIM', 'Sửa Động cơ & Thương hiệu', 'Quản lý Model & Động cơ']);
     },
     canDelete() {
       return this.authStore.isAdmin || this.authStore.hasPermission('Xóa Động cơ & Thương hiệu') || this.authStore.hasPermission('Quản lý Model & Động cơ');
@@ -524,7 +525,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: 'Xác nhận xóa',
-        html: `Bạn có chắc chắn muốn xóa model <b>"${item.ten_model}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
+        html: `Bạn có chắc chắn muốn xóa model <b>"${escapeHtml(item.ten_model)}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
         icon: 'warning',
           iconColor: '#dc3545',
         showCancelButton: true,

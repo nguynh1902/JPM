@@ -214,9 +214,12 @@
                 
                 <!-- Cột phải: Ráp nối phụ tùng -->
                 <div class="col-lg-8 ps-4 d-flex flex-column">
-                  <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="mb-0 fw-bold text-dark fs-6">Bảng Ráp Nối Phụ Tùng (Chi Tiết Sơ Đồ)</h5>
-                    <button type="button" class="btn btn-sm btn-primary px-3 shadow-sm" @click="addChiTiet">
+                  <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
+                    <div>
+                      <h5 class="mb-0 fw-bold text-dark fs-6">Bảng Ráp Nối Phụ Tùng (Chi Tiết Sơ Đồ)</h5>
+                      <small class="text-muted">Nhập đúng số STT (Ref) đánh dấu trên ảnh sơ đồ; nhiều phiên bản cùng vị trí có thể dùng chung 1 số Ref.</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary px-3 shadow-sm flex-shrink-0" @click="addChiTiet">
                       <i class="bx bx-plus me-1"></i> Thêm dòng
                     </button>
                   </div>
@@ -240,7 +243,7 @@
                         </tr>
                         <tr v-for="(item, index) in formData.chiTiet" :key="index">
                           <td class="align-middle px-2">
-                            <input type="text" class="form-control form-control-sm text-center" v-model="item.ref_number" placeholder="VD: 5" required>
+                            <input type="text" class="form-control form-control-sm text-center" v-model.trim="item.ref_number" maxlength="50" placeholder="VD: 1">
                           </td>
                           <td class="align-middle px-2" style="position: relative;">
                             <v-select
@@ -285,7 +288,8 @@ import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { useAuthStore } from '../../../stores/authStore';
 import { createToaster } from '../../../utils/notify';
-import { compressImage, formatBytes } from '../../../utils/imageOptimizer';
+import { compressImage } from '../../../utils/imageOptimizer';
+import { validateImageFile } from '../../../utils/validators';
 
 export default {
   name: "SoDoPhuTung",
@@ -295,7 +299,7 @@ export default {
   data() {
     return {
       activeTab: 'MARINE',
-      currentUserRole: JSON.parse(localStorage.getItem('auth_user') || '{}').roles?.[0]?.toUpperCase() || 'ADMIN',
+      chiTietLoadFailed: false,
       filterThuongHieuId: null,
       filterLoaiMayId: null,
       filterModelId: null,
@@ -329,10 +333,10 @@ export default {
   },
   computed: {
     canAdd() {
-      return this.authStore?.isAdmin || this.authStore?.hasPermission('Thêm Phụ tùng');
+      return this.authStore?.isAdmin || this.authStore?.hasAnyPermission(['Nhân viên PIM', 'Thêm Phụ tùng']);
     },
     canEdit() {
-      return this.authStore?.isAdmin || this.authStore?.hasPermission('Sửa Phụ tùng');
+      return this.authStore?.isAdmin || this.authStore?.hasAnyPermission(['Nhân viên PIM', 'Sửa Phụ tùng']);
     },
     canDelete() {
       return this.authStore?.isAdmin || this.authStore?.hasPermission('Xóa Phụ tùng');
@@ -486,8 +490,14 @@ export default {
   },
   methods: {
     async handleImageUpload(event) {
-      const file = event.target.files[0];
+      const file = event.target.files?.[0];
       if (file) {
+        const check = validateImageFile(file, { maxSizeMB: 10 });
+        if (!check.valid) {
+          this.toaster.warning(check.message);
+          event.target.value = '';
+          return;
+        }
         try {
           // Nén WebP chất lượng cao (2000px, 88%) dành riêng cho bản vẽ sơ đồ rã máy
           const { file: optimizedFile, previewUrl } = await compressImage(file, {
@@ -499,9 +509,8 @@ export default {
           this.imageFile = optimizedFile;
           this.formData.hinh_anh = previewUrl;
         } catch (err) {
-          console.warn('Lỗi nén sơ đồ, dùng ảnh gốc:', err);
-          this.imageFile = file;
-          this.formData.hinh_anh = URL.createObjectURL(file);
+          this.toaster.error('Không thể xử lý tệp ảnh sơ đồ. Vui lòng chọn ảnh JPG, PNG hoặc WebP hợp lệ.');
+          event.target.value = '';
         }
       } else {
         this.imageFile = null;
@@ -555,6 +564,7 @@ export default {
     },
     openAddModal() {
       this.isEditMode = false;
+      this.chiTietLoadFailed = false;
       this.imageFile = null;
       this.formData = {
         id: null,
@@ -569,6 +579,7 @@ export default {
     },
     async openEditModal(item) {
       this.isEditMode = true;
+      this.chiTietLoadFailed = false;
       this.imageFile = null;
       this.formData = { ...item };
       this.formData.nhom_phu_tung_id = parseInt(item.nhom_phu_tung_id) || null;
@@ -588,12 +599,19 @@ export default {
           }));
         }
       } catch (error) {
+        this.chiTietLoadFailed = true;
         console.error("Lỗi khi tải chi tiết sơ đồ", error);
+        this.toaster.warning("Không thể tải danh sách phụ tùng chi tiết của sơ đồ. Danh sách cũ sẽ được giữ nguyên khi lưu.");
       }
     },
     addChiTiet() {
+      // Tự gợi ý số Ref tiếp theo (max + 1) để nhập nhanh, vẫn cho phép sửa lại khớp số in trên ảnh sơ đồ
+      const maxRef = (this.formData.chiTiet || []).reduce((max, ct) => {
+        const parsed = parseInt(String(ct.ref_number || '').trim(), 10);
+        return Number.isFinite(parsed) && parsed > max ? parsed : max;
+      }, 0);
       this.formData.chiTiet.push({
-        ref_number: "",
+        ref_number: String(maxRef + 1),
         phu_tung_id: null,
         qty: 1,
         x: null,
@@ -604,9 +622,21 @@ export default {
       this.formData.chiTiet.splice(index, 1);
     },
     async saveData() {
+      if (this.isSubmitting) return;
       if (!this.formData.may_thuy_model_id || !this.formData.nhom_phu_tung_id) {
         this.toaster.error("Vui lòng nhập đầy đủ thông tin bắt buộc!");
         return;
+      }
+
+      if (!this.chiTietLoadFailed && Array.isArray(this.formData.chiTiet)) {
+        for (let i = 0; i < this.formData.chiTiet.length; i++) {
+          const ct = this.formData.chiTiet[i];
+          if (!ct.phu_tung_id) {
+            this.toaster.warning(`Dòng chi tiết #${i + 1}: vui lòng chọn Mã Phụ Tùng!`);
+            return;
+          }
+          ct.qty = Math.max(1, Math.floor(Number(ct.qty) || 1));
+        }
       }
 
       this.isSubmitting = true;
@@ -626,7 +656,9 @@ export default {
           formDataToSend.append('thu_tu', this.formData.thu_tu);
         }
         formDataToSend.append('trang_thai', this.formData.trang_thai);
-        formDataToSend.append('is_update_chi_tiet', '1');
+        if (!this.chiTietLoadFailed) {
+          formDataToSend.append('is_update_chi_tiet', '1');
+        }
         
         if (this.imageFile) {
           formDataToSend.append('hinh_anh_file', this.imageFile);
@@ -634,13 +666,14 @@ export default {
           formDataToSend.append('hinh_anh', '');
         }
 
-        if (this.formData.chiTiet && this.formData.chiTiet.length > 0) {
+        if (!this.chiTietLoadFailed && this.formData.chiTiet && this.formData.chiTiet.length > 0) {
           this.formData.chiTiet.forEach((ct, index) => {
             if (ct.phu_tung_id) formDataToSend.append(`chiTiet[${index}][phu_tung_id]`, ct.phu_tung_id);
-            if (ct.ref_number) formDataToSend.append(`chiTiet[${index}][ref_number]`, ct.ref_number);
-            formDataToSend.append(`chiTiet[${index}][qty]`, ct.qty || 1);
-            if (ct.x !== null && ct.x !== undefined) formDataToSend.append(`chiTiet[${index}][x]`, ct.x);
-            if (ct.y !== null && ct.y !== undefined) formDataToSend.append(`chiTiet[${index}][y]`, ct.y);
+            const refVal = (ct.ref_number !== null && ct.ref_number !== undefined) ? String(ct.ref_number).trim() : '';
+            if (refVal !== '') formDataToSend.append(`chiTiet[${index}][ref_number]`, refVal);
+            formDataToSend.append(`chiTiet[${index}][qty]`, Math.max(1, Math.floor(Number(ct.qty) || 1)));
+            if (ct.x !== null && ct.x !== undefined && ct.x !== '') formDataToSend.append(`chiTiet[${index}][x]`, ct.x);
+            if (ct.y !== null && ct.y !== undefined && ct.y !== '') formDataToSend.append(`chiTiet[${index}][y]`, ct.y);
           });
         }
 

@@ -96,7 +96,7 @@
           class="flex-grow-1 my-auto"
         >
           <template #action>
-            <router-link :to="`/tra-cuu?brand=${garageData?.dong_co_model?.thuong_hieu_id}&engineType=${garageData?.dong_co_model?.loai_dong_co_id}&model=${garageData?.dong_co_model_id}&year=${garageData?.dong_co_model?.nam_san_xuat || ''}`" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
+            <router-link :to="lookupRoute" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2">
               <i class="bi bi-search"></i>
               <span>Tra cứu phụ tùng</span>
             </router-link>
@@ -226,6 +226,16 @@ const { data: chiTietData, isLoading } = useQuery({
 const garageData = computed(() => chiTietData.value?.garage || null);
 const groups = computed(() => chiTietData.value?.groups || []);
 const totalItems = computed(() => chiTietData.value?.total || 0);
+
+const lookupRoute = computed(() => {
+  const query = {};
+  const m = garageData.value?.dong_co_model;
+  if (m?.thuong_hieu_id) query.brand = m.thuong_hieu_id;
+  if (m?.loai_dong_co_id) query.engineType = m.loai_dong_co_id;
+  if (garageData.value?.dong_co_model_id) query.model = garageData.value.dong_co_model_id;
+  if (m?.nam_san_xuat) query.year = m.nam_san_xuat;
+  return { path: '/tra-cuu', query };
+});
 
 // ─── FORMAT ───────────────────────────────────────────────────────────────────
 const formatCurrency = (val) => {

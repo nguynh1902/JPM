@@ -36,16 +36,16 @@ return [
     ],
 
     'vietqr' => [
-        'bank_id' => env('VIETQR_BANK_ID', 'STB'), // Mã ngân hàng Napas (STB: Sacombank, ICB: Vietinbank, VCB: Vietcombank, MB: MBBank)
-        'bank_name' => env('VIETQR_BANK_NAME', 'Sacombank'),
-        'account_no' => env('VIETQR_ACCOUNT_NO', '0357993134'),
-        'account_name' => env('VIETQR_ACCOUNT_NAME', 'NGUYEN THANH VIET'),
+        'bank_id' => env('VIETQR_BANK_ID', ''),
+        'bank_name' => env('VIETQR_BANK_NAME', ''),
+        'account_no' => env('VIETQR_ACCOUNT_NO', ''),
+        'account_name' => env('VIETQR_ACCOUNT_NAME', ''),
         'template' => env('VIETQR_TEMPLATE', 'compact'), // compact, compact2, qr_only, print
     ],
 
     'sepay' => [
         'api_key' => env('SEPAY_API_KEY', ''),
-        'webhook_token' => env('SEPAY_WEBHOOK_TOKEN', 'jpm_secure_webhook_token_2026'),
+        'webhook_token' => env('SEPAY_WEBHOOK_TOKEN', ''),
     ],
 
     'zalo_zns' => [

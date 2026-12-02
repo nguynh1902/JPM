@@ -8,7 +8,7 @@
       </div>
     </div>
 
-    <div class="layout-container" v-show="!isLoading">
+    <div class="layout-container" v-if="!isLoading">
       <NavbarAdmin />
       <div class="layout-page">
         <HeaderAdmin />

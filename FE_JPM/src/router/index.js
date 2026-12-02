@@ -489,16 +489,9 @@ const router = createRouter({
   },
 });
 
-const PROTOTYPE_MODE = false; // Set false to enable Auth Guard
-
 router.beforeEach((to, from, next) => {
   // Lấy store auth
   const authStore = useAuthStore();
-
-  // Giai đoạn UI Prototype: Bỏ qua Auth Guard để Review UI
-  if (PROTOTYPE_MODE) {
-    return next();
-  }
 
   // Chặn các trang Auth nếu đã đăng nhập rồi: Nhân sự vào Portal Dashboard, Khách vào Trang chủ
   const authGuestPaths = ["/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-lai-mat-khau", "/portal/login", "/admin/login"];

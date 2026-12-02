@@ -236,6 +236,16 @@ class DonHangController extends Controller
                 ? (int) $request->input('status')
                 : ($request->has('trang_thai') ? (int) $request->input('trang_thai') : (int) $donHang->trang_thai);
 
+            if (!in_array($newStatus, [0, 1, 2, 3, 4], true)) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Trạng thái đơn hàng không hợp lệ.'], 422);
+            }
+
+            if ((int) $donHang->trang_thai === 4 && $newStatus !== 4) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Đơn hàng đã hủy, không thể khôi phục trạng thái.'], 422);
+            }
+
             // Khi chuyển sang trạng thái Đã Hủy (4) lần đầu -> tự động hoàn kho / giảm giữ chỗ và đồng bộ báo giá gốc
             if ($newStatus === 4 && (int) $donHang->trang_thai !== 4) {
                 $orderService = new OrderService();
@@ -307,11 +317,18 @@ class DonHangController extends Controller
                 $tracking = trim((string) $request->input('ma_van_don'));
                 $donHang->ma_van_don = $tracking !== '' ? $tracking : null;
             }
+            $sanitizeReceipt = function ($val, $fallback) {
+                if ($val === null || $val === '') {
+                    return null;
+                }
+                $str = trim((string) $val);
+                return preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $str) ? $str : $fallback;
+            };
             if ($request->has('anh_chuyen_khoan') || $request->has('receipt_image')) {
-                $donHang->anh_chuyen_khoan = $request->input('anh_chuyen_khoan', $request->input('receipt_image'));
+                $donHang->anh_chuyen_khoan = $sanitizeReceipt($request->input('anh_chuyen_khoan', $request->input('receipt_image')), $donHang->anh_chuyen_khoan);
             }
             if ($request->has('anh_chuyen_khoan_2') || $request->has('receipt_image_2')) {
-                $donHang->anh_chuyen_khoan_2 = $request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2'));
+                $donHang->anh_chuyen_khoan_2 = $sanitizeReceipt($request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2')), $donHang->anh_chuyen_khoan_2);
             }
 
             $donHang->save();
@@ -412,6 +429,13 @@ class DonHangController extends Controller
         DB::beginTransaction();
         try {
             $donHang = DonHang::lockForUpdate()->findOrFail($id);
+            if (in_array((int) $donHang->trang_thai, [3, 4], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng đã hủy hoặc hoàn thành, không thể xác nhận đặt cọc.'
+                ], 422);
+            }
             if ($request->filled('dia_chi_text')) {
                 $donHang->dia_chi_text = $request->input('dia_chi_text');
             } elseif ($request->filled('address')) {
@@ -419,23 +443,22 @@ class DonHangController extends Controller
             } elseif ($request->filled('dia_chi_giao_hang')) {
                 $donHang->dia_chi_text = $request->input('dia_chi_giao_hang');
             }
-            if ($request->filled('anh_chuyen_khoan')) {
-                $donHang->anh_chuyen_khoan = $request->input('anh_chuyen_khoan');
-            } elseif ($request->filled('receipt_image')) {
-                $donHang->anh_chuyen_khoan = $request->input('receipt_image');
+            $r1 = trim((string) $request->input('anh_chuyen_khoan', $request->input('receipt_image', '')));
+            if ($r1 !== '' && preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $r1)) {
+                $donHang->anh_chuyen_khoan = $r1;
             }
-            if ($request->filled('anh_chuyen_khoan_2')) {
-                $donHang->anh_chuyen_khoan_2 = $request->input('anh_chuyen_khoan_2');
-            } elseif ($request->filled('receipt_image_2')) {
-                $donHang->anh_chuyen_khoan_2 = $request->input('receipt_image_2');
+            $r2 = trim((string) $request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2', '')));
+            if ($r2 !== '' && preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $r2)) {
+                $donHang->anh_chuyen_khoan_2 = $r2;
             }
-            $amount = (float) $request->input('amount', $donHang->tien_coc_yeu_cau);
+            $amount = max(0, (float) $request->input('amount', $donHang->tien_coc_yeu_cau));
             if ($amount <= 0 && $donHang->tien_coc_yeu_cau > 0) {
                 $amount = (float) $donHang->tien_coc_yeu_cau;
             }
+            $grandTotal = (float) ($donHang->tong_tien + ($donHang->khach_tu_tra_cuoc ? 0 : ($donHang->phi_van_chuyen ?? 0)));
 
             $donHang->da_thu = $amount;
-            $donHang->trang_thai_thanh_toan = 1; // Đã cọc
+            $donHang->trang_thai_thanh_toan = ($grandTotal > 0 && $amount >= $grandTotal) ? 2 : 1;
             $donHang->trang_thai = 1; // Đang chuẩn bị / lên đơn Nhật
             $donHang->save();
 
@@ -640,7 +663,7 @@ class DonHangController extends Controller
             $totalPayable = (float) ($donHang->tong_tien + ($donHang->khach_tu_tra_cuoc ? 0 : ($donHang->phi_van_chuyen ?? 0)));
             $daThu = (float) ($donHang->da_thu ?? 0);
             $calculatedCod = max(0, $totalPayable - $daThu);
-            $donHang->tien_thu_ho_cod = (float) $request->input('tien_thu_ho_cod', $calculatedCod);
+            $donHang->tien_thu_ho_cod = max(0, (float) $request->input('tien_thu_ho_cod', $calculatedCod));
 
             if ($request->has('status')) {
                 $donHang->trang_thai = (int) $request->input('status');
@@ -682,6 +705,13 @@ class DonHangController extends Controller
         DB::beginTransaction();
         try {
             $donHang = DonHang::lockForUpdate()->findOrFail($id);
+            if ((int) $donHang->trang_thai === 4) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng đã bị hủy, không thể đánh dấu hoàn thành.'
+                ], 422);
+            }
             $total = (float) ($donHang->tong_tien + ($donHang->khach_tu_tra_cuoc ? 0 : ($donHang->phi_van_chuyen ?? 0)));
 
             $donHang->da_thu = $total;

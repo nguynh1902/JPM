@@ -277,8 +277,9 @@
                           v-model.number="qty" 
                           class="qty-input" 
                           min="1" 
+                          step="1"
                           :max="maxStock" 
-                          @change="qty = Math.min(Math.max(1, qty), maxStock)"
+                          @change="sanitizeQty"
                         >
                         <button class="qty-btn" @click="qty < maxStock ? qty++ : null" :disabled="qty >= maxStock" title="Tăng số lượng">
                           <i class="bi bi-plus"></i>
@@ -325,14 +326,14 @@
                   </ul>
                   <div class="tab-content" id="myTabContent">
                     <div class="tab-pane fade show active lh-lg" style="color: var(--heading-color);" id="desc" role="tabpanel">
-                      <div v-if="phuTung.mo_ta" v-html="phuTung.mo_ta"></div>
+                      <div v-if="phuTung.mo_ta" v-html="sanitizeHtml(phuTung.mo_ta)"></div>
                       <div v-else>
                         <p>Phụ tùng chính hãng OEM. Đảm bảo chất lượng cao nhất, chống chịu môi trường làm việc khắc nghiệt.</p>
                         <p>Sản phẩm đạt tiêu chuẩn OEM khắt khe nhất. Chúng tôi cam kết mang đến phụ tùng chất lượng cao, bền bỉ.</p>
                       </div>
                     </div>
                     <div class="tab-pane fade" style="color: var(--heading-color);" id="specs" role="tabpanel">
-                      <div v-if="phuTung.thong_so_ky_thuat" v-html="phuTung.thong_so_ky_thuat"></div>
+                      <div v-if="phuTung.thong_so_ky_thuat" v-html="sanitizeHtml(phuTung.thong_so_ky_thuat)"></div>
                       <ul v-else class="list-unstyled lh-lg">
                         <li><strong>Đơn vị tính:</strong> {{ phuTung.don_vi_tinh || 'Cái' }}</li>
                         <li v-if="phuTung.thuong_hieu"><strong>Hãng sản xuất:</strong> {{ phuTung.thuong_hieu.name }}</li>
@@ -364,10 +365,10 @@
 
                       <!-- VIDEO PANE -->
                       <div class="tab-pane fade" style="color: var(--heading-color);" id="videos" role="tabpanel">
-                        <div v-if="phuTung && phuTung.video_url" class="row">
+                        <div v-if="safeVideoEmbedUrl" class="row">
                           <div class="col-lg-8">
                             <div class="ratio ratio-16x9 shadow-sm rounded overflow-hidden">
-                              <iframe :src="getEmbedUrl(phuTung.video_url)" title="Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                              <iframe :src="safeVideoEmbedUrl" title="Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
                             </div>
                           </div>
                         </div>
@@ -443,7 +444,7 @@
                     :aria-labelledby="'faqHeadL' + idx" 
                     data-bs-parent="#faqAccordionLeft"
                   >
-                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="faq.answer"></div>
+                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="sanitizeHtml(faq.answer)"></div>
                   </div>
                 </div>
               </div>
@@ -475,7 +476,7 @@
                     :aria-labelledby="'faqHeadR' + idx" 
                     data-bs-parent="#faqAccordionRight"
                   >
-                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="faq.answer"></div>
+                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="sanitizeHtml(faq.answer)"></div>
                   </div>
                 </div>
               </div>
@@ -506,9 +507,9 @@
                 <div class="p-4 bg-light border-bottom" v-if="garages.length > 0">
                     <h6 class="fw-bold text-uppercase mb-3" style="font-size: 0.85rem; color: #64748b;">1. LƯU VÀO MÁY ĐANG CÓ (GARAGE CỦA BẠN)</h6>
                     <div class="list-group">
-                        <button v-for="g in garages" :key="g.id" type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3 p-3" @click="saveToGarage(g.id)">
+                        <button v-for="g in garages" :key="g.id" type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-3 p-3" :disabled="saveToGarageMutation.isPending.value" @click="saveToGarage(g.id)">
                             <div class="bg-white rounded p-2 border shadow-sm">
-                                <i class="bi bi-engine-fill text-danger fs-4"></i>
+                                <i class="bi bi-gear-wide-connected text-danger fs-4"></i>
                             </div>
                             <div class="text-start">
                                 <h6 class="mb-1 fw-bold text-dark">{{ g.ten_may || g.dong_co_model?.ten_model || g.dong_co_model?.model_name || 'Máy không tên' }}</h6>
@@ -528,13 +529,13 @@
                     <div v-if="compatibleModels.length === 0" class="alert alert-light border text-center p-4">
                         <i class="bi bi-info-circle text-muted fs-3 d-block mb-2"></i>
                         Phụ tùng này chưa có dữ liệu tương thích Model nào.
-                        <router-link to="/garage" class="d-block mt-3 text-danger fw-bold text-decoration-none" @click="closeGarageModal">
-                            <i class="bi bi-plus-circle me-1"></i>Đến Garage để tạo máy thủ công
+                        <router-link to="/tra-cuu" class="d-block mt-3 text-danger fw-bold text-decoration-none" @click="closeGarageModal">
+                            <i class="bi bi-plus-circle me-1"></i>Đến Tra cứu để chọn model động cơ
                         </router-link>
                     </div>
                     
                     <div v-else class="list-group" style="max-height: 350px; overflow-y: auto;">
-                        <button v-for="(model, idx) in compatibleModels" :key="idx" type="button" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3" @click="createGarageAndSave(model)">
+                        <button v-for="(model, idx) in compatibleModels" :key="idx" type="button" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3" :disabled="isCreatingGarage || saveToGarageMutation.isPending.value" @click="createGarageAndSave(model)">
                             <div class="text-start">
                                 <h6 class="mb-1 fw-bold text-dark">{{ model.name }}</h6>
                                 <small class="text-muted"><span class="badge bg-light text-dark border me-1">{{ model.brand }}</span> Năm: {{ model.years }}</small>
@@ -560,6 +561,7 @@ import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import { useCartStore } from '../../../stores/cartStore';
 import ProductCard from '../../../components/client/ProductCard.vue';
+import { sanitizeHtml, sanitizeEmbedUrl } from '../../../utils/sanitizeHtml';
 import GLightbox from 'glightbox';
 import 'glightbox/dist/css/glightbox.min.css';
 
@@ -712,27 +714,11 @@ const diagramGroups = computed(() => {
 });
 
 
-  const getEmbedUrl = (url) => {
-    if (!url) return '';
-    if (url.includes('youtube.com') || url.includes('youtu.be')) {
-      let videoId = '';
-      if (url.includes('youtu.be/')) {
-        videoId = url.split('youtu.be/')[1].split('?')[0];
-      } else if (url.includes('youtube.com/watch')) {
-        try {
-          const urlParams = new URLSearchParams(new URL(url).search);
-          videoId = urlParams.get('v');
-        } catch (e) {
-          videoId = '';
-        }
-      } else if (url.includes('youtube.com/embed/')) {
-        return url; 
-      }
-      if (videoId) {
-        return `https://www.youtube.com/embed/${videoId}`;
-      }
-    }
-    return url;
+  const safeVideoEmbedUrl = computed(() => sanitizeEmbedUrl(phuTung.value?.video_url || ''));
+
+  const sanitizeQty = () => {
+    const parsed = Math.floor(Number(qty.value));
+    qty.value = Number.isFinite(parsed) ? Math.min(Math.max(1, parsed), maxStock.value) : 1;
   };
 
 import { getImageUrl as resolveImageUrl } from '../../../utils/imageUrl';
@@ -833,15 +819,18 @@ const activeModelLabel = computed(() => {
 
 // Add to Cart Interaction
 const addToCart = (item, isRelated = false) => {
+    if (!isRelated) sanitizeQty();
     const quantity = isRelated ? 1 : qty.value;
     
     // Add to Pinia cartStore (persists to localStorage)
-    cartStore.addItem({
+    const added = cartStore.addItem({
       ...item,
       model_may: !isRelated && activeModelLabel.value ? activeModelLabel.value : (item?.model_may || null)
     }, quantity);
 
-    toaster.success("Thêm sản phẩm thành công");
+    if (added) {
+      toaster.success("Thêm sản phẩm thành công");
+    }
   };
 
 
@@ -866,6 +855,8 @@ const authStore = useAuthStore();
 const saveToGarageMutation = useMutation({
     mutationFn: (data) => axiosClient.post("/client/garage-phu-tung", data),
     onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['clientGarage'] });
+        queryClient.invalidateQueries({ queryKey: ['garage-chi-tiet'] });
         toaster.success("Đã thêm phụ tùng vào máy!");
         closeGarageModal();
     },
@@ -875,7 +866,8 @@ const saveToGarageMutation = useMutation({
 });
 
 const saveToGarage = async (garageId) => {
-    if (!phuTung.value) return;
+    if (!phuTung.value || saveToGarageMutation.isPending.value) return;
+    sanitizeQty();
     await saveToGarageMutation.mutateAsync({
         garage_id: garageId,
         phu_tung_id: phuTung.value.id,

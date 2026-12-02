@@ -161,36 +161,4 @@ class PaymentController extends Controller
             'data' => $transactions,
         ]);
     }
-
-    /**
-     * Admin: Mô phỏng giao dịch chuyển khoản VietQR để kiểm thử
-     */
-    public function adminSimulatePayment(Request $request)
-    {
-        $data = $request->validate([
-            'reference_code' => 'required|string', // Mã đơn hàng (DH...) hoặc báo giá (YCBG...)
-            'amount' => 'required|numeric|min:1000',
-            'content' => 'nullable|string',
-        ]);
-
-        $code = strtoupper(trim($data['reference_code']));
-        $content = $data['content'] ?: ("JPM " . $code . " TEST CHUYEN TIEN");
-
-        $fakePayload = [
-            'gateway' => 'Sacombank (Sandbox Test)',
-            'referenceNumber' => 'SIM_' . strtoupper(uniqid()),
-            'accountNumber' => config('services.vietqr.account_no', '0357993134'),
-            'amountIn' => (float)$data['amount'],
-            'transactionContent' => $content,
-            'transactionDate' => now()->toIso8601String(),
-        ];
-
-        $result = $this->vietQRService->reconcileWebhook($fakePayload);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Đã gửi giao dịch mô phỏng đối soát thành công',
-            'reconciliation_result' => $result,
-        ]);
-    }
 }

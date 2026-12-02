@@ -137,13 +137,14 @@ import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 const toaster = createToaster({ position: "top-right", duration: 3000 });
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 
-const canAdd = computed(() => authStore.isAdmin || authStore.hasPermission('Thêm Động cơ & Thương hiệu') || authStore.hasPermission('Quản lý Model & Động cơ'));
-const canEdit = computed(() => authStore.isAdmin || authStore.hasPermission('Sửa Động cơ & Thương hiệu') || authStore.hasPermission('Quản lý Model & Động cơ'));
+const canAdd = computed(() => authStore.isAdmin || authStore.hasAnyPermission(['Nhân viên PIM', 'Thêm Động cơ & Thương hiệu', 'Quản lý Model & Động cơ']));
+const canEdit = computed(() => authStore.isAdmin || authStore.hasAnyPermission(['Nhân viên PIM', 'Sửa Động cơ & Thương hiệu', 'Quản lý Model & Động cơ']));
 const canDelete = computed(() => authStore.isAdmin || authStore.hasPermission('Xóa Động cơ & Thương hiệu') || authStore.hasPermission('Quản lý Model & Động cơ'));
 const canManage = computed(() => canEdit.value || canDelete.value);
 const showForm = computed(() => canAdd.value || (canEdit.value && isEditMode.value));
@@ -268,7 +269,7 @@ const deleteMutation = useMutation({
 const confirmDelete = async (item) => {
   const result = await Swal.fire({
     title: 'Xác nhận xóa',
-    html: `Bạn có chắc chắn muốn xóa <b>"${item.ten_loai_dong_co}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
+    html: `Bạn có chắc chắn muốn xóa <b>"${escapeHtml(item.ten_loai_dong_co)}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
     icon: 'warning',
           iconColor: '#dc3545',
     showCancelButton: true,

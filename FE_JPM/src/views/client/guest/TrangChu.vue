@@ -254,7 +254,7 @@
           <!-- Data thật -->
           <template v-else>
             <div class="col" v-for="prod in hotProducts" :key="prod.id">
-              <ProductCard :product="prod" @add-to-cart="addToCart" />
+              <ProductCard :product="prod" />
             </div>
           </template>
         </div>
@@ -418,8 +418,8 @@
               <!-- Khung Thumbnail có nút Play Video -->
               <div
                 class="overflow-hidden mb-3 position-relative img-zoom-hover video-thumb-wrap"
-                @click="openVideoModal(videoArticle)"
-                title="Bấm để xem video"
+                @click="videoArticle.hasVideo ? openVideoModal(videoArticle) : $router.push(`/tin-tuc/${videoArticle.slug || videoArticle.id}`)"
+                :title="videoArticle.hasVideo ? 'Bấm để xem video' : 'Đọc bài viết'"
               >
                 <img
                   :src="getImageUrl(videoArticle.thumbnail) || 'https://placehold.co/800x500/f1f3f5/a1acb8?text=JPM+Marine'"
@@ -428,12 +428,12 @@
                   @error="$event.target.src='https://placehold.co/800x500/f1f3f5/a1acb8?text=JPM+Marine'"
                 >
                 <!-- Badge góc: VIDEO (Nền kính mờ Deep Navy chuẩn Luxury) -->
-                <span class="position-absolute top-0 start-0 m-3 d-inline-flex align-items-center gap-1 px-2 py-1 video-badge">
+                <span v-if="videoArticle.hasVideo" class="position-absolute top-0 start-0 m-3 d-inline-flex align-items-center gap-1 px-2 py-1 video-badge">
                   <i class="bi bi-play-fill"></i> VIDEO
                 </span>
 
                 <!-- Icon Play Video tròn ở chính giữa ảnh -->
-                <div class="position-absolute top-50 start-50 translate-middle rounded-circle d-flex align-items-center justify-content-center video-play-btn shadow">
+                <div v-if="videoArticle.hasVideo" class="position-absolute top-50 start-50 translate-middle rounded-circle d-flex align-items-center justify-content-center video-play-btn shadow">
                   <i class="bi bi-play-fill text-white fs-2 play-icon"></i>
                 </div>
               </div>
@@ -809,10 +809,6 @@ export default {
     quickSearch(keyword) {
       this.searchKeyword = keyword;
       this.searchParts();
-    },
-    addToCart(prod) {
-      this.cartStore.addItem(prod, 1);
-      this.$toast.success("Thêm sản phẩm thành công");
     }
   }
 };

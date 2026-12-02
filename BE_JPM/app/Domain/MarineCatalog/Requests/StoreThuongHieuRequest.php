@@ -14,7 +14,7 @@ class StoreThuongHieuRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:thuong_hieus,name',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
             'status' => 'required|boolean',
         ];
@@ -23,9 +23,8 @@ class StoreThuongHieuRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'code.required' => 'Mã thương hiệu là bắt buộc',
-            'code.unique' => 'Mã thương hiệu đã tồn tại',
             'name.required' => 'Tên thương hiệu là bắt buộc',
+            'name.unique' => 'Tên thương hiệu đã tồn tại',
             'status.required' => 'Trạng thái là bắt buộc',
         ];
     }

@@ -60,18 +60,27 @@ class TheKhoController extends Controller
             }
 
             if ($request->filled('keyword')) {
-                $kw = trim($request->keyword);
+                $kw = trim((string) $request->keyword);
                 $query->where(function ($q) use ($kw) {
                     $q->where('ma_tham_chieu', 'like', "%{$kw}%")
                       ->orWhere('ghi_chu', 'like', "%{$kw}%")
-                      ->orWhereHas('phuTung', function ($sub) use ($kw) {
-                          $sub->withTrashed()
-                              ->where('ma_phu_tung', 'like', "%{$kw}%")
-                              ->orWhere('ten_phu_tung', 'like', "%{$kw}%");
+                      ->orWhere(function ($ptBranch) use ($kw) {
+                          $ptBranch->where('loai_san_pham', 'phu_tung')
+                              ->whereHas('phuTung', function ($sub) use ($kw) {
+                                  $sub->withTrashed()->where(function ($s) use ($kw) {
+                                      $s->where('ma_phu_tung', 'like', "%{$kw}%")
+                                        ->orWhere('ten_phu_tung', 'like', "%{$kw}%");
+                                  });
+                              });
                       })
-                      ->orWhereHas('sanPham', function ($sub) use ($kw) {
-                          $sub->where('ma_san_pham', 'like', "%{$kw}%")
-                              ->orWhere('ten_san_pham', 'like', "%{$kw}%");
+                      ->orWhere(function ($spBranch) use ($kw) {
+                          $spBranch->where('loai_san_pham', 'san_pham')
+                              ->whereHas('sanPham', function ($sub) use ($kw) {
+                                  $sub->where(function ($s) use ($kw) {
+                                      $s->where('ma_san_pham', 'like', "%{$kw}%")
+                                        ->orWhere('ten_san_pham', 'like', "%{$kw}%");
+                                  });
+                              });
                       });
                 });
             }

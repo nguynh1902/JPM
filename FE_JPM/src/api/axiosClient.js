@@ -56,7 +56,7 @@ axiosClient.interceptors.response.use(
       localStorage.removeItem("auth_user");
       const path = window.location.pathname || "";
       const isPortalPath = path.startsWith("/portal") || path.startsWith("/admin");
-      const isProtectedPath = isPortalPath || path.startsWith("/tai-khoan") || path.startsWith("/garage") || path.startsWith("/lich-su");
+      const isProtectedPath = isPortalPath || path.startsWith("/tai-khoan") || path.startsWith("/garage") || path.startsWith("/lich-su") || path.startsWith("/vat-tu-thuong-mua");
       const isLoginPage = path === "/dang-nhap" || path === "/portal/login" || path === "/admin/login";
       if ((hadToken || isProtectedPath) && !isLoginPage) {
         window.location.href = isPortalPath ? "/portal/login" : "/dang-nhap";

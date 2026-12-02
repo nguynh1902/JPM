@@ -114,7 +114,7 @@
                     type="button"
                     class="btn btn-card-action btn-card-action-primary"
                     title="Tra cứu sơ đồ phụ tùng cho động cơ này"
-                    @click.stop="router.push('/tra-cuu?brand=' + may.dong_co_model?.thuong_hieu_id + '&engineType=' + may.dong_co_model?.loai_dong_co_id + '&model=' + may.dong_co_model_id + '&year=' + (may.dong_co_model?.nam_san_xuat || ''))"
+                    @click.stop="goToDiagramLookup(may)"
                   >
                     Tra sơ đồ
                   </button>
@@ -136,75 +136,30 @@
 
               </div>
             </div>
-
-      <!-- SAVED PARTS MODAL -->
-      <div class="modal fade" id="savedPartsModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-          <div class="modal-content border-0 shadow-lg" style="border-radius: var(--jpm-radius-card, 12px) !important; overflow: hidden;">
-            <div class="modal-header border-bottom-0 pt-4 pb-2 px-4">
-              <h5 class="modal-title garage-heading mb-0"><i class="bi bi-tools text-danger me-2"></i>Phụ Tùng Đã Lưu Của Động Cơ</h5>
-              <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-4 bg-light">
-              
-              <div v-if="isLoadingSavedParts" class="text-center py-5">
-                  <div class="spinner-border text-danger" role="status"></div>
-              </div>
-              
-              <div v-else-if="!savedParts || savedParts.length === 0" class="text-center py-5 bg-white rounded-3 border">
-                  <i class="bi bi-box-seam text-muted" style="font-size: 3rem; opacity: 0.5;"></i>
-                  <p class="mt-3 mb-0 text-muted">Động cơ này chưa có phụ tùng nào được lưu.</p>
-              </div>
-              
-              <div v-else class="row g-3">
-                  <div class="col-12" v-for="item in savedParts" :key="item.id">
-                      <div class="card border-0 shadow-sm p-3 d-flex flex-row align-items-center gap-3" style="border-radius: var(--jpm-radius-control, 8px) !important;">
-                          <img :src="getImageUrl(item.phu_tung?.hinh_anh_chinh) || 'https://placehold.co/100x100'" alt="" class="rounded border" style="width: 70px; height: 70px; object-fit: cover;">
-                          <div class="flex-grow-1">
-                              <h6 class="fw-bold mb-1"><router-link :to="`/chi-tiet-phu-tung/${item.phu_tung?.ma_phu_tung || item.phu_tung?.id}`" class="text-dark text-decoration-none">{{ item.phu_tung?.ten_phu_tung }}</router-link></h6>
-                              <p class="text-muted small mb-0">Part #: <strong>{{ item.phu_tung?.ma_phu_tung }}</strong> | Số lượng: {{ item.so_luong }}</p>
-                              <p class="text-muted small mb-0" v-if="item.ghi_chu"><i class="bi bi-info-circle me-1"></i>{{ item.ghi_chu }}</p>
-                          </div>
-                          <div class="d-flex flex-column gap-2">
-                              <button class="btn btn-danger btn-sm fw-semibold" @click="addToCart(item.phu_tung, item.so_luong)"><i class="bi bi-cart-plus me-1"></i>Thêm giỏ</button>
-                              <button class="btn btn-outline-secondary btn-sm" @click="removeSavedPart(item.id)"><i class="bi bi-trash3 me-1"></i>Xóa</button>
-                          </div>
-                      </div>
-                  </div>
-              </div>
-              
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { computed } from "vue";
 import JpmEmptyState from "../../../components/common/JpmEmptyState.vue";
-  import { useRouter } from "vue-router";
-import { useAuthStore } from "../../../stores/authStore";
-import { useCartStore } from "../../../stores/cartStore";
-
-
+import { useRouter } from "vue-router";
 import axiosClient from "../../../api/axiosClient";
-import { getImageUrl } from "../../../utils/imageUrl";
 import Swal from "sweetalert2";
 import { createToaster } from '../../../utils/notify';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 
-const authStore = useAuthStore();
 const toaster = createToaster({ position: "top-right" });
 const queryClient = useQueryClient();
-  const router = useRouter();
+const router = useRouter();
 
-// ===================== AVATAR =====================
-const userAvatar = computed(() => {
-  const user = authStore.user;
-  if (user?.avatar) return getImageUrl(user.avatar);
-  return "https://ui-avatars.com/api/?name=" + encodeURIComponent(user?.name || "User") + "&size=140&background=0A1128&color=fff";
-});
+const goToDiagramLookup = (may) => {
+  const query = {};
+  if (may?.dong_co_model?.thuong_hieu_id) query.brand = may.dong_co_model.thuong_hieu_id;
+  if (may?.dong_co_model?.loai_dong_co_id) query.engineType = may.dong_co_model.loai_dong_co_id;
+  if (may?.dong_co_model_id) query.model = may.dong_co_model_id;
+  if (may?.dong_co_model?.nam_san_xuat) query.year = may.dong_co_model.nam_san_xuat;
+  router.push({ path: "/tra-cuu", query });
+};
 
 // ===================== GARAGE DATA =====================
 const { data: garageData, isLoading: isLoadingGarage } = useQuery({
@@ -276,82 +231,6 @@ const deleteMay = async (id) => {
   if (result.isConfirmed) {
     deleteMutation.mutate(id);
   }
-};
-
-
-const activeGarageId = ref(null);
-
-const { data: savedPartsData, isLoading: isLoadingSavedParts, refetch: refetchSavedParts } = useQuery({
-  queryKey: ['saved-parts', activeGarageId],
-  queryFn: () => axiosClient.get(`/client/garage/${activeGarageId.value}/phu-tung`),
-  enabled: computed(() => !!activeGarageId.value)
-});
-
-const savedParts = computed(() => {
-    const raw = savedPartsData.value;
-    if (Array.isArray(raw)) return raw;
-    if (Array.isArray(raw?.data)) return raw.data;
-    if (Array.isArray(raw?.data?.data)) return raw.data.data;
-    return [];
-});
-let savedPartsModalInstance = null;
-
-const openSavedParts = (id) => {
-    activeGarageId.value = id;
-    const el = document.getElementById('savedPartsModal');
-    if (el) {
-        if(!savedPartsModalInstance) savedPartsModalInstance = new window.bootstrap.Modal(el);
-        savedPartsModalInstance.show();
-    }
-};
-
-const removeSavedPartMutation = useMutation({
-    mutationFn: (id) => axiosClient.delete(`/client/garage-phu-tung/${id}`),
-    onMutate: async (id) => {
-        await queryClient.cancelQueries({ queryKey: ['saved-parts', activeGarageId.value] });
-        const previous = queryClient.getQueryData(['saved-parts', activeGarageId.value]);
-        queryClient.setQueryData(['saved-parts', activeGarageId.value], (old) => {
-            if (!old) return old;
-            if (Array.isArray(old)) return old.filter(item => item.id !== id);
-            if (Array.isArray(old.data)) return { ...old, data: old.data.filter(item => item.id !== id) };
-            if (Array.isArray(old.data?.data)) {
-                return { ...old, data: { ...old.data, data: old.data.data.filter(item => item.id !== id) } };
-            }
-            return old;
-        });
-        return { previous };
-    },
-    onSuccess: () => {
-        toaster.success("Đã xóa phụ tùng khỏi máy!");
-    },
-    onError: (err, id, context) => {
-        if (context?.previous) queryClient.setQueryData(['saved-parts', activeGarageId.value], context.previous);
-        toaster.error("Có lỗi xảy ra khi xóa.");
-    }
-});
-
-const removeSavedPart = (id) => {
-    Swal.fire({
-      title: 'Bỏ lưu phụ tùng?',
-      text: "Bạn sẽ xóa phụ tùng này khỏi máy đang chọn?",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#f82249',
-      cancelButtonColor: '#6c757d',
-      confirmButtonText: 'Đồng ý',
-      cancelButtonText: 'Hủy',
-      reverseButtons: true
-    }).then((result) => {
-      if (result.isConfirmed) {
-        removeSavedPartMutation.mutate(id);
-      }
-    });
-};
-
-const cartStore = useCartStore();
-const addToCart = (item, qty = 1) => {
-    cartStore.addItem(item, qty);
-    toaster.success("Đã thêm vào giỏ!");
 };
 </script>
 

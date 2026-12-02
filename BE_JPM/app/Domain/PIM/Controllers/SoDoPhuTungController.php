@@ -52,18 +52,24 @@ class SoDoPhuTungController extends Controller
 
     public function store(Request $request)
     {
+        $data = $request->validate([
+            'ten_so_do' => 'required|string|max:255',
+            'may_thuy_model_id' => 'required|integer|exists:dong_co_models,id',
+            'nhom_phu_tung_id' => 'required|integer|exists:nhom_phu_tungs,id',
+            'hinh_anh' => 'nullable|string|max:500',
+            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
+            'thu_tu' => 'nullable|integer|min:0',
+            'trang_thai' => 'nullable|integer|in:0,1',
+            'chiTiet' => 'nullable|array|max:300',
+            'chiTiet.*.phu_tung_id' => 'nullable|integer|exists:phu_tungs,id',
+            'chiTiet.*.ref_number' => 'nullable|string|max:50',
+            'chiTiet.*.qty' => 'nullable|integer|min:1|max:1000',
+            'chiTiet.*.x' => 'nullable|numeric|min:0|max:100',
+            'chiTiet.*.y' => 'nullable|numeric|min:0|max:100',
+        ]);
+
         DB::beginTransaction();
         try {
-            $data = $request->validate([
-                'ten_so_do' => 'required|string',
-                'may_thuy_model_id' => 'required|integer',
-                'nhom_phu_tung_id' => 'required|integer',
-                'hinh_anh' => 'nullable|string',
-                'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
-                'thu_tu' => 'nullable|integer',
-                'trang_thai' => 'nullable|integer',
-                'chiTiet' => 'nullable|array'
-            ]);
 
             if ($request->hasFile('hinh_anh_file')) {
                 $data['hinh_anh'] = ImageUploadService::storeUploadedFile(
@@ -82,10 +88,11 @@ class SoDoPhuTungController extends Controller
             if (!empty($data['chiTiet'])) {
                 foreach ($data['chiTiet'] as $item) {
                     if (empty($item['phu_tung_id'])) continue;
+                    $ref = isset($item['ref_number']) ? trim((string) $item['ref_number']) : '';
                     ChiTietSoDo::create([
                         'so_do_phu_tung_id' => $soDo->id,
                         'phu_tung_id' => $item['phu_tung_id'] ?? null,
-                        'ref_number' => $item['ref_number'] ?? null,
+                        'ref_number' => $ref !== '' ? $ref : null,
                         'qty' => $item['qty'] ?? 1,
                         'x' => $item['x'] ?? null,
                         'y' => $item['y'] ?? null,
@@ -117,31 +124,36 @@ class SoDoPhuTungController extends Controller
 
     public function update(Request $request, string $id)
     {
+        $soDo = SoDoPhuTung::findOrFail($id);
+        $data = $request->validate([
+            'ten_so_do' => 'sometimes|required|string|max:255',
+            'may_thuy_model_id' => 'sometimes|required|integer|exists:dong_co_models,id',
+            'nhom_phu_tung_id' => 'sometimes|required|integer|exists:nhom_phu_tungs,id',
+            'hinh_anh' => 'nullable|string|max:500',
+            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
+            'thu_tu' => 'nullable|integer|min:0',
+            'trang_thai' => 'nullable|integer|in:0,1',
+            'chiTiet' => 'nullable|array|max:300',
+            'chiTiet.*.phu_tung_id' => 'nullable|integer|exists:phu_tungs,id',
+            'chiTiet.*.ref_number' => 'nullable|string|max:50',
+            'chiTiet.*.qty' => 'nullable|integer|min:1|max:1000',
+            'chiTiet.*.x' => 'nullable|numeric|min:0|max:100',
+            'chiTiet.*.y' => 'nullable|numeric|min:0|max:100',
+        ]);
+
         DB::beginTransaction();
         try {
-            $soDo = SoDoPhuTung::findOrFail($id);
-            $data = $request->validate([
-                'ten_so_do' => 'nullable|string',
-                'may_thuy_model_id' => 'nullable|integer',
-                'nhom_phu_tung_id' => 'nullable|integer',
-                'hinh_anh' => 'nullable|string',
-                'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
-                'thu_tu' => 'nullable|integer',
-                'trang_thai' => 'nullable|integer',
-                'chiTiet' => 'nullable|array'
-            ]);
-
+            $oldImgToDelete = null;
             if ($request->hasFile('hinh_anh_file')) {
-                $oldImg = $soDo->hinh_anh;
+                $oldImgToDelete = $soDo->hinh_anh;
                 $data['hinh_anh'] = ImageUploadService::storeUploadedFile(
                     $request->file('hinh_anh_file'),
                     'uploads/so_dos',
                     'sodo',
                     2000
                 );
-                ImageUploadService::delete($oldImg);
             } elseif (array_key_exists('hinh_anh', $data) && empty($data['hinh_anh'])) {
-                ImageUploadService::delete($soDo->hinh_anh);
+                $oldImgToDelete = $soDo->hinh_anh;
                 $data['hinh_anh'] = null;
             }
             $soDo->update($data);
@@ -150,12 +162,13 @@ class SoDoPhuTungController extends Controller
                 ChiTietSoDo::where('so_do_phu_tung_id', $soDo->id)->delete();
                 if (isset($data['chiTiet']) && is_array($data['chiTiet'])) {
                     foreach ($data['chiTiet'] as $item) {
-                    if (empty($item['phu_tung_id'])) continue;
-                    ChiTietSoDo::create([
+                        if (empty($item['phu_tung_id'])) continue;
+                        $ref = isset($item['ref_number']) ? trim((string) $item['ref_number']) : '';
+                        ChiTietSoDo::create([
                             'so_do_phu_tung_id' => $soDo->id,
                             'phu_tung_id' => $item['phu_tung_id'] ?? null,
-                            'ref_number' => $item['ref_number'] ?? null,
-                            'qty' => $item['qty'] ?? 1,
+                            'ref_number' => $ref !== '' ? $ref : null,
+                            'qty' => max(1, (int) ($item['qty'] ?? 1)),
                             'x' => $item['x'] ?? null,
                             'y' => $item['y'] ?? null,
                         ]);
@@ -163,15 +176,22 @@ class SoDoPhuTungController extends Controller
                 }
             }
             DB::commit();
+            if ($oldImgToDelete && $oldImgToDelete !== $soDo->hinh_anh) {
+                ImageUploadService::delete($oldImgToDelete);
+            }
             app(\App\Domain\MarineCatalog\Services\CatalogCacheService::class)->clearAllCatalogCache();
             return response()->json([
                 'success' => true,
                 'message' => 'Cập nhật sơ đồ thành công',
                 'data' => $soDo
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('Update SoDoPhuTung failed', ['id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Không thể cập nhật sơ đồ lúc này.'], 500);
         }
     }
 

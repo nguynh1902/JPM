@@ -1102,7 +1102,7 @@ export default {
       const loaiSlug = engineType ? (engineType.slug || engineType.ten_loai_dong_co.toLowerCase().replace(/ /g, '-')) : 'all';
       const namStr = diagNam || 'all';
       
-      const modelCode = diag.model ? encodeURIComponent(diag.model.ma_model) : 'all';
+      const modelCode = diag.model?.ma_model ? String(diag.model.ma_model) : 'all';
       
       router.push({
         name: 'SoDoPhuTung',

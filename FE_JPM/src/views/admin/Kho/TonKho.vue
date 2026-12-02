@@ -290,6 +290,7 @@ import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { useAuthStore } from '../../../stores/authStore';
 import { createToaster } from '../../../utils/notify';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: "TonKho",
@@ -458,12 +459,18 @@ export default {
     }
   },
   mounted() {
-    this.modalInstance = new window.bootstrap.Modal(this.$refs.formModal, {
-      backdrop: 'static',
-      keyboard: false
-    });
+    this.ensureModalInstance();
   },
   methods: {
+    ensureModalInstance() {
+      if (!this.modalInstance && this.$refs.formModal && window.bootstrap?.Modal) {
+        this.modalInstance = new window.bootstrap.Modal(this.$refs.formModal, {
+          backdrop: 'static',
+          keyboard: false
+        });
+      }
+      return this.modalInstance;
+    },
     markImageBroken(id) {
       this.brokenImages = { ...this.brokenImages, [id]: true };
     },
@@ -501,7 +508,7 @@ export default {
       if (this.activeWarehouseOptions.length === 1) {
         this.formData.warehouse_id = this.activeWarehouseOptions[0].value;
       }
-      this.modalInstance.show();
+      this.ensureModalInstance()?.show();
     },
     openEditForm(item) {
       this.isEditMode = true;
@@ -510,10 +517,10 @@ export default {
         ...item,
         ghi_chu: ""
       };
-      this.modalInstance.show();
+      this.ensureModalInstance()?.show();
     },
     closeModal() {
-      this.modalInstance.hide();
+      this.ensureModalInstance()?.hide();
       this.resetForm();
     },
     async saveData() {
@@ -559,7 +566,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: 'Xác nhận xóa',
-        html: `Bạn có chắc chắn muốn xóa mã <b>"${item.ma_san_pham || item.ten_san_pham}"</b> khỏi kho?<br><br><small class="text-danger">Lưu ý: Chỉ xóa được dòng khi tồn kho và chờ giao đều bằng 0.</small>`,
+        html: `Bạn có chắc chắn muốn xóa mã <b>"${escapeHtml(item.ma_san_pham || item.ten_san_pham)}"</b> khỏi kho?<br><br><small class="text-danger">Lưu ý: Chỉ xóa được dòng khi tồn kho và chờ giao đều bằng 0.</small>`,
         icon: 'warning',
         iconColor: '#dc3545',
         showCancelButton: true,

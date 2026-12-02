@@ -112,6 +112,7 @@
           <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h5 class="mb-0 fw-bold text-dark">{{ tabTitle }}</h5>
             <button 
+              v-if="canProcessOrders"
               type="button" 
               class="btn btn-primary shadow-sm d-flex align-items-center"
               @click="openCreateOrderModal"
@@ -362,7 +363,7 @@
                     <strong>Khách hàng đã báo chuyển khoản cọc</strong>
                     <template v-if="selectedQuote.thoi_gian_bao_coc"> lúc {{ formatReportDateTime(selectedQuote.thoi_gian_bao_coc) }}</template>
                     <template v-if="selectedQuote.receipt_image"> (đã đính kèm ảnh biên lai ở cột Biên Lai Cọc)</template>.
-                    Vui lòng kiểm tra tài khoản Sacombank rồi bấm <strong>Đã Cọc &amp; Lên Đơn</strong>.
+                    Vui lòng kiểm tra tài khoản ngân hàng rồi bấm <strong>Đã Cọc &amp; Lên Đơn</strong>.
                   </span>
                 </div>
                 <button
@@ -760,7 +761,8 @@
               <button 
                 type="button" 
                 class="btn btn-outline-danger me-auto" 
-                v-if="selectedQuote && selectedQuote.status < 2" 
+                v-if="canProcessOrders && selectedQuote && selectedQuote.status < 2" 
+                :disabled="isMutating"
                 @click.prevent="cancelQuoteFromModal(selectedQuote)"
                 title="Hủy yêu cầu báo giá này"
               >
@@ -809,10 +811,11 @@
                 <!-- Nhóm điều hướng & xử lý nghiệp vụ chính -->
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
 
-                <template v-if="selectedQuote && selectedQuote.status === 0 && !isQuoteReadOnly">
+                <template v-if="canProcessOrders && selectedQuote && selectedQuote.status === 0 && !isQuoteReadOnly">
                   <button 
                     type="button" 
                     class="btn btn-outline-primary" 
+                    :disabled="isMutating"
                     @click.prevent="saveDraftQuote"
                   >
                     Lưu Tạm
@@ -820,6 +823,7 @@
                   <button 
                     type="button" 
                     class="btn btn-primary shadow-sm" 
+                    :disabled="isMutating"
                     @click.prevent="sendQuoteToCustomer"
                   >
                     <i class="bx bx-send"></i>
@@ -827,10 +831,11 @@
                   </button>
                 </template>
 
-                <template v-else-if="selectedQuote && selectedQuote.status === 1">
+                <template v-else-if="canProcessOrders && selectedQuote && selectedQuote.status === 1">
                   <button 
                     type="button" 
                     class="btn btn-primary shadow-sm" 
+                    :disabled="isMutating"
                     @click.prevent="confirmDepositFromModal(selectedQuote)"
                     title="Xác nhận khách đã cọc & chuyển sang tab Đang Xử Lý"
                   >
@@ -842,7 +847,8 @@
                 <button 
                   type="button" 
                   class="btn btn-primary shadow-sm" 
-                  v-if="selectedQuote && selectedQuote.status === 2"
+                  v-if="canProcessOrders && selectedQuote && selectedQuote.status === 2"
+                  :disabled="isMutating"
                   @click.prevent="startShippingBtn(selectedQuote)"
                   title="Đã gom xong hàng -> Bắt đầu giao hàng"
                 >
@@ -890,7 +896,7 @@
                   <strong>Khách hàng đã báo chuyển khoản cọc</strong>
                   <template v-if="selectedOrder.thoi_gian_bao_coc"> lúc {{ formatReportDateTime(selectedOrder.thoi_gian_bao_coc) }}</template>
                   <template v-if="selectedOrder.receipt_image"> (đã đính kèm ảnh biên lai ở cột Biên Lai Cọc)</template>.
-                  Vui lòng kiểm tra tài khoản Sacombank rồi bấm <strong>Đã Cọc &amp; Lên Đơn</strong>.
+                  Vui lòng kiểm tra tài khoản ngân hàng rồi bấm <strong>Đã Cọc &amp; Lên Đơn</strong>.
                 </span>
               </div>
               <button
@@ -1329,13 +1335,14 @@
 
               <!-- Nhóm điều hướng & xử lý nghiệp vụ chính -->
               <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
-              <button type="button" class="btn btn-outline-primary" @click="saveOrder" v-if="(!isOrderInfoReadOnly || !isOrderAddressReadOnly) && canEditOrders">
+              <button type="button" class="btn btn-outline-primary" :disabled="isMutating" @click="saveOrder" v-if="(!isOrderInfoReadOnly || !isOrderAddressReadOnly) && canEditOrders">
                 {{ selectedOrder && selectedOrder.status === 1 && hasDraftOrderShipping ? 'Lưu & Tạo Hóa Đơn' : 'Lưu' }}
               </button>
               <button 
                 type="button" 
                 class="btn btn-primary shadow-sm" 
-                v-if="selectedOrder && selectedOrder.status === 0" 
+                v-if="canProcessOrders && selectedOrder && selectedOrder.status === 0" 
+                :disabled="isMutating"
                 @click="confirmDepositBtn(selectedOrder)"
                 title="Khách đã cọc -> Bắt đầu lên đơn xử lý"
               >
@@ -1345,7 +1352,8 @@
               <button 
                 type="button" 
                 class="btn btn-primary shadow-sm" 
-                v-if="selectedOrder && selectedOrder.status === 1" 
+                v-if="canProcessOrders && selectedOrder && selectedOrder.status === 1" 
+                :disabled="isMutating"
                 @click="startShippingBtn(selectedOrder)" 
                 title="Đã gom xong hàng -> Bắt đầu giao hàng"
               >
@@ -1355,7 +1363,8 @@
               <button 
                 type="button" 
                 class="btn btn-primary shadow-sm" 
-                v-if="selectedOrder && selectedOrder.status === 2" 
+                v-if="canProcessOrders && selectedOrder && selectedOrder.status === 2" 
+                :disabled="isMutating"
                 @click="completeOrderBtn(selectedOrder)" 
                 title="Khách hàng đã nhận hàng & chuyển tiền -> Hoàn thành đơn"
               >
@@ -2068,7 +2077,9 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query';
 import { useAuthStore } from '../../../stores/authStore';
 import { createToaster } from '../../../utils/notify';
 import Swal from 'sweetalert2';
-import { compressReceipt, formatBytes } from '../../../utils/imageOptimizer';
+import { compressReceipt } from '../../../utils/imageOptimizer';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
+import { isValidPhone, isValidEmail, validateImageFile } from '../../../utils/validators';
 
 export default {
   name: "DonHang",
@@ -2137,7 +2148,7 @@ export default {
   },
   data() {
     return {
-      currentUserRole: JSON.parse(localStorage.getItem('auth_user') || '{}').roles?.[0]?.toUpperCase() || 'ADMIN',
+      isMutating: false,
       currentTab: 'all',
       searchQuery: '',
       typeFilter: 'all',
@@ -2248,7 +2259,11 @@ export default {
       return Boolean(this.createOrderForm) && Number(this.createOrderForm.tien_coc_yeu_cau || 0) > this.createFormGrandTotal;
     },
     createFormRemainingCod() {
-      const rem = this.createFormGrandTotal - Number(this.createOrderForm?.da_thu || 0);
+      const paidOrDeposit = Math.max(
+        Number(this.createOrderForm?.da_thu || 0),
+        Number(this.createOrderForm?.tien_coc_yeu_cau || 0)
+      );
+      const rem = this.createFormGrandTotal - paidOrDeposit;
       return rem > 0 ? rem : 0;
     },
     filteredPartSuggestions() {
@@ -2299,21 +2314,21 @@ export default {
     },
     // Báo giá đã phát hành cho khách (status >= 1) sẽ khóa chỉnh sửa giá, phí vận chuyển, tiền cọc và thông tin đơn
     isQuoteReadOnly() {
-      return !this.selectedQuote || Number(this.selectedQuote.status) >= 1;
+      return !this.canProcessOrders || !this.selectedQuote || Number(this.selectedQuote.status) >= 1;
     },
     isQuoteReceiptReadOnly() {
-      return !this.selectedQuote || Number(this.selectedQuote.status) === 0 || Number(this.selectedQuote.status) >= 3;
+      return !this.canProcessOrders || !this.selectedQuote || Number(this.selectedQuote.status) === 0 || Number(this.selectedQuote.status) >= 3;
     },
     isOrderReadOnly() {
-      return this.selectedOrder && this.selectedOrder.status >= 3;
+      return !this.canProcessOrders || (this.selectedOrder && this.selectedOrder.status >= 3);
     },
     // Đơn hàng khi đã xác nhận lên đơn (status >= 1) hoặc khách đã báo chuyển khoản cọc sẽ khóa giá/phí/cọc
     isOrderInfoReadOnly() {
-      return !this.selectedOrder || Number(this.selectedOrder.status) >= 1 || Boolean(this.selectedOrder.da_bao_chuyen_khoan);
+      return !this.canProcessOrders || !this.selectedOrder || Number(this.selectedOrder.status) >= 1 || Boolean(this.selectedOrder.da_bao_chuyen_khoan);
     },
     // Địa chỉ giao hàng vẫn cho phép chỉnh sửa trước khi xuất kho giao hàng (Chờ cọc / Đang xử lý)
     isOrderAddressReadOnly() {
-      return !this.selectedOrder || Number(this.selectedOrder.status) >= 2;
+      return !this.canProcessOrders || !this.selectedOrder || Number(this.selectedOrder.status) >= 2;
     },
     hasDraftOrderShipping() {
       if (!this.selectedOrder) return false;
@@ -2346,7 +2361,7 @@ export default {
     },
     // Khu vực biên lai chuyển tiền chỉ khóa khi đơn đã hoàn thành (status 3) hoặc đã hủy (status 4)
     isOrderReceiptReadOnly() {
-      return !this.selectedOrder || Number(this.selectedOrder.status) >= 3;
+      return !this.canProcessOrders || !this.selectedOrder || Number(this.selectedOrder.status) >= 3;
     },
 
     // Tập hợp toàn bộ báo giá đã sinh ra Đơn Hàng chính thức (status >= 1: Đang xử lý / Đang giao / Hoàn thành / Đã hủy)
@@ -2944,12 +2959,21 @@ export default {
       const file = e.target.files?.[0];
       if (!file) return;
 
+      const check = validateImageFile(file, { maxSizeMB: 5 });
+      if (!check.valid) {
+        this.toaster.warning(check.message);
+        if (e.target) e.target.value = '';
+        return;
+      }
+
       let uploadFile = file;
       try {
         const { file: optimizedFile } = await compressReceipt(file);
         uploadFile = optimizedFile;
       } catch (compErr) {
-        console.warn('Lỗi nén biên lai, dùng file gốc:', compErr);
+        this.toaster.error('Không thể xử lý tệp ảnh biên lai. Vui lòng chọn ảnh JPG, PNG hoặc WebP hợp lệ.');
+        if (e.target) e.target.value = '';
+        return;
       }
 
       const formData = new FormData();
@@ -2968,10 +2992,13 @@ export default {
           this.toaster.success('Đã tải ảnh biên lai.');
         }
       } catch (err) {
-        this.toaster.error('Không thể tải ảnh biên lai. Vui lòng thử lại.');
+        this.toaster.error(err?.response?.data?.message || 'Không thể tải ảnh biên lai. Vui lòng thử lại.');
+      } finally {
+        if (e.target) e.target.value = '';
       }
     },
     async submitCreateOrder(actionType) {
+      if (this.isSubmittingCreateOrder) return;
       if (!this.createOrderForm.khach_hang_ten?.trim()) {
         this.toaster.warning('Vui lòng nhập họ tên khách hàng.');
         return;
@@ -2980,11 +3007,20 @@ export default {
         this.toaster.warning('Vui lòng nhập số điện thoại.');
         return;
       }
+      if (!isValidPhone(this.createOrderForm.khach_hang_sdt)) {
+        this.toaster.warning('Số điện thoại không hợp lệ (9–11 chữ số).');
+        return;
+      }
+      const trimmedEmail = this.createOrderForm.khach_hang_email?.trim() || '';
+      if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+        this.toaster.warning('Email khách hàng không đúng định dạng.');
+        return;
+      }
       const resolvedItems = (this.createOrderForm.chi_tiet || [])
         .map(item => ({
           ...this.resolveCreateItemFields(item),
-          so_luong: Number(item.so_luong) || 1,
-          don_gia: Number(item.don_gia) || 0
+          so_luong: Math.max(1, Math.floor(Number(item.so_luong) || 1)),
+          don_gia: Math.max(0, Number(item.don_gia) || 0)
         }))
         .filter(item => item.ten_phu_tung && item.ten_phu_tung.trim());
       if (resolvedItems.length === 0) {
@@ -2992,8 +3028,11 @@ export default {
         return;
       }
 
+      const shippingFee = Math.max(0, Number(this.createOrderForm.phi_van_chuyen) || 0);
+      this.createOrderForm.phi_van_chuyen = shippingFee;
+
       let targetStatus = 0;
-      const depRequired = Number(this.createOrderForm.tien_coc_yeu_cau) || 0;
+      const depRequired = Math.max(0, Number(this.createOrderForm.tien_coc_yeu_cau) || 0);
       if (depRequired < 0 || depRequired > this.createFormGrandTotal) {
         this.toaster.warning(`Số tiền cọc yêu cầu không được vượt quá tổng đơn (${this.formatCurrency(this.createFormGrandTotal)}).`);
         return;
@@ -3002,11 +3041,11 @@ export default {
         this.toaster.warning('Vui lòng nhập đơn giá cho sản phẩm hoặc phụ tùng.');
         return;
       }
-      let daThuValue = Number(this.createOrderForm.da_thu) || 0;
+      let daThuValue = Math.max(0, Number(this.createOrderForm.da_thu) || 0);
       if (actionType === 'deposit') {
         targetStatus = 2; // Đã Cọc & Xử Lý
         daThuValue = depRequired > 0 ? depRequired : this.createFormGrandTotal;
-      } else if (Number(this.createOrderForm.da_thu) > 0) {
+      } else if (daThuValue > 0) {
         targetStatus = 2; // Đã Cọc & Xử Lý
       } else if (actionType === 'quote' || actionType === 'quoted') {
         targetStatus = 1; // Đã Báo Giá
@@ -3015,13 +3054,13 @@ export default {
       const payload = {
         khach_hang_ten: this.createOrderForm.khach_hang_ten.trim(),
         khach_hang_sdt: this.createOrderForm.khach_hang_sdt.trim(),
-        khach_hang_email: this.createOrderForm.khach_hang_email?.trim() || null,
+        khach_hang_email: trimmedEmail || null,
         dia_chi_giao_hang: this.createOrderForm.dia_chi_giao_hang?.trim() || null,
         ghi_chu_khach_hang: this.createOrderForm.ghi_chu_khach_hang?.trim() || null,
         ghi_chu_zalo: this.createOrderForm.ghi_chu_zalo?.trim() || null,
         ten_don_vi_van_chuyen: this.createOrderForm.ten_don_vi_van_chuyen?.trim() || null,
         ma_van_don: this.createOrderForm.ma_van_don?.trim() || null,
-        phi_van_chuyen: Number(this.createOrderForm.phi_van_chuyen) || 0,
+        phi_van_chuyen: shippingFee,
         tien_coc_yeu_cau: depRequired,
         da_thu: daThuValue,
         anh_chuyen_khoan: this.createOrderForm.anh_chuyen_khoan || null,
@@ -3464,15 +3503,28 @@ export default {
       }
       targetObj[field] = val;
     },
+    sanitizeLineItems(items) {
+      if (!Array.isArray(items)) return [];
+      return items.map(item => ({
+        ...item,
+        qty: Math.max(1, Math.floor(Number(item.qty) || 1)),
+        price: Math.max(0, Number(item.price) || 0)
+      }));
+    },
     async saveDraftQuote() {
-      if (!this.selectedQuote) return;
-      if (this.selectedQuote.items && this.selectedQuote.items.length > 0) {
-        this.selectedQuote.total_amount = this.calculateTotal(this.selectedQuote.items) + (this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0));
-      } else {
-        this.selectedQuote.total_amount = (this.selectedQuote.total_amount || 0) + (this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0));
-      }
+      if (!this.selectedQuote || this.isMutating) return;
+      this.selectedQuote.items = this.sanitizeLineItems(this.selectedQuote.items);
+      const shippingFee = this.selectedQuote.freight_collect ? 0 : Math.max(0, Number(this.selectedQuote.shipping_fee) || 0);
+      this.selectedQuote.shipping_fee = shippingFee;
+      const itemsSubtotal = (this.selectedQuote.items && this.selectedQuote.items.length > 0)
+        ? this.calculateTotal(this.selectedQuote.items)
+        : Math.max(0, Number(this.selectedQuote.total_amount) || 0);
+      // tong_tien luôn là tạm tính tiền hàng (không cộng dồn phí vận chuyển vào tong_tien)
+      this.selectedQuote.total_amount = itemsSubtotal;
 
-      if (Number(this.selectedQuote.deposit_required || 0) > this.quoteGrandTotal) {
+      const depositReq = Math.max(0, Number(this.selectedQuote.deposit_required || 0));
+      this.selectedQuote.deposit_required = depositReq;
+      if (depositReq > this.quoteGrandTotal) {
         this.toaster.error(`Tiền cọc không được vượt quá Tổng Cộng (${this.formatCurrency(this.quoteGrandTotal)})!`);
         return;
       }
@@ -3480,9 +3532,10 @@ export default {
       // Giữ nguyên trạng thái hiện tại của báo giá khi lưu nháp/lưu thay đổi
       let newStatus = this.selectedQuote.status;
 
+      this.isMutating = true;
       try {
         const payload = {
-            tong_tien: this.selectedQuote.total_amount,
+            tong_tien: itemsSubtotal,
             trang_thai: newStatus,
             ghi_chu_zalo: this.selectedQuote.zalo_notes,
             dia_chi_giao_hang: this.selectedQuote.address,
@@ -3491,10 +3544,10 @@ export default {
             receipt_image: this.selectedQuote.receipt_image,
             anh_chuyen_khoan_2: this.selectedQuote.receipt_image_2,
             receipt_image_2: this.selectedQuote.receipt_image_2,
-            shipping_fee: this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0),
+            shipping_fee: shippingFee,
             freight_collect: this.selectedQuote.freight_collect ? 1 : 0,
-            deposit_required: this.selectedQuote.deposit_required || 0,
-            da_thu: this.selectedQuote.da_thu || 0,
+            deposit_required: depositReq,
+            da_thu: Math.max(0, Number(this.selectedQuote.da_thu) || 0),
             chi_tiet: this.selectedQuote.items
         };
         await this.saveQuoteMutation.mutateAsync({ id: this.selectedQuote.id, payload });
@@ -3504,27 +3557,37 @@ export default {
         console.error("Lỗi lưu báo giá:", error);
         const msg = error?.response?.data?.message || 'Không thể lưu thông tin báo giá.';
         this.toaster.error(msg);
+      } finally {
+        this.isMutating = false;
       }
     },
     async sendQuoteToCustomer() {
-      if (!this.selectedQuote) return;
+      if (!this.selectedQuote || this.isMutating) return;
 
+      this.selectedQuote.items = this.sanitizeLineItems(this.selectedQuote.items);
       const itemsTotal = this.calculateTotal(this.selectedQuote.items);
       if (itemsTotal <= 0) {
         this.toaster.warning('Vui lòng nhập đơn giá cho phụ tùng trước khi gửi báo giá.');
         return;
       }
 
-      if (Number(this.selectedQuote.deposit_required || 0) > this.quoteGrandTotal) {
+      const shippingFee = this.selectedQuote.freight_collect ? 0 : Math.max(0, Number(this.selectedQuote.shipping_fee) || 0);
+      this.selectedQuote.shipping_fee = shippingFee;
+      const depositReq = Math.max(0, Number(this.selectedQuote.deposit_required || 0));
+      this.selectedQuote.deposit_required = depositReq;
+
+      if (depositReq > this.quoteGrandTotal) {
         this.toaster.warning(`Tiền cọc không được vượt quá tổng cộng (${this.formatCurrency(this.quoteGrandTotal)}).`);
         return;
       }
 
-      this.selectedQuote.total_amount = itemsTotal + (this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0));
+      // tong_tien là tạm tính tiền hàng, không cộng phí vận chuyển để tránh cộng trùng
+      this.selectedQuote.total_amount = itemsTotal;
 
+      this.isMutating = true;
       try {
         const payload = {
-            tong_tien: this.selectedQuote.total_amount,
+            tong_tien: itemsTotal,
             trang_thai: 1, // Đã Báo Giá
             ghi_chu_zalo: this.selectedQuote.zalo_notes,
             dia_chi_giao_hang: this.selectedQuote.address,
@@ -3533,10 +3596,10 @@ export default {
             receipt_image: this.selectedQuote.receipt_image,
             anh_chuyen_khoan_2: this.selectedQuote.receipt_image_2,
             receipt_image_2: this.selectedQuote.receipt_image_2,
-            shipping_fee: this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0),
+            shipping_fee: shippingFee,
             freight_collect: this.selectedQuote.freight_collect ? 1 : 0,
-            deposit_required: this.selectedQuote.deposit_required || 0,
-            da_thu: this.selectedQuote.da_thu || 0,
+            deposit_required: depositReq,
+            da_thu: Math.max(0, Number(this.selectedQuote.da_thu) || 0),
             chi_tiet: this.selectedQuote.items
         };
         await this.saveQuoteMutation.mutateAsync({ id: this.selectedQuote.id, payload });
@@ -3551,6 +3614,8 @@ export default {
         console.error("Lỗi gửi báo giá:", error);
         const msg = error?.response?.data?.message || 'Không thể gửi báo giá lúc này.';
         this.toaster.error(msg);
+      } finally {
+        this.isMutating = false;
       }
     },
     async saveQuote() {
@@ -3558,20 +3623,23 @@ export default {
     },
     async saveQuoteSilent() {
       if (!this.selectedQuote) return false;
-      if (this.selectedQuote.items && this.selectedQuote.items.length > 0) {
-        this.selectedQuote.total_amount = this.calculateTotal(this.selectedQuote.items) + (this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0));
-      } else {
-        this.selectedQuote.total_amount = (this.selectedQuote.total_amount || 0) + (this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0));
-      }
+      this.selectedQuote.items = this.sanitizeLineItems(this.selectedQuote.items);
+      const shippingFee = this.selectedQuote.freight_collect ? 0 : Math.max(0, Number(this.selectedQuote.shipping_fee) || 0);
+      this.selectedQuote.shipping_fee = shippingFee;
+      const itemsSubtotal = (this.selectedQuote.items && this.selectedQuote.items.length > 0)
+        ? this.calculateTotal(this.selectedQuote.items)
+        : Math.max(0, Number(this.selectedQuote.total_amount) || 0);
+      this.selectedQuote.total_amount = itemsSubtotal;
 
-      if (Number(this.selectedQuote.deposit_required || 0) > this.quoteGrandTotal) {
+      const depositReq = Math.max(0, Number(this.selectedQuote.deposit_required || 0));
+      if (depositReq > this.quoteGrandTotal) {
         this.toaster.error(`Tiền cọc không được vượt quá Tổng Cộng (${this.formatCurrency(this.quoteGrandTotal)})!`);
         return false;
       }
 
       try {
         const payload = {
-            tong_tien: this.selectedQuote.total_amount,
+            tong_tien: itemsSubtotal,
             trang_thai: this.selectedQuote.status,
             ghi_chu_zalo: this.selectedQuote.zalo_notes,
             dia_chi_giao_hang: this.selectedQuote.address,
@@ -3580,10 +3648,10 @@ export default {
             receipt_image: this.selectedQuote.receipt_image,
             anh_chuyen_khoan_2: this.selectedQuote.receipt_image_2,
             receipt_image_2: this.selectedQuote.receipt_image_2,
-            shipping_fee: this.selectedQuote.freight_collect ? 0 : (this.selectedQuote.shipping_fee || 0),
+            shipping_fee: shippingFee,
             freight_collect: this.selectedQuote.freight_collect ? 1 : 0,
-            deposit_required: this.selectedQuote.deposit_required || 0,
-            da_thu: this.selectedQuote.da_thu || 0,
+            deposit_required: depositReq,
+            da_thu: Math.max(0, Number(this.selectedQuote.da_thu) || 0),
             chi_tiet: this.selectedQuote.items
         };
         await this.saveQuoteMutation.mutateAsync({ id: this.selectedQuote.id, payload });
@@ -3594,6 +3662,7 @@ export default {
       }
     },
     async saveOrder() {
+      if (!this.selectedOrder || this.isMutating) return;
       const trimmedAddr = String(this.selectedOrder.address || '').trim();
       if (Number(this.selectedOrder.status) < 2 && !trimmedAddr) {
         this.toaster.warning('Vui lòng nhập địa chỉ giao hàng.');
@@ -3601,19 +3670,27 @@ export default {
         return;
       }
 
-      if (!this.isOrderInfoReadOnly) {
-        if (this.selectedOrder.items && this.selectedOrder.items.length > 0) {
-          this.selectedOrder.total_amount = this.calculateTotal(this.selectedOrder.items) + (this.selectedOrder.freight_collect ? 0 : (this.selectedOrder.shipping_fee || 0));
-        } else {
-          this.selectedOrder.total_amount = (this.selectedOrder.total_amount || 0) + (this.selectedOrder.freight_collect ? 0 : (this.selectedOrder.shipping_fee || 0));
-        }
+      let itemsSubtotal = Math.max(0, Number(this.selectedOrder.total_amount) || 0);
+      let shippingFee = this.selectedOrder.freight_collect ? 0 : Math.max(0, Number(this.selectedOrder.shipping_fee) || 0);
+      let depositReq = Math.max(0, Number(this.selectedOrder.deposit_required || 0));
 
-        if (Number(this.selectedOrder.deposit_required || 0) > this.orderGrandTotal) {
+      if (!this.isOrderInfoReadOnly) {
+        this.selectedOrder.items = this.sanitizeLineItems(this.selectedOrder.items);
+        if (this.selectedOrder.items && this.selectedOrder.items.length > 0) {
+          itemsSubtotal = this.calculateTotal(this.selectedOrder.items);
+        }
+        // tong_tien / total_amount chỉ lưu tiền hàng (không cộng trùng phí vận chuyển)
+        this.selectedOrder.total_amount = itemsSubtotal;
+        this.selectedOrder.shipping_fee = shippingFee;
+        this.selectedOrder.deposit_required = depositReq;
+
+        if (depositReq > this.orderGrandTotal) {
           this.toaster.warning(`Tiền cọc không được vượt quá tổng cộng (${this.formatCurrency(this.orderGrandTotal)}).`);
           return;
         }
       }
 
+      this.isMutating = true;
       try {
         if (!navigator.onLine) {
           throw new Error("Offline Mode");
@@ -3636,11 +3713,11 @@ export default {
           : {
               status: this.selectedOrder.status,
               payment_status: this.selectedOrder.payment_status,
-              total_amount: this.selectedOrder.total_amount,
-              shipping_fee: this.selectedOrder.freight_collect ? 0 : (this.selectedOrder.shipping_fee || 0),
+              total_amount: itemsSubtotal,
+              shipping_fee: shippingFee,
               order_type: typeof this.selectedOrder.order_type === 'object' ? this.selectedOrder.order_type.value : this.selectedOrder.order_type,
-              deposit_required: this.selectedOrder.deposit_required || 0,
-              paid_amount: this.selectedOrder.paid_amount || 0,
+              deposit_required: depositReq,
+              paid_amount: Math.max(0, Number(this.selectedOrder.paid_amount) || 0),
               freight_collect: this.selectedOrder.freight_collect ? 1 : 0,
               address: trimmedAddr,
               dia_chi_text: trimmedAddr,
@@ -3677,6 +3754,8 @@ export default {
           const msg = error?.response?.data?.message || 'Không thể cập nhật đơn hàng lúc này.';
           this.toaster.error(msg);
         }
+      } finally {
+        this.isMutating = false;
       }
     },
 
@@ -3879,6 +3958,11 @@ export default {
         missingLabel = 'Chưa nhập <b>Đơn vị vận chuyển</b>.';
       }
 
+      const safeCode = escapeHtml(code);
+      const safeAddr = escapeHtml(trimmedAddr);
+      const safeCarrier = escapeHtml(carrier);
+      const safeTracking = escapeHtml(tracking);
+
       const result = await Swal.fire({
         title: isMissingShippingInfo ? 'Chưa nhập đủ thông tin vận chuyển?' : 'Xác nhận xuất kho & giao hàng?',
         html: isMissingShippingInfo
@@ -3887,16 +3971,16 @@ export default {
                <div>Nếu gửi qua đơn vị vận chuyển, bạn nên quay lại bổ sung mã vận đơn. Nếu gửi chành xe / giao trực tiếp (không có mã vận đơn), bạn vẫn có thể tiếp tục xuất kho ngay.</div>
              </div>
              <div class="text-start bg-light p-2 rounded border small">
-               <div class="mb-1"><b>Mã đơn:</b> <span class="font-monospace text-primary">${code}</span></div>
-               <div class="mb-1"><b>Địa chỉ giao:</b> ${trimmedAddr}</div>
-               <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${carrier || '<span class="text-muted">Giao trực tiếp / Chành xe</span>'}</div>
-               <div><b>Mã vận đơn:</b> ${tracking || '<span class="text-muted">Không có mã</span>'}</div>
+               <div class="mb-1"><b>Mã đơn:</b> <span class="font-monospace text-primary">${safeCode}</span></div>
+               <div class="mb-1"><b>Địa chỉ giao:</b> ${safeAddr}</div>
+               <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${safeCarrier || '<span class="text-muted">Giao trực tiếp / Chành xe</span>'}</div>
+               <div><b>Mã vận đơn:</b> ${safeTracking || '<span class="text-muted">Không có mã</span>'}</div>
              </div>`
-          : `Hệ thống sẽ tự lưu thông tin, tạo hóa đơn và chuyển đơn <b class="text-nowrap font-monospace text-primary">${code}</b> sang tab <b>Đang Giao</b>.
+          : `Hệ thống sẽ tự lưu thông tin, tạo hóa đơn và chuyển đơn <b class="text-nowrap font-monospace text-primary">${safeCode}</b> sang tab <b>Đang Giao</b>.
              <div class="mt-2 text-start bg-light p-2 rounded border small">
-               <div class="mb-1"><b>Địa chỉ giao:</b> ${trimmedAddr}</div>
-               <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${carrier}</div>
-               <div><b>Mã vận đơn:</b> <span class="text-danger fw-bold font-monospace">${tracking}</span></div>
+               <div class="mb-1"><b>Địa chỉ giao:</b> ${safeAddr}</div>
+               <div class="mb-1"><b>Đơn vị vận chuyển:</b> ${safeCarrier}</div>
+               <div><b>Mã vận đơn:</b> <span class="text-danger fw-bold font-monospace">${safeTracking}</span></div>
              </div>`,
         icon: isMissingShippingInfo ? 'warning' : 'question',
         iconColor: isMissingShippingInfo ? '#d97706' : undefined,
@@ -3996,7 +4080,7 @@ export default {
 
       const result = await Swal.fire({
         title: 'Xác nhận hoàn thành đơn?',
-        html: `${carrier} đã giao hàng thành công và đã thu đủ số tiền còn lại <b>${this.formatCurrency(codAmt)}</b> cho đơn <b class="text-nowrap font-monospace text-primary">${code}</b>?<div class="mt-2 small text-muted">Đơn hàng sẽ chuyển sang tab <b>Hoàn Thành</b> và ghi nhận đủ 100% doanh thu.</div>`,
+        html: `${escapeHtml(carrier)} đã giao hàng thành công và đã thu đủ số tiền còn lại <b>${this.formatCurrency(codAmt)}</b> cho đơn <b class="text-nowrap font-monospace text-primary">${escapeHtml(code)}</b>?<div class="mt-2 small text-muted">Đơn hàng sẽ chuyển sang tab <b>Hoàn Thành</b> và ghi nhận đủ 100% doanh thu.</div>`,
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Hoàn tất đơn',
@@ -4092,16 +4176,6 @@ export default {
       }
     },
 
-    getImageUrl(path) {
-      if (!path) return '';
-      if (path.startsWith('blob:') || path.startsWith('http:') || path.startsWith('https:') || path.startsWith('data:')) {
-        return path;
-      }
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
-      const backendHost = apiBase.replace(/\/api\/?$/, '');
-      return `${backendHost}${path.startsWith('/') ? '' : '/'}${path}`;
-    },
-
     openReceiptViewer(imgUrl) {
       if (!imgUrl) return;
       this.viewingReceiptImage = this.getImageUrl(imgUrl);
@@ -4146,6 +4220,11 @@ export default {
       const targetObj = type === 'quote' ? this.selectedQuote : this.selectedOrder;
       const id = targetObj?.id;
       if (!id) return;
+      const check = validateImageFile(file, { maxSizeMB: 5 });
+      if (!check.valid) {
+        this.toaster.warning(check.message);
+        return;
+      }
       this.uploadingKey = `${type}_${slot}`;
       this.isUploadingReceipt = true;
       try {
@@ -4154,7 +4233,8 @@ export default {
           const { file: optimizedFile } = await compressReceipt(file);
           uploadFile = optimizedFile;
         } catch (compErr) {
-          console.warn('Lỗi nén biên lai, dùng file gốc:', compErr);
+          this.toaster.error('Không thể xử lý tệp ảnh biên lai. Vui lòng chọn ảnh JPG, PNG hoặc WebP hợp lệ.');
+          return;
         }
 
         const formData = new FormData();

@@ -132,8 +132,11 @@ class VietQRService
         $template = $bankCfg['template'];
 
         $tienCoc = (float)($quote->tien_coc_yeu_cau ?? 0);
-        $tongTien = (float)($quote->tong_tien ?? 0);
-        $amount = $tienCoc > 0 ? $tienCoc : $tongTien;
+        $shippingFee = $quote->khach_tu_tra_cuoc ? 0.0 : (float)($quote->phi_van_chuyen ?? 0);
+        $tongTien = (float)($quote->tong_tien ?? 0) + $shippingFee;
+        $daThu = (float)($quote->da_thu ?? 0);
+        $targetAmount = $tienCoc > 0 ? $tienCoc : $tongTien;
+        $amount = max(0, $targetAmount - $daThu);
 
         $prefix = !empty($bankCfg['prefix']) ? trim($bankCfg['prefix']) : 'COC';
         $transferContent = "{$prefix} " . $quote->ma_yeu_cau;
@@ -218,7 +221,7 @@ class VietQRService
             // 1. Trường hợp khớp Đơn hàng (DonHang)
             if ($matchedOrderCode) {
                 $order = DonHang::where('ma_don_hang', $matchedOrderCode)->lockForUpdate()->first();
-                if ($order) {
+                if ($order && (int) $order->trang_thai !== 4) {
                     $order->da_thu = (float)($order->da_thu ?? 0) + $amountIn;
                     $shippingFee = $order->khach_tu_tra_cuoc ? 0 : (float)($order->phi_van_chuyen ?? 0);
                     $totalRequired = (float)($order->tong_tien + $shippingFee);
@@ -229,8 +232,8 @@ class VietQRService
                         if ((int)$order->trang_thai === 0) {
                             $order->trang_thai = 1; // Đang xử lý
                         }
-                    } elseif (($depositRequired > 0 && $order->da_thu >= $depositRequired) || ($order->da_thu > 0 && ($totalRequired <= 0 || $order->da_thu < $totalRequired))) {
-                        $order->trang_thai_thanh_toan = 1; // 1 = Đã đặt cọc
+                    } elseif ($depositRequired > 0 && $order->da_thu >= $depositRequired) {
+                        $order->trang_thai_thanh_toan = 1; // 1 = Đã đặt cọc đủ mức yêu cầu
                         if ((int)$order->trang_thai === 0) {
                             $order->trang_thai = 1; // Đang xử lý
                         }
@@ -271,10 +274,13 @@ class VietQRService
             // 2. Trường hợp khớp Yêu cầu báo giá (YeuCauBaoGia)
             if ($matchedQuoteCode) {
                 $quote = YeuCauBaoGia::where('ma_yeu_cau', $matchedQuoteCode)->lockForUpdate()->first();
-                if ($quote) {
+                if ($quote && (int) $quote->trang_thai !== 3) {
                     $quote->da_thu = (float)($quote->da_thu ?? 0) + $amountIn;
                     $depositReq = (float)($quote->tien_coc_yeu_cau ?? 0);
-                    if ($depositReq <= 0 || $quote->da_thu >= $depositReq) {
+                    $quoteShipping = $quote->khach_tu_tra_cuoc ? 0.0 : (float)($quote->phi_van_chuyen ?? 0);
+                    $quoteTotal = (float)($quote->tong_tien ?? 0) + $quoteShipping;
+                    $threshold = $depositReq > 0 ? $depositReq : $quoteTotal;
+                    if ($threshold > 0 && $quote->da_thu >= $threshold && (int) $quote->trang_thai < 2) {
                         $quote->trang_thai = 2; // Đã chốt / Đã cọc
                     }
                     $quote->save();

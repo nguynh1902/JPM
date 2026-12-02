@@ -8,7 +8,7 @@
 
     <div class="row">
       <!-- Cột Form (Thêm/Sửa) -->
-      <div class="col-md-4 mb-4" v-if="authStore.hasAnyPermission(['Thêm Phụ tùng', 'Sửa Phụ tùng'])">
+      <div class="col-md-4 mb-4" v-if="authStore.isAdmin || authStore.hasAnyPermission(['Nhân viên PIM', 'Thêm Phụ tùng', 'Sửa Phụ tùng'])">
         <div class="card">
           <div class="card-header border-bottom">
             <h5 class="mb-0 fw-bold text-dark">{{ isEditMode ? 'Cập Nhật Nhóm Phụ Tùng' : 'Thêm Nhóm Phụ Tùng' }}</h5>
@@ -146,6 +146,7 @@ import { computed } from 'vue';
   import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';
 import Swal from 'sweetalert2';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: "NhomPhuTung",
@@ -258,7 +259,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: "Xác nhận xóa",
-        html: `Bạn có chắc chắn muốn xóa nhóm <b>"${item.ten_nhom}"</b>?<br><br><small class="text-danger">Lưu ý: Dữ liệu sau khi xóa sẽ không thể khôi phục.</small>`,
+        html: `Bạn có chắc chắn muốn xóa nhóm <b>"${escapeHtml(item.ten_nhom)}"</b>?<br><br><small class="text-danger">Lưu ý: Dữ liệu sau khi xóa sẽ không thể khôi phục.</small>`,
         icon: "warning",
         iconColor: "#dc3545",
         showCancelButton: true,

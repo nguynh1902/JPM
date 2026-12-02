@@ -194,7 +194,11 @@ class ProfileController extends Controller
             if ($laMacDinh && !$address->la_mac_dinh) {
                 DiaChi::where('id_tai_khoan', $user->id)->update(['la_mac_dinh' => false]);
             } elseif (!$laMacDinh && $address->la_mac_dinh) {
-                if (DiaChi::where('id_tai_khoan', $user->id)->count() > 1) {
+                // Giữ địa chỉ mặc định nếu đây là địa chỉ duy nhất, hoặc chỉ định 1 địa chỉ khác làm mặc định
+                $other = DiaChi::where('id_tai_khoan', $user->id)->where('id', '!=', $address->id)->first();
+                if ($other) {
+                    $other->update(['la_mac_dinh' => true]);
+                } else {
                     $laMacDinh = true;
                 }
             }
@@ -345,6 +349,11 @@ class ProfileController extends Controller
                     'avatar'  => $user->avatar,
                     'user'    => $user->load('khachHang')
                 ]);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                return response()->json([
+                    'message' => $e->validator->errors()->first(),
+                    'errors'  => $e->errors(),
+                ], 422);
             } catch (\InvalidArgumentException $e) {
                 return response()->json(['message' => $e->getMessage()], 422);
             } catch (\Throwable $e) {

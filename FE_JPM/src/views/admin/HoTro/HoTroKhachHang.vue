@@ -271,6 +271,7 @@ import { createToaster } from '../../../utils/notify';
 import Swal from 'sweetalert2';
 import axiosClient from '../../../api/axiosClient';
 import { useAuthStore } from '../../../stores/authStore';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 const authStore = useAuthStore();
 const queryClient = useQueryClient();
@@ -377,7 +378,7 @@ const deleteMutation = useMutation({
 const confirmDelete = async (item) => {
   const result = await Swal.fire({
     title: 'Xác nhận xóa',
-    html: `Bạn có chắc chắn muốn xóa lời nhắn của <b>${item.ho_ten}</b>?`,
+    html: `Bạn có chắc chắn muốn xóa lời nhắn của <b>${escapeHtml(item.ho_ten)}</b>?`,
     icon: 'warning',
     iconColor: '#dc3545',
     showCancelButton: true,

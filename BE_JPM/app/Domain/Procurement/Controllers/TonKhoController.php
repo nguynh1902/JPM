@@ -51,15 +51,24 @@ class TonKhoController extends Controller
             }
 
             if ($request->filled('keyword')) {
-                $kw = trim($request->keyword);
+                $kw = trim((string) $request->keyword);
                 $query->where(function ($q) use ($kw) {
-                    $q->whereHas('phuTung', function ($sub) use ($kw) {
-                        $sub->withTrashed()
-                            ->where('ma_phu_tung', 'like', "%{$kw}%")
-                            ->orWhere('ten_phu_tung', 'like', "%{$kw}%");
-                    })->orWhereHas('sanPham', function ($sub) use ($kw) {
-                        $sub->where('ma_san_pham', 'like', "%{$kw}%")
-                            ->orWhere('ten_san_pham', 'like', "%{$kw}%");
+                    $q->where(function ($ptBranch) use ($kw) {
+                        $ptBranch->where('loai_san_pham', 'phu_tung')
+                            ->whereHas('phuTung', function ($sub) use ($kw) {
+                                $sub->withTrashed()->where(function ($s) use ($kw) {
+                                    $s->where('ma_phu_tung', 'like', "%{$kw}%")
+                                      ->orWhere('ten_phu_tung', 'like', "%{$kw}%");
+                                });
+                            });
+                    })->orWhere(function ($spBranch) use ($kw) {
+                        $spBranch->where('loai_san_pham', 'san_pham')
+                            ->whereHas('sanPham', function ($sub) use ($kw) {
+                                $sub->where(function ($s) use ($kw) {
+                                    $s->where('ma_san_pham', 'like', "%{$kw}%")
+                                      ->orWhere('ten_san_pham', 'like', "%{$kw}%");
+                                });
+                            });
                     });
                 });
             }
@@ -117,11 +126,12 @@ class TonKhoController extends Controller
                 return response()->json(['success' => false, 'message' => 'Sản phẩm này đã có trong kho, vui lòng dùng chức năng Cập nhật'], 400);
             }
 
-            $soLuongTon = (int) ($request->so_luong_ton ?? 0);
-            if ($soLuongTon < 0) {
+            $rawQty = $request->input('so_luong_ton', 0);
+            if (!is_numeric($rawQty) || (int) $rawQty != $rawQty || (int) $rawQty < 0) {
                 DB::rollBack();
-                return response()->json(['success' => false, 'message' => 'Số lượng tồn kho không được âm'], 422);
+                return response()->json(['success' => false, 'message' => 'Số lượng tồn kho phải là số nguyên không âm'], 422);
             }
+            $soLuongTon = (int) $rawQty;
 
             $tonKho = new TonKho();
             $tonKho->id_kho = (int) $request->id_kho;
@@ -179,10 +189,15 @@ class TonKhoController extends Controller
             }
 
             $oldQty = (int) $tonKho->so_luong_ton;
-            $newQty = $request->has('so_luong_ton') ? (int) $request->so_luong_ton : $oldQty;
-            if ($newQty < 0) {
-                DB::rollBack();
-                return response()->json(['success' => false, 'message' => 'Số lượng tồn kho không được âm'], 422);
+            if ($request->has('so_luong_ton')) {
+                $rawQty = $request->input('so_luong_ton');
+                if (!is_numeric($rawQty) || (int) $rawQty != $rawQty || (int) $rawQty < 0) {
+                    DB::rollBack();
+                    return response()->json(['success' => false, 'message' => 'Số lượng tồn kho phải là số nguyên không âm'], 422);
+                }
+                $newQty = (int) $rawQty;
+            } else {
+                $newQty = $oldQty;
             }
             $diff = $newQty - $oldQty;
 

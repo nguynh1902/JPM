@@ -587,6 +587,7 @@ import vSelect from "@vueform/multiselect";
 import Swal from "sweetalert2";
 import axiosClient from "../../../api/axiosClient";
 import { compressAvatar, formatBytes } from "../../../utils/imageOptimizer";
+import { escapeHtml } from "../../../utils/sanitizeHtml";
 
 export default {
   name: "KhachHang",
@@ -652,10 +653,6 @@ export default {
   },
   data() {
     return {
-      currentUserRole:
-        JSON.parse(
-          localStorage.getItem("auth_user") || "{}",
-        ).roles?.[0]?.toUpperCase() || "ADMIN",
       filters: {
         search: "",
         status: null,
@@ -965,7 +962,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: "Xác nhận xóa tài khoản",
-        html: `Bạn có chắc chắn muốn XÓA tài khoản khách hàng <b>"${item.name}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
+        html: `Bạn có chắc chắn muốn XÓA tài khoản khách hàng <b>"${escapeHtml(item.name)}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
         icon: 'warning',
           iconColor: '#f82249',
         showCancelButton: true,

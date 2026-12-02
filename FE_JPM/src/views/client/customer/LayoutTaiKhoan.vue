@@ -32,19 +32,20 @@
       type="file" 
       ref="avatarFileInput" 
       class="d-none" 
-      accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.svg,.bmp,.avif,.heic,.heif,.tiff,.tif,.ico,.jfif" 
+      accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" 
       @change="handleAvatarFileChange" 
     />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, provide } from 'vue';
+import { ref, computed, provide, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import AccountSidebar from '../../../components/client/AccountSidebar.vue';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
-import { compressAvatar, formatBytes } from '../../../utils/imageOptimizer';
+import { compressAvatar } from '../../../utils/imageOptimizer';
+import { validateImageFile } from '../../../utils/validators';
 import { useAuthStore } from '../../../stores/authStore';
 import Swal from 'sweetalert2';
 import { createToaster } from '../../../utils/notify';
@@ -93,15 +94,40 @@ const { data: profileData } = useQuery({
 });
 const avatarPreview = ref(null);
 
+const revokeAvatarPreview = () => {
+  if (avatarPreview.value && String(avatarPreview.value).startsWith('blob:')) {
+    URL.revokeObjectURL(avatarPreview.value);
+  }
+  avatarPreview.value = null;
+};
+
+onBeforeUnmount(() => {
+  revokeAvatarPreview();
+});
+
 const triggerFileInput = () => {
+  if (isUploadingAvatar.value) return;
   if (avatarFileInput.value) {
     avatarFileInput.value.click();
   }
 };
 
 const handleAvatarFileChange = async (event) => {
+  if (isUploadingAvatar.value) return;
   const file = event.target.files?.[0];
   if (!file) return;
+
+  const check = validateImageFile(file, { maxSizeMB: 5 });
+  if (!check.valid) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Tệp ảnh không hợp lệ',
+      text: check.message,
+      confirmButtonColor: '#F82249'
+    });
+    if (event.target) event.target.value = '';
+    return;
+  }
 
   try {
     isUploadingAvatar.value = true;
@@ -109,7 +135,8 @@ const handleAvatarFileChange = async (event) => {
     // Tự động crop vuông 1:1, resize 300x300 và nén WebP ngay trên trình duyệt
     const { file: compressedFile, previewUrl } = await compressAvatar(file);
     
-    // Preview tức thì
+    // Preview tức thì (thu hồi blob URL cũ trước khi gán mới)
+    revokeAvatarPreview();
     avatarPreview.value = previewUrl;
 
     const formData = new FormData();
@@ -130,11 +157,12 @@ const handleAvatarFileChange = async (event) => {
       toaster.success('Đổi ảnh đại diện thành công!');
     }
   } catch (error) {
+    revokeAvatarPreview();
     console.error('Lỗi upload avatar:', error);
     Swal.fire({
       icon: 'error',
       title: 'Lỗi tải ảnh',
-      text: error.message || 'Không thể tải ảnh đại diện lúc này.',
+      text: error.response?.data?.message || error.message || 'Không thể tải ảnh đại diện lúc này.',
       confirmButtonColor: '#F82249'
     });
   } finally {

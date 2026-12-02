@@ -194,37 +194,48 @@ class OrderService
 
             $loaiSanPham = $item->loai_san_pham ?? 'phu_tung';
 
-            $tonKho = TonKho::where('id_san_pham', $idItem)
-                            ->where('loai_san_pham', $loaiSanPham)
-                            ->lockForUpdate()
-                            ->first();
-
-            // Kiểm tra xem đơn này lúc tạo có bị trừ tồn kho thực tế hay chỉ chờ giao
-            $wasDeducted = TheKho::where('id_tham_chieu', $donHang->id)
+            // Kiểm tra xem đơn này lúc tạo có bị trừ tồn kho thực tế hay chỉ giữ chỗ, lấy đúng kho đã xuất
+            $deductionLog = TheKho::where('id_tham_chieu', $donHang->id)
                 ->where('id_san_pham', $idItem)
                 ->where('loai_san_pham', $loaiSanPham)
                 ->where('so_luong_thay_doi', '<', 0)
-                ->exists();
+                ->first();
 
-            if ($wasDeducted && $tonKho) {
-                $tonKho->so_luong_ton += $soLuong;
-                $tonKho->save();
+            if ($deductionLog) {
+                $tonKho = TonKho::where('id_kho', $deductionLog->id_kho)
+                    ->where('id_san_pham', $idItem)
+                    ->where('loai_san_pham', $loaiSanPham)
+                    ->lockForUpdate()
+                    ->first();
 
-                TheKho::create([
-                    'id_kho' => $tonKho->id_kho,
-                    'id_san_pham' => $idItem,
-                    'loai_san_pham' => $item->loai_san_pham ?? 'phu_tung',
-                    'loai_giao_dich' => 'NHAP_KHO',
-                    'so_luong_thay_doi' => $soLuong,
-                    'so_luong_ton_cuoi' => $tonKho->so_luong_ton,
-                    'id_tham_chieu' => $donHang->id,
-                    'ma_tham_chieu' => 'DH' . str_pad($donHang->id, 5, '0', STR_PAD_LEFT),
-                    'ghi_chu' => 'Hoàn nhập do hủy đơn hàng',
-                    'created_by' => $actorId,
-                ]);
-            } elseif ($tonKho && ($tonKho->so_luong_dang_giu ?? 0) >= $soLuong) {
-                $tonKho->so_luong_dang_giu -= $soLuong;
-                $tonKho->save();
+                if ($tonKho) {
+                    $tonKho->so_luong_ton += $soLuong;
+                    $tonKho->save();
+
+                    TheKho::create([
+                        'id_kho' => $tonKho->id_kho,
+                        'id_san_pham' => $idItem,
+                        'loai_san_pham' => $loaiSanPham,
+                        'loai_giao_dich' => 'NHAP_KHO',
+                        'so_luong_thay_doi' => $soLuong,
+                        'so_luong_ton_cuoi' => $tonKho->so_luong_ton,
+                        'id_tham_chieu' => $donHang->id,
+                        'ma_tham_chieu' => 'DH' . str_pad($donHang->id, 5, '0', STR_PAD_LEFT),
+                        'ghi_chu' => 'Hoàn nhập do hủy đơn hàng',
+                        'created_by' => $actorId,
+                    ]);
+                }
+            } else {
+                $tonKho = TonKho::where('id_san_pham', $idItem)
+                    ->where('loai_san_pham', $loaiSanPham)
+                    ->where('so_luong_dang_giu', '>=', $soLuong)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($tonKho) {
+                    $tonKho->so_luong_dang_giu -= $soLuong;
+                    $tonKho->save();
+                }
             }
         }
     }

@@ -384,6 +384,7 @@ const fetchSecurityOverview = async () => {
     }
   } catch (err) {
     console.error('Không tải được trạng thái bảo mật:', err);
+    toaster.error(err.response?.data?.message || 'Không thể tải trạng thái bảo mật lúc này.');
   } finally {
     isLoadingSecurity.value = false;
   }
@@ -437,10 +438,15 @@ const copyRecoveryCodes = async () => {
 };
 
 const confirmTwoFactorSetup = async () => {
+  const cleanCode = String(twoFactorSetup.value.confirmCode || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(cleanCode)) {
+    toaster.warning('Vui lòng nhập chính xác mã OTP gồm 6 chữ số.');
+    return;
+  }
   isConfirming2FA.value = true;
   try {
     const res = await axiosClient.post('/2fa/confirm', {
-      code: twoFactorSetup.value.confirmCode,
+      code: cleanCode,
     });
     if (res?.success) {
       freshRecoveryCodes.value = Array.isArray(res.data?.recovery_codes) ? res.data.recovery_codes : [];

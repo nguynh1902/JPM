@@ -71,7 +71,7 @@
                 class="form-control border-start-0 ps-0"
                 placeholder="Tìm kiếm..."
                 @click.stop
-                @keydown.stop
+                @keydown.stop="handleSearchKeyDown"
               />
               <button
                 v-if="searchQuery"

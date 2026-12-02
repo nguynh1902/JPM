@@ -219,6 +219,7 @@ onMounted(() => {
 });
 
 import { getImageUrl } from '../../../utils/imageUrl';
+import { validateImageFile } from '../../../utils/validators';
 
 const getAvatarUrl = (path) => {
   const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(authStore.user?.name || 'Admin')}&background=e7e7ff&color=696cff`;
@@ -226,16 +227,21 @@ const getAvatarUrl = (path) => {
 };
 
 const handleAvatarUpload = async (event) => {
-  const file = event.target.files[0];
+  const file = event.target.files?.[0];
   if (file) {
+    const check = validateImageFile(file, { maxSizeMB: 5 });
+    if (!check.valid) {
+      toaster.warning(check.message);
+      event.target.value = '';
+      return;
+    }
     try {
       const { file: optimizedFile, previewUrl } = await compressAvatar(file);
       avatarFile.value = optimizedFile;
       previewAvatar.value = previewUrl;
     } catch (err) {
-      console.warn('Lỗi nén avatar admin, dùng ảnh gốc:', err);
-      avatarFile.value = file;
-      previewAvatar.value = URL.createObjectURL(file);
+      toaster.error('Không thể xử lý ảnh đại diện. Vui lòng chọn ảnh JPG, PNG hoặc WebP hợp lệ.');
+      event.target.value = '';
     }
   }
 };

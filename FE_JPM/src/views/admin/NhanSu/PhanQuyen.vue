@@ -279,6 +279,7 @@ import { useAuthStore } from '../../../stores/authStore';
 import vSelect from '@vueform/multiselect';
 import Swal from 'sweetalert2';
 import axiosClient from '../../../api/axiosClient';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: 'PhanQuyen',
@@ -485,7 +486,7 @@ export default {
 
       const result = await Swal.fire({
         title: 'Xác nhận xóa',
-        html: `Bạn có chắc chắn muốn xóa vai trò <b>"${item.name}"</b>?`,
+        html: `Bạn có chắc chắn muốn xóa vai trò <b>"${escapeHtml(item.name)}"</b>?`,
         icon: 'warning',
           iconColor: '#dc3545',
         showCancelButton: true,

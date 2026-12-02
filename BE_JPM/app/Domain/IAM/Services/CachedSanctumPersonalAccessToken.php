@@ -26,6 +26,16 @@ class CachedSanctumPersonalAccessToken extends PersonalAccessToken
         [$id, $tokenHash] = explode('|', $token, 2);
         $cacheKey = 'sanctum_token:' . $id . ':' . hash('sha256', $tokenHash);
 
+        // Kiểm tra thu hồi đích danh từng token ID (tránh làm mất phiên hiện tại khi thu hồi thiết bị khác)
+        try {
+            if (Cache::get('sanctum_revoked_token:' . $id)) {
+                Cache::forget($cacheKey);
+                return null;
+            }
+        } catch (\Throwable $e) {
+            // Ignore cache read error
+        }
+
         $accessToken = null;
         $fromCache = false;
 
@@ -89,6 +99,24 @@ class CachedSanctumPersonalAccessToken extends PersonalAccessToken
             Cache::forget($cacheKey);
         } catch (\Throwable $e) {
             // Silently ignore
+        }
+    }
+
+    /**
+     * Thu hồi tức thì danh sách token ID cụ thể mà không ảnh hưởng tới phiên hiện tại hoặc token mới cấp.
+     */
+    public static function invalidateTokenIds(array $tokenIds): void
+    {
+        foreach ($tokenIds as $tokenId) {
+            $id = (int) $tokenId;
+            if ($id <= 0) {
+                continue;
+            }
+            try {
+                Cache::put('sanctum_revoked_token:' . $id, 1, self::CACHE_TTL_SECONDS + 60);
+            } catch (\Throwable $e) {
+                // Silently ignore
+            }
         }
     }
 

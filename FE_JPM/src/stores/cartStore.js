@@ -151,9 +151,9 @@ export const useCartStore = defineStore('cart', () => {
 
   // ─── ACTIONS ──────────────────────────────────────────────
   function addItem(product, quantity = 1) {
-    const qty = Math.max(1, parseInt(quantity, 10) || 1)
+    const qty = Math.min(9999, Math.max(1, parseInt(quantity, 10) || 1))
     const ma_item = product.ma_phu_tung || product.ma_san_pham
-    if (!ma_item) return
+    if (!ma_item) return false
     mutationSeq++
     const modelMay = String(product.model_may || '').trim() || null
 
@@ -161,10 +161,10 @@ export const useCartStore = defineStore('cart', () => {
       i => i.ma_phu_tung === ma_item && (String(i.model_may || '').trim() || null) === modelMay
     )
     if (existing) {
-      existing.quantity = (Number(existing.quantity) || 0) + qty
+      existing.quantity = Math.min(9999, (Number(existing.quantity) || 0) + qty)
     } else {
       if (items.value.length >= MAX_CART_ITEMS) {
-        return
+        return false
       }
       const isSanPham = !!(product.ma_san_pham && !product.ma_phu_tung) || product.loai_san_pham === 'san_pham'
       const hasGia = product.gia_ban && parseFloat(product.gia_ban) > 0
@@ -182,6 +182,7 @@ export const useCartStore = defineStore('cart', () => {
       })
     }
     persist()
+    return true
   }
 
   function updateQuantity(keyOrCode, newQuantity, modelMay = null) {

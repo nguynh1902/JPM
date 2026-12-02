@@ -138,11 +138,7 @@
                   </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
-                  <div class="form-check m-0 ps-0 d-flex align-items-center gap-2">
-                    <input class="form-check-input minimal-checkbox m-0" type="checkbox" id="rememberMe">
-                    <label class="form-check-label text-white m-0" for="rememberMe" style="font-size: 0.85rem; font-weight: 400; opacity: 0.8;">Ghi nhớ</label>
-                  </div>
+                <div class="d-flex justify-content-end align-items-center mb-4 mt-3">
                   <a href="#" @click.prevent="switchToForgot" class="text-white text-decoration-none hover-lift" style="font-size: 0.85rem; font-weight: 400; opacity: 0.85;">Quên mật khẩu?</a>
                 </div>
 
@@ -230,8 +226,16 @@
                 <div class="mb-3">
                   <label class="form-label text-white auth-label">Mật khẩu</label>
                   <div class="position-relative">
-                    <input :type="showRegPw ? 'text' : 'password'" class="form-control minimal-input pe-5" placeholder="Tối thiểu 8 ký tự" v-model="registerForm.password" required />
+                    <input :type="showRegPw ? 'text' : 'password'" class="form-control minimal-input pe-5" placeholder="Tối thiểu 8 ký tự" minlength="8" v-model="registerForm.password" required />
                     <i class="bi position-absolute top-50 end-0 translate-middle-y text-white auth-pw-icon" :class="showRegPw ? 'bi-eye' : 'bi-eye-slash'" @click="showRegPw = !showRegPw"></i>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label text-white auth-label">Xác nhận mật khẩu</label>
+                  <div class="position-relative">
+                    <input :type="showRegConfirmPw ? 'text' : 'password'" class="form-control minimal-input pe-5" placeholder="Nhập lại mật khẩu" minlength="8" v-model="registerForm.password_confirmation" required />
+                    <i class="bi position-absolute top-50 end-0 translate-middle-y text-white auth-pw-icon" :class="showRegConfirmPw ? 'bi-eye' : 'bi-eye-slash'" @click="showRegConfirmPw = !showRegConfirmPw"></i>
                   </div>
                 </div>
 
@@ -320,6 +324,7 @@ import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import axiosClient from "../../api/axiosClient";
 import Swal from "sweetalert2";
+import { isValidPhone, isValidEmail } from "../../utils/validators";
 
 export default {
   name: 'XacThuc',
@@ -329,6 +334,7 @@ export default {
       localLoading: false,
       showPw: false,
       showRegPw: false,
+      showRegConfirmPw: false,
       portalRedirectNotice: null,
 
       loginForm: { login_id: '', password: '' },
@@ -421,8 +427,26 @@ export default {
         });
       }
     },
+    resolvePostLoginTarget(isStaffOrAdmin) {
+      const rawRedirect = String(this.$route.query.redirect || '').trim();
+      const isSafeInternal = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//');
+      if (isStaffOrAdmin) {
+        if (isSafeInternal && (rawRedirect.startsWith('/portal') || rawRedirect.startsWith('/admin'))) {
+          return rawRedirect;
+        }
+        return '/portal/dashboard';
+      }
+      if (isSafeInternal && !rawRedirect.startsWith('/portal') && !rawRedirect.startsWith('/admin')) {
+        return rawRedirect;
+      }
+      return '/';
+    },
     async handleForgot() {
-      const email = this.forgotEmail || this.forgotForm.email;
+      const email = String(this.forgotEmail || this.forgotForm.email || '').trim();
+      if (!isValidEmail(email)) {
+        this.notify('error', 'Vui lòng nhập đúng định dạng địa chỉ email!');
+        return;
+      }
       this.localLoading = true;
       try {
         const res = await axiosClient.post('/forgot-password', { email });
@@ -436,8 +460,16 @@ export default {
       }
     },
     async handleReset() {
+      if (!this.resetForm.password || this.resetForm.password.length < 8) {
+        this.notify('error', "Mật khẩu mới phải có ít nhất 8 ký tự!");
+        return;
+      }
       if (this.resetForm.password !== this.resetForm.password_confirmation) {
         this.notify('error', "Mật khẩu xác nhận không khớp!");
+        return;
+      }
+      if (!this.$route.query.token || !this.$route.query.email) {
+        this.notify('error', "Liên kết đặt lại mật khẩu không hợp lệ hoặc thiếu thông tin!");
         return;
       }
       this.localLoading = true;
@@ -462,8 +494,15 @@ export default {
       const authStore = useAuthStore();
       this.portalRedirectNotice = null;
 
+      const loginId = String(this.loginForm.login_id || '').trim();
+      if (!loginId || !this.loginForm.password) {
+        this.notify('error', 'Vui lòng nhập tài khoản và mật khẩu!');
+        return;
+      }
+
       const result = await authStore.login({
-        ...this.loginForm,
+        login_id: loginId,
+        password: this.loginForm.password,
         login_channel: this.isPortalMode ? 'portal' : 'client',
       });
 
@@ -482,12 +521,7 @@ export default {
         await cartStore.fetchFromCloud();
 
         this.notify('success', "Đăng nhập thành công!");
-
-        if (authStore.isStaffOrAdmin) {
-          this.$router.push('/portal/dashboard');
-        } else {
-          this.$router.push('/');
-        }
+        this.$router.push(this.resolvePostLoginTarget(authStore.isStaffOrAdmin));
         return;
       }
 
@@ -516,27 +550,52 @@ export default {
       const authStore = useAuthStore();
       const result = await authStore.verifyTwoFactor(
         this.twoFactorState.challengeToken,
-        this.twoFactorState.code
+        String(this.twoFactorState.code || '').trim()
       );
 
       if (result?.ok) {
         const cartStore = useCartStore();
         await cartStore.fetchFromCloud();
         this.notify('success', "Xác thực 2 lớp & Đăng nhập thành công!");
-        if (authStore.isStaffOrAdmin) {
-          this.$router.push('/portal/dashboard');
-        } else {
-          this.$router.push('/');
-        }
+        this.$router.push(this.resolvePostLoginTarget(authStore.isStaffOrAdmin));
       } else {
         this.notify('error', result?.message || "Mã xác thực 2FA không chính xác.");
       }
     },
     async handleRegister() {
-      this.registerForm.password_confirmation = this.registerForm.password;
-      this.registerForm.so_dien_thoai = this.registerForm.phone || this.registerForm.so_dien_thoai;
+      const ho = String(this.registerForm.ho || '').trim();
+      const ten = String(this.registerForm.ten || '').trim();
+      const email = String(this.registerForm.email || '').trim();
+      const phone = String(this.registerForm.phone || this.registerForm.so_dien_thoai || '').trim();
+
+      if (!ho || !ten) {
+        this.notify('error', 'Vui lòng nhập đầy đủ Họ và Tên!');
+        return;
+      }
+      if (!isValidEmail(email)) {
+        this.notify('error', 'Địa chỉ email không đúng định dạng!');
+        return;
+      }
+      if (!isValidPhone(phone)) {
+        this.notify('error', 'Số điện thoại không hợp lệ (9–11 chữ số)!');
+        return;
+      }
+      if (!this.registerForm.password || this.registerForm.password.length < 8) {
+        this.notify('error', 'Mật khẩu phải có tối thiểu 8 ký tự!');
+        return;
+      }
+      if (this.registerForm.password !== this.registerForm.password_confirmation) {
+        this.notify('error', 'Mật khẩu xác nhận không khớp!');
+        return;
+      }
+
+      this.registerForm.ho = ho;
+      this.registerForm.ten = ten;
+      this.registerForm.email = email;
+      this.registerForm.phone = phone;
+      this.registerForm.so_dien_thoai = phone;
       this.registerForm.mat_khau = this.registerForm.password;
-      this.registerForm.mat_khau_confirmation = this.registerForm.password;
+      this.registerForm.mat_khau_confirmation = this.registerForm.password_confirmation;
       const authStore = useAuthStore();
       const success = await authStore.register(this.registerForm);
       if (success) {

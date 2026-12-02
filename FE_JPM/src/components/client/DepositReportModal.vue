@@ -44,7 +44,7 @@
               ref="fileInput"
               type="file"
               class="d-none"
-              accept="image/*,.jpg,.jpeg,.png,.webp"
+              accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
               @change="onFilePicked"
             />
 
@@ -85,8 +85,13 @@
               </template>
             </div>
 
+            <div v-if="fileError" class="alert alert-danger py-2 px-3 mt-2 mb-0 small d-flex align-items-center gap-2">
+              <i class="bi bi-exclamation-circle-fill"></i>
+              <span>{{ fileError }}</span>
+            </div>
+
             <div class="text-muted mt-2" style="font-size: 0.76rem; line-height: 1.45;">
-              Nếu chưa tiện gửi ảnh lúc này, bạn vẫn có thể bấm <strong>Xác nhận ngay</strong> — kỹ thuật viên sẽ kiểm tra trực tiếp tài khoản Sacombank và lên đơn cho bạn.
+              Nếu chưa tiện gửi ảnh lúc này, bạn vẫn có thể bấm <strong>Xác nhận ngay</strong> — kỹ thuật viên sẽ kiểm tra trực tiếp tài khoản {{ bankName || 'ngân hàng JPM Marine' }} và lên đơn cho bạn.
             </div>
           </div>
 
@@ -108,12 +113,14 @@
 <script setup>
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { compressReceipt } from '../../utils/imageOptimizer';
+import { validateImageFile } from '../../utils/validators';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
   code: { type: String, default: '' },
   amountFormatted: { type: String, default: '0 đ' },
   transferContent: { type: String, default: '' },
+  bankName: { type: String, default: '' },
   submitting: { type: Boolean, default: false }
 });
 
@@ -122,6 +129,7 @@ const emit = defineEmits(['close', 'submit']);
 const fileInput = ref(null);
 const selectedFile = ref(null);
 const previewUrl = ref('');
+const fileError = ref('');
 
 const revokePreview = () => {
   if (previewUrl.value) {
@@ -132,6 +140,7 @@ const revokePreview = () => {
 
 const clearSelectedFile = () => {
   selectedFile.value = null;
+  fileError.value = '';
   revokePreview();
   if (fileInput.value) {
     fileInput.value.value = '';
@@ -150,15 +159,21 @@ onBeforeUnmount(() => {
 
 const processPickedFile = async (rawFile) => {
   if (!rawFile) return;
+  fileError.value = '';
+  const check = validateImageFile(rawFile, { maxSizeMB: 5 });
+  if (!check.valid) {
+    fileError.value = check.message;
+    if (fileInput.value) fileInput.value.value = '';
+    return;
+  }
   try {
     const { file: optimizedFile } = await compressReceipt(rawFile);
     revokePreview();
     selectedFile.value = optimizedFile || rawFile;
     previewUrl.value = URL.createObjectURL(selectedFile.value);
   } catch {
-    revokePreview();
-    selectedFile.value = rawFile;
-    previewUrl.value = URL.createObjectURL(rawFile);
+    fileError.value = 'Không thể xử lý tệp ảnh biên lai. Vui lòng chọn tệp JPG, PNG hoặc WebP hợp lệ.';
+    if (fileInput.value) fileInput.value.value = '';
   }
 };
 

@@ -95,9 +95,10 @@ class CauHinhController extends Controller
                 'message' => $e->getMessage(),
             ], 422);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Admin settings update failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Không thể cập nhật cấu hình lúc này. Vui lòng thử lại sau.',
             ], 500);
         }
     }
@@ -129,9 +130,16 @@ class CauHinhController extends Controller
                 'message' => 'Tải ảnh banner lên thành công!',
                 'url'     => $url,
             ], 200);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors'  => $e->errors(),
+            ], 422);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Banner upload failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
                 'message' => 'Lỗi khi lưu ảnh banner.',
@@ -167,9 +175,10 @@ class CauHinhController extends Controller
             ], 422);
         } catch (\Throwable $e) {
             $rawMsg = $e->getMessage();
+            \Illuminate\Support\Facades\Log::warning('SMTP test email failed', ['error' => $rawMsg]);
             $friendly = str_contains($rawMsg, '535') || stripos($rawMsg, 'Username and Password not accepted') !== false
                 ? 'Sai Email Gmail hoặc Mật khẩu ứng dụng (App Password). Hãy đảm bảo Gmail đã bật Xác minh 2 bước và nhập đúng Mật khẩu ứng dụng 16 ký tự.'
-                : 'Gửi email kiểm thử thất bại: ' . $rawMsg;
+                : 'Gửi email kiểm thử thất bại. Vui lòng kiểm tra lại cấu hình SMTP và thử lại.';
 
             return response()->json([
                 'success' => false,

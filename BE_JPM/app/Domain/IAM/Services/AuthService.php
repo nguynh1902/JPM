@@ -224,6 +224,15 @@ class AuthService
             throw new Exception('Tài khoản không hợp lệ hoặc đã bị khóa.', 403);
         }
 
+        // Kiểm tra vai trò đang hoạt động (đồng bộ bước 1 login)
+        $hasActiveRole = $user->roles()->where(function ($q) {
+            $q->where('status', 1)->orWhereNull('status');
+        })->exists();
+        if ($user->roles()->exists() && !$hasActiveRole) {
+            Cache::forget($cacheKey);
+            throw new Exception('Vai trò của tài khoản này hiện đang bị khóa. Vui lòng liên hệ Quản trị viên.', 403);
+        }
+
         $verified = false;
         $usedRecovery = false;
 
@@ -282,8 +291,15 @@ class AuthService
         // Mỗi người chỉ giữ tối đa 3 token gần nhất (multi-device hợp lý)
         $currentTokenCount = $user->tokens()->count();
         if ($currentTokenCount >= 3) {
-            $user->tokens()->oldest()->limit($currentTokenCount - 2)->delete();
-            CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            $evictIds = $user->tokens()
+                ->oldest()
+                ->limit($currentTokenCount - 2)
+                ->pluck('id')
+                ->all();
+            if (!empty($evictIds)) {
+                $user->tokens()->whereIn('id', $evictIds)->delete();
+                CachedSanctumPersonalAccessToken::invalidateTokenIds($evictIds);
+            }
         }
 
         $token = $user->createToken($this->buildTokenName($channel))->plainTextToken;

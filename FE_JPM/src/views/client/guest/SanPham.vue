@@ -178,7 +178,7 @@
                   
                   <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
                     <div class="col" v-for="prod in (cat.products ? cat.products.slice(0, 4) : [])" :key="prod.id">
-                      <ProductCard :product="prod" @add-to-cart="addToCart" />
+                      <ProductCard :product="prod" />
                     </div>
                   </div>
                 </div>
@@ -235,7 +235,7 @@
               <!-- Grid -->
               <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3" v-else-if="products.length > 0">
                 <div class="col" v-for="prod in products" :key="prod.id">
-                  <ProductCard :product="prod" @add-to-cart="addToCart" />
+                  <ProductCard :product="prod" />
                 </div>
               </div>
               
@@ -531,42 +531,11 @@ watch(searchInput, debounce((newVal) => {
   searchKeyword.value = newVal;
 }, 500));
 
-const formatPrice = (price) => {
-  if (!price) return '0';
-  return new Intl.NumberFormat('vi-VN').format(price);
-};
-
-const getImageUrl = (path) => {
-  if (!path) return '';
-  if (path.startsWith('http')) return path;
-  if (path.startsWith('/client/') || path.startsWith('/assets/')) return path;
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '') : 'http://localhost:8000';
-  const cleanPath = path.startsWith('/') ? path : '/' + path;
-  return `${baseUrl}${cleanPath}`;
-};
-
 const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useHeroBanner(
   settings,
   'store_banner_image',
   '/client/image/shop_banner.png'
 );
-
-const addToCart = (item) => {
-  if (!item.is_gia_lien_he && item.so_luong_ton !== undefined && item.so_luong_ton <= 0) {
-    toaster.error("Sản phẩm hiện đã hết hàng!");
-    return;
-  }
-  cartStore.addItem({
-    ...item,
-    is_gia_lien_he: Boolean(item.is_gia_lien_he)
-  }, 1);
-  toaster.success(item.is_gia_lien_he ? "Đã thêm vào danh sách yêu cầu báo giá!" : "Thêm sản phẩm thành công");
-};
-
-const scrollToProducts = () => {
-  const el = document.getElementById('products-section');
-  if (el) el.scrollIntoView({ behavior: 'smooth' });
-};
 </script>
 
 <style scoped>

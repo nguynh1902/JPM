@@ -172,15 +172,9 @@
 
                 <div class="mb-3">
                   <label class="form-label fw-medium text-dark">Nội Dung Chi Tiết <span class="text-danger">*</span></label>
-                                    <div class="border rounded p-2 bg-light mb-1 d-flex align-items-center">
+                  <div class="border rounded p-2 bg-light mb-1 d-flex align-items-center justify-content-between">
+                    <small class="text-muted fw-medium">Hỗ trợ HTML cơ bản hoặc nhập trực tiếp từ tài liệu Word (.docx)</small>
                     <div>
-                      <i class="bx bx-bold fs-4 me-2 cursor-pointer"></i>
-                      <i class="bx bx-italic fs-4 me-2 cursor-pointer"></i>
-                      <i class="bx bx-underline fs-4 me-2 cursor-pointer"></i>
-                      <i class="bx bx-link fs-4 me-2 cursor-pointer"></i>
-                      <i class="bx bx-image-add fs-4 cursor-pointer"></i>
-                    </div>
-                    <div class="ms-auto">
                       <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="d-none" ref="wordInput" @change="handleWordUpload" />
                       <button type="button" class="btn btn-sm btn-outline-primary shadow-sm" :disabled="isImportingWord || isSubmitting" @click="$refs.wordInput.click()">
                         <span v-if="isImportingWord" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>

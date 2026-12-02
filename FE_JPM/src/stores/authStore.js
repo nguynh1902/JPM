@@ -19,9 +19,19 @@ const PERMISSION_ALIASES = {
   "xem tin tức & cms": ["quản lý tin tức & cms", "soạn thảo tin tức & cms", "xóa tin tức & cms", "cấu hình chung"],
 };
 
+function safeReadStoredUser() {
+  try {
+    const raw = localStorage.getItem("auth_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    localStorage.removeItem("auth_user");
+    return null;
+  }
+}
+
 export const useAuthStore = defineStore("auth", {
   state: () => ({
-    user: JSON.parse(localStorage.getItem("auth_user") || "null"), // Lưu thông tin cá nhân của User
+    user: safeReadStoredUser(), // Lưu thông tin cá nhân của User (an toàn trước JSON hỏng)
     token: localStorage.getItem("auth_token") || null, // Token của Sanctum
     loading: false, // Trạng thái đang gọi API
     error: null, // Thông báo lỗi nếu có

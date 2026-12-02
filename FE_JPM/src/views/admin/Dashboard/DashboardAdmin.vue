@@ -47,7 +47,7 @@
           type="button"
           class="btn btn-secondary px-3 text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-1"
           :disabled="isFetching"
-          @click="refetch"
+          @click="handleRefresh"
           title="Làm mới số liệu"
         >
           <i class="bx bx-refresh" :class="{ 'bx-spin': isFetching }"></i>
@@ -62,7 +62,7 @@
         <i class="bx bx-error-circle me-2"></i>
         {{ errorMessage }}
       </div>
-      <button type="button" class="btn btn-sm btn-outline-danger" @click="refetch">Thử lại</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="handleRefresh">Thử lại</button>
     </div>
 
     <!-- TẦNG 1: 4 CHỈ SỐ CỐT LÕI -->
@@ -90,7 +90,11 @@
 
       <!-- 2. Thực thu & Công nợ COD -->
       <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card h-100 dashboard-kpi-card is-clickable" @click="goToOrders('quoted_quotes')">
+        <div
+          class="card h-100 dashboard-kpi-card"
+          :class="{ 'is-clickable': canViewOrders }"
+          @click="canViewOrders && goToOrders((kpis.deposit_reported_count ?? 0) > 0 ? 'quoted_quotes' : 'all')"
+        >
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <span class="text-muted small fw-semibold text-uppercase">Đã thu / Cọc</span>
@@ -106,7 +110,11 @@
 
       <!-- 3. Đơn hàng -->
       <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card h-100 dashboard-kpi-card is-clickable" @click="goToOrders('processing')">
+        <div
+          class="card h-100 dashboard-kpi-card"
+          :class="{ 'is-clickable': canViewOrders }"
+          @click="canViewOrders && goToOrders('processing')"
+        >
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <span class="text-muted small fw-semibold text-uppercase">Đơn hàng ({{ activePeriodLabel }})</span>
@@ -129,7 +137,11 @@
 
       <!-- 4. Phễu Yêu cầu báo giá -->
       <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card h-100 dashboard-kpi-card is-clickable" @click="goToOrders('pending_quotes')">
+        <div
+          class="card h-100 dashboard-kpi-card"
+          :class="{ 'is-clickable': canViewOrders }"
+          @click="canViewOrders && goToOrders('pending_quotes')"
+        >
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <span class="text-muted small fw-semibold text-uppercase">Yêu cầu báo giá</span>
@@ -171,7 +183,7 @@
               <span class="text-secondary">·</span>
               <span>Đã thu: <strong class="text-success">{{ formatCurrency(kpis.collected_amount) }}</strong></span>
               <span class="text-secondary">·</span>
-              <span>Nhập PO: <strong class="text-dark">{{ formatCurrency(kpis.total_procurement) }}</strong></span>
+              <span>Còn phải thu: <strong class="text-danger">{{ formatCurrency(kpis.receivable_amount) }}</strong></span>
             </div>
           </div>
           <div class="card-body pt-3">
@@ -238,7 +250,7 @@
         <div class="card h-100">
           <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold text-dark">Báo Giá &amp; Đơn Hàng Gần Đây</h5>
-            <router-link to="/portal/don-hang" class="small fw-semibold text-primary text-decoration-none">
+            <router-link v-if="canViewOrders" to="/portal/don-hang" class="small fw-semibold text-primary text-decoration-none">
               Xem tất cả <i class="bx bx-right-arrow-alt"></i>
             </router-link>
           </div>
@@ -259,8 +271,8 @@
                 <tr
                   v-for="item in recentActivities"
                   :key="`${item.type}-${item.id}`"
-                  class="cursor-pointer"
-                  @click="goToOrders(item.tab_target || 'all')"
+                  :class="{ 'cursor-pointer': canViewOrders }"
+                  @click="canViewOrders && goToOrders(item.tab_target || 'all')"
                 >
                   <td>
                     <div class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">{{ item.code }}</div>
@@ -290,7 +302,7 @@
         <div class="card h-100">
           <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold text-dark">Phụ Tùng Bán Chạy ({{ activePeriodLabel }})</h5>
-            <router-link to="/portal/phu-tung" class="small fw-semibold text-primary text-decoration-none">
+            <router-link v-if="canViewParts" to="/portal/phu-tung" class="small fw-semibold text-primary text-decoration-none">
               Danh sách phụ tùng <i class="bx bx-right-arrow-alt"></i>
             </router-link>
           </div>
@@ -339,22 +351,42 @@ import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
+import { useAuthStore } from '../../../stores/authStore';
 
 export default {
   name: 'DashboardAdmin',
   setup() {
     const router = useRouter();
+    const authStore = useAuthStore();
+    const canViewOrders = computed(() => authStore.hasPermission('Xem Đơn hàng'));
+    const canViewInventory = computed(() => authStore.hasPermission('Xem Tồn kho'));
+    const canViewParts = computed(() => authStore.hasPermission('Xem Phụ tùng'));
+    const canViewSupport = computed(() =>
+      authStore.hasAnyPermission([
+        'Xem Đơn hàng',
+        'Duyệt Đơn hàng',
+        'Sửa Đơn hàng',
+        'Xem Khách hàng',
+        'Xem Tin tức & CMS',
+        'Soạn thảo Tin tức & CMS',
+        'Cấu hình chung',
+      ])
+    );
+
     const todayIso = new Date().toISOString().slice(0, 10);
     const monthStartIso = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
     const selectedPeriod = ref('month');
     const customStartDate = ref(monthStartIso);
     const customEndDate = ref(todayIso);
+    let forceFreshNextFetch = false;
 
     const periodOptions = [
       { value: 'today', label: 'Hôm nay' },
       { value: 'week', label: 'Tuần này' },
       { value: 'month', label: 'Tháng này' },
+      { value: 'last_30_days', label: '30 ngày qua' },
+      { value: 'last_month', label: 'Tháng trước' },
       { value: 'year', label: 'Cả năm' },
       { value: 'custom', label: 'Tùy chọn thời gian' },
     ];
@@ -383,9 +415,12 @@ export default {
         selectedPeriod.value === 'custom' ? customEndDate.value : '',
       ]),
       queryFn: async () => {
-        const res = await axiosClient.get('/admin/dashboard/stats', {
-          params: queryParams.value,
-        });
+        const params = { ...queryParams.value };
+        if (forceFreshNextFetch) {
+          params.fresh = 1;
+          forceFreshNextFetch = false;
+        }
+        const res = await axiosClient.get('/admin/dashboard/stats', { params });
         return res?.data || res || {};
       },
       enabled: computed(() => {
@@ -395,6 +430,11 @@ export default {
       staleTime: 1000 * 60,
       refetchOnWindowFocus: true,
     });
+
+    const handleRefresh = () => {
+      forceFreshNextFetch = true;
+      refetch();
+    };
 
     const errorMessage = computed(() => {
       return error.value?.response?.data?.message || 'Không thể tải số liệu Dashboard. Vui lòng thử lại.';
@@ -454,53 +494,71 @@ export default {
       },
     }));
 
-    const actionQueue = computed(() => [
-      {
-        key: 'pending_quotes',
-        label: 'Yêu cầu chờ báo giá',
-        hint: 'Khách đang chờ tra mã & báo giá',
-        count: Number(kpis.value.pending_quotes || 0),
-        route: { path: '/portal/don-hang', query: { tab: 'pending_quotes' } },
-        dotClass: 'bg-danger',
-        textClass: 'text-danger',
-      },
-      {
-        key: 'deposit_reported',
-        label: 'Khách báo chuyển khoản cọc',
-        hint: 'Cần kiểm tra sao kê & duyệt đơn',
-        count: Number(kpis.value.deposit_reported_count || 0),
-        route: { path: '/portal/don-hang', query: { tab: 'quoted_quotes' } },
-        dotClass: 'bg-primary',
-        textClass: 'text-primary',
-      },
-      {
-        key: 'processing_orders',
-        label: 'Đơn đang xử lý / đóng hàng',
-        hint: 'Chuẩn bị phụ tùng xuất kho',
-        count: Number(kpis.value.processing_orders || 0),
-        route: { path: '/portal/don-hang', query: { tab: 'processing' } },
-        dotClass: 'bg-warning',
-        textClass: 'text-warning',
-      },
-      {
-        key: 'shipping_orders',
-        label: 'Đơn đang giao vận / chành xe',
-        hint: 'Theo dõi giao nhận & thu COD',
-        count: Number(kpis.value.shipping_orders || 0),
-        route: { path: '/portal/don-hang', query: { tab: 'shipping' } },
-        dotClass: 'bg-info',
-        textClass: 'text-info',
-      },
-      {
-        key: 'support_tickets',
-        label: 'Hỗ trợ kỹ thuật mới',
-        hint: 'Tin nhắn khách cần phản hồi',
-        count: Number(kpis.value.new_support_count || 0),
-        route: { path: '/portal/ho-tro' },
-        dotClass: 'bg-dark',
-        textClass: 'text-dark',
-      },
-    ]);
+    const actionQueue = computed(() => {
+      const items = [
+        {
+          key: 'pending_quotes',
+          label: 'Yêu cầu chờ báo giá',
+          hint: 'Khách đang chờ tra mã & báo giá',
+          count: Number(kpis.value.pending_quotes || 0),
+          route: { path: '/portal/don-hang', query: { tab: 'pending_quotes' } },
+          dotClass: 'bg-danger',
+          textClass: 'text-danger',
+          allowed: canViewOrders.value,
+        },
+        {
+          key: 'deposit_reported',
+          label: 'Khách báo chuyển khoản cọc',
+          hint: 'Cần kiểm tra sao kê & duyệt đơn',
+          count: Number(kpis.value.deposit_reported_count || 0),
+          route: { path: '/portal/don-hang', query: { tab: 'quoted_quotes' } },
+          dotClass: 'bg-primary',
+          textClass: 'text-primary',
+          allowed: canViewOrders.value,
+        },
+        {
+          key: 'processing_orders',
+          label: 'Đơn đang xử lý / đóng hàng',
+          hint: 'Chuẩn bị phụ tùng xuất kho',
+          count: Number(kpis.value.processing_orders || 0),
+          route: { path: '/portal/don-hang', query: { tab: 'processing' } },
+          dotClass: 'bg-warning',
+          textClass: 'text-warning',
+          allowed: canViewOrders.value,
+        },
+        {
+          key: 'shipping_orders',
+          label: 'Đơn đang giao vận / chành xe',
+          hint: 'Theo dõi giao nhận & thu COD',
+          count: Number(kpis.value.shipping_orders || 0),
+          route: { path: '/portal/don-hang', query: { tab: 'shipping' } },
+          dotClass: 'bg-info',
+          textClass: 'text-info',
+          allowed: canViewOrders.value,
+        },
+        {
+          key: 'low_stock',
+          label: 'Cảnh báo tồn kho thấp',
+          hint: 'Mặt hàng sắp hết hoặc đang giữ chờ nhập',
+          count: Number(kpis.value.low_stock_count || 0),
+          route: { path: '/portal/ton-kho' },
+          dotClass: 'bg-warning',
+          textClass: 'text-warning',
+          allowed: canViewInventory.value,
+        },
+        {
+          key: 'support_tickets',
+          label: 'Hỗ trợ kỹ thuật mới',
+          hint: 'Tin nhắn khách cần phản hồi',
+          count: Number(kpis.value.new_support_count || 0),
+          route: { path: '/portal/ho-tro' },
+          dotClass: 'bg-dark',
+          textClass: 'text-dark',
+          allowed: canViewSupport.value,
+        },
+      ];
+      return items.filter((item) => item.allowed);
+    });
 
     const formatCurrency = (amount) => {
       const val = Number(amount || 0);
@@ -508,10 +566,13 @@ export default {
     };
 
     const goToOrders = (tab = 'all') => {
+      if (!canViewOrders.value) return;
       router.push({ path: '/portal/don-hang', query: { tab } });
     };
 
     return {
+      canViewOrders,
+      canViewParts,
       selectedPeriod,
       customStartDate,
       customEndDate,
@@ -522,6 +583,7 @@ export default {
       isError,
       errorMessage,
       refetch,
+      handleRefresh,
       kpis,
       collectionRate,
       recentActivities,

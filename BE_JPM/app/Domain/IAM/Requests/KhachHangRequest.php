@@ -57,7 +57,7 @@ class KhachHangRequest extends FormRequest
             'email.email' => 'Email không đúng định dạng.',
             'email.unique' => 'Email đã được đăng ký.',
             'avatar.mimes' => 'Định dạng ảnh đại diện không hợp lệ.',
-            'avatar.max' => 'Ảnh đại diện không được vượt quá 20MB.',
+            'avatar.max' => 'Ảnh đại diện không được vượt quá 5MB.',
             'password.min' => 'Mật khẩu phải dài ít nhất 8 ký tự.',
             'password.max' => 'Mật khẩu tối đa là 25 ký tự.',
             'password.regex' => 'Mật khẩu không được chứa dấu Tiếng Việt.'

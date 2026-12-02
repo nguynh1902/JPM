@@ -125,9 +125,13 @@ class TinTucController extends Controller
             $data = $request->validated();
             $this->applyThumbnailInput($request, $data);
 
-            $galleryPaths = $this->resolveGalleryPaths($request);
+            $galleryTouched = $request->has('existing_gallery') || $request->hasFile('gallery');
+            $galleryPaths = $oldGallery;
             unset($data['existing_gallery']);
-            $data['gallery'] = json_encode(array_values($galleryPaths));
+            if ($galleryTouched) {
+                $galleryPaths = $this->resolveGalleryPaths($request, $oldGallery);
+                $data['gallery'] = json_encode(array_values($galleryPaths));
+            }
 
             $data['content'] = $this->extractInlineBase64Images((string) ($data['content'] ?? ''));
             $this->ensureContentFitsDatabasePacket($data['content']);
@@ -139,8 +143,10 @@ class TinTucController extends Controller
             if (($request->hasFile('thumbnail') || $request->boolean('remove_thumbnail')) && $oldThumb && $oldThumb !== $item->thumbnail) {
                 ImageUploadService::delete($oldThumb);
             }
-            foreach (array_diff($oldGallery, $galleryPaths) as $removedPath) {
-                ImageUploadService::delete((string) $removedPath);
+            if ($galleryTouched) {
+                foreach (array_diff($oldGallery, $galleryPaths) as $removedPath) {
+                    ImageUploadService::delete((string) $removedPath);
+                }
             }
             foreach (array_diff($oldContentImages, $newContentImages) as $removedInline) {
                 ImageUploadService::delete((string) $removedInline);
@@ -205,12 +211,20 @@ class TinTucController extends Controller
         unset($data['remove_thumbnail']);
     }
 
-    private function resolveGalleryPaths(Request $request): array
+    private function resolveGalleryPaths(Request $request, ?array $allowedExisting = null): array
     {
         $galleryPaths = [];
         if ($request->has('existing_gallery')) {
             $existing = $request->input('existing_gallery');
-            $galleryPaths = is_array($existing) ? $existing : (json_decode((string) $existing, true) ?? []);
+            $decoded = is_array($existing) ? $existing : json_decode((string) $existing, true);
+            if (is_array($decoded)) {
+                $allowedSet = $allowedExisting !== null ? array_flip(array_map('strval', $allowedExisting)) : null;
+                foreach ($decoded as $p) {
+                    if (is_string($p) && ($allowedSet === null || isset($allowedSet[$p]))) {
+                        $galleryPaths[] = $p;
+                    }
+                }
+            }
         }
         if ($request->hasFile('gallery')) {
             foreach ($request->file('gallery') as $f) {

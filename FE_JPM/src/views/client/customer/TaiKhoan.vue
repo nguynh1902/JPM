@@ -281,6 +281,8 @@ import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { createToaster } from '../../../utils/notify';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
+import { isValidPhone, isValidEmail } from '../../../utils/validators';
 
 const authStore = useAuthStore();
 const toaster = createToaster({ position: "top-right" });
@@ -368,13 +370,32 @@ const updateProfileMutation = useMutation({
 const isUpdatingProfile = computed(() => updateProfileMutation.isPending.value);
 
 const saveProfile = async () => {
-  const emailChanged = profileForm.value.email !== profileData.value?.email;
+  if (isUpdatingProfile.value) return;
+  const payload = {
+    name: String(profileForm.value.name || '').trim(),
+    phone: String(profileForm.value.phone || '').trim(),
+    email: String(profileForm.value.email || '').trim(),
+  };
+  if (!payload.name) {
+    toaster.error('Vui lòng nhập họ và tên.');
+    return;
+  }
+  if (payload.phone && !isValidPhone(payload.phone)) {
+    toaster.error('Số điện thoại không hợp lệ (9–11 chữ số).');
+    return;
+  }
+  if (!isValidEmail(payload.email)) {
+    toaster.error('Địa chỉ email không đúng định dạng.');
+    return;
+  }
+
+  const emailChanged = payload.email !== profileData.value?.email;
 
   if (emailChanged) {
     // Email bị đổi → bắt xác nhận mật khẩu trước khi lưu và cảnh báo rõ luồng đăng nhập
     const result = await Swal.fire({
       title: 'Xác nhận đổi Email đăng nhập',
-      html: `<p class="text-muted mb-0" style="font-size:13.5px; line-height:1.6;">Email mới <strong>${profileForm.value.email}</strong> sẽ được dùng để đăng nhập từ lần sau (bạn vẫn có thể đăng nhập bằng SĐT) và tự động đăng xuất các thiết bị khác.<br>Nhập mật khẩu hiện tại để xác nhận.</p>`,
+      html: `<p class="text-muted mb-0" style="font-size:13.5px; line-height:1.6;">Email mới <strong>${escapeHtml(payload.email)}</strong> sẽ được dùng để đăng nhập từ lần sau (bạn vẫn có thể đăng nhập bằng SĐT) và tự động đăng xuất các thiết bị khác.<br>Nhập mật khẩu hiện tại để xác nhận.</p>`,
       input: 'password',
       inputLabel: 'Mật khẩu hiện tại',
       inputPlaceholder: 'Nhập mật khẩu...',
@@ -389,10 +410,10 @@ const saveProfile = async () => {
     });
 
     if (!result.isConfirmed) return; // Người dùng bấm Hủy
-    updateProfileMutation.mutate({ ...profileForm.value, current_password: result.value });
+    updateProfileMutation.mutate({ ...payload, current_password: result.value });
   } else {
     // Không đổi Email → lưu bình thường
-    updateProfileMutation.mutate(profileForm.value);
+    updateProfileMutation.mutate(payload);
   }
 };
 
@@ -419,6 +440,16 @@ const changePasswordMutation = useMutation({
 const isChangingPassword = computed(() => changePasswordMutation.isPending.value);
 
 const changePassword = () => {
+  if (isChangingPassword.value) return;
+  passwordErrors.value = {};
+  if (!passwordForm.value.new_password || passwordForm.value.new_password.length < 8) {
+    passwordErrors.value = { new_password: ['Mật khẩu mới phải có tối thiểu 8 ký tự.'] };
+    return;
+  }
+  if (passwordForm.value.new_password !== passwordForm.value.new_password_confirmation) {
+    passwordErrors.value = { new_password: ['Mật khẩu xác nhận không khớp.'] };
+    return;
+  }
   changePasswordMutation.mutate(passwordForm.value);
 };
 
@@ -478,7 +509,22 @@ const saveAddressMutation = useMutation({
 const isSavingAddress = computed(() => saveAddressMutation.isPending.value);
 
 const saveAddress = () => {
-  saveAddressMutation.mutate(addressForm.value);
+  if (isSavingAddress.value) return;
+  const payload = {
+    ...addressForm.value,
+    ten_nguoi_nhan: String(addressForm.value.ten_nguoi_nhan || '').trim(),
+    so_dien_thoai: String(addressForm.value.so_dien_thoai || '').trim(),
+    dia_chi_cu_the: String(addressForm.value.dia_chi_cu_the || '').trim(),
+  };
+  if (!payload.ten_nguoi_nhan || !payload.dia_chi_cu_the) {
+    toaster.error('Vui lòng nhập đầy đủ tên người nhận và địa chỉ.');
+    return;
+  }
+  if (!isValidPhone(payload.so_dien_thoai)) {
+    toaster.error('Số điện thoại không hợp lệ (9–11 chữ số).');
+    return;
+  }
+  saveAddressMutation.mutate(payload);
 };
 
 // Delete Address Mutation

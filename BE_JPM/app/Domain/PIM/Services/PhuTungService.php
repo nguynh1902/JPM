@@ -60,6 +60,12 @@ class PhuTungService
     {
         DB::beginTransaction();
         try {
+            if (!isset($data['gia_ban']) || $data['gia_ban'] === null || $data['gia_ban'] === '') {
+                $data['gia_ban'] = 0;
+            }
+            if (!isset($data['so_luong_ton']) || $data['so_luong_ton'] === null || $data['so_luong_ton'] === '') {
+                $data['so_luong_ton'] = 0;
+            }
             $phuTung = PhuTung::create($data);
             $this->clearCache();
             DB::commit();
@@ -75,14 +81,20 @@ class PhuTungService
         DB::beginTransaction();
         try {
             $phuTung = $this->getById($id);
-            // Delete old main image if replaced
-            if (isset($data['hinh_anh']) && $phuTung->hinh_anh && $phuTung->hinh_anh !== $data['hinh_anh']) {
-                $oldPath = str_replace('/storage/', '', $phuTung->hinh_anh);
-                Storage::disk('public')->delete($oldPath);
+            if (array_key_exists('gia_ban', $data) && ($data['gia_ban'] === null || $data['gia_ban'] === '')) {
+                $data['gia_ban'] = 0;
             }
+            if (array_key_exists('so_luong_ton', $data) && ($data['so_luong_ton'] === null || $data['so_luong_ton'] === '')) {
+                $data['so_luong_ton'] = 0;
+            }
+            $oldImg = $phuTung->hinh_anh;
             $phuTung->update($data);
             $this->clearCache();
             DB::commit();
+            // Dọn ảnh cũ SAU khi DB commit thành công
+            if (array_key_exists('hinh_anh', $data) && $oldImg && $oldImg !== $phuTung->hinh_anh) {
+                \App\Domain\Core\Services\ImageUploadService::delete($oldImg);
+            }
             return $phuTung->load(['nhomPhuTung', 'thuongHieu']);
         } catch (Exception $e) {
             DB::rollBack();

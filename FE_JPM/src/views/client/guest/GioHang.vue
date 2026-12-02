@@ -474,6 +474,7 @@ import { getImageUrl as resolveImageUrl } from '../../../utils/imageUrl'
 import { useQueryClient } from '@tanstack/vue-query'
 import Swal from 'sweetalert2'
 import { createToaster } from '../../../utils/notify'
+import { isValidPhone, isValidEmail } from '../../../utils/validators'
 
 export default {
   name: 'GioHang',
@@ -730,15 +731,30 @@ export default {
       this.modalState = 'form'
     },
     async saveAddress() {
+      if (this.isSavingAddress) return
+      const payload = {
+        ...this.addressForm,
+        ten_nguoi_nhan: String(this.addressForm.ten_nguoi_nhan || '').trim(),
+        so_dien_thoai: String(this.addressForm.so_dien_thoai || '').trim(),
+        dia_chi_cu_the: String(this.addressForm.dia_chi_cu_the || '').trim(),
+      }
+      if (!payload.ten_nguoi_nhan || !payload.dia_chi_cu_the) {
+        Swal.fire({ icon: 'warning', title: 'Thiếu thông tin', text: 'Vui lòng nhập đầy đủ họ tên và địa chỉ nhận hàng.', confirmButtonColor: '#f82249' })
+        return
+      }
+      if (!isValidPhone(payload.so_dien_thoai)) {
+        Swal.fire({ icon: 'warning', title: 'SĐT không hợp lệ', text: 'Vui lòng nhập số điện thoại hợp lệ (9–11 chữ số).', confirmButtonColor: '#f82249' })
+        return
+      }
       this.isSavingAddress = true
       const hadNoAddresses = this.addresses.length === 0
       try {
         let createdAddressId = null
         if (this.editingAddressId) {
-          await axiosClient.put(`/client/profile/addresses/${this.editingAddressId}`, this.addressForm)
+          await axiosClient.put(`/client/profile/addresses/${this.editingAddressId}`, payload)
           this.toaster.success('Cập nhật địa chỉ thành công!')
         } else {
-          const res = await axiosClient.post('/client/profile/addresses', this.addressForm)
+          const res = await axiosClient.post('/client/profile/addresses', payload)
           createdAddressId = res?.address?.id || res?.data?.address?.id || null
           this.toaster.success('Đã lưu địa chỉ nhận hàng mới!')
         }
@@ -772,6 +788,7 @@ export default {
       }
     },
     async submitQuotation() {
+      if (this.isSubmitting) return
       if (this.selectedItems.length === 0) {
         Swal.fire({
           icon: 'warning',
@@ -835,9 +852,32 @@ export default {
       let finalAddress = (this.checkoutForm.address || '').trim()
 
       if (this.isAuthenticated && this.selectedAddress) {
-        finalName = this.selectedAddress.ten_nguoi_nhan
-        finalPhone = this.selectedAddress.so_dien_thoai
-        finalAddress = this.selectedAddress.dia_chi_cu_the
+        finalName = String(this.selectedAddress.ten_nguoi_nhan || '').trim()
+        finalPhone = String(this.selectedAddress.so_dien_thoai || '').trim()
+        finalAddress = String(this.selectedAddress.dia_chi_cu_the || '').trim()
+      }
+
+      if (!isValidPhone(finalPhone)) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Số điện thoại không hợp lệ',
+          text: 'Vui lòng kiểm tra lại Số điện thoại / Zalo nhận báo giá (9–11 chữ số)!',
+          confirmButtonColor: '#f82249',
+          confirmButtonText: 'Đã hiểu'
+        })
+        return
+      }
+
+      const trimmedEmail = (this.checkoutForm.email || '').trim()
+      if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Email không hợp lệ',
+          text: 'Vui lòng nhập đúng định dạng Email hoặc để trống!',
+          confirmButtonColor: '#f82249',
+          confirmButtonText: 'Đã hiểu'
+        })
+        return
       }
 
       const payload = {

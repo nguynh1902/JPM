@@ -248,6 +248,7 @@ import { computed } from 'vue';
   import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';
 import { compressProductImage, formatBytes } from '../../../utils/imageOptimizer';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 import { matchesSearchQuery } from '../../../utils/searchMatch';
 
 export default {
@@ -309,7 +310,6 @@ export default {
   },
   data() {
     return {
-      currentUserRole: JSON.parse(localStorage.getItem('auth_user') || '{}').roles?.[0]?.toUpperCase() || 'ADMIN',
       activeTab: 'MARINE',
       filters: {
         search: "",
@@ -599,7 +599,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: 'Xác nhận xóa',
-        html: `Bạn có chắc chắn muốn xóa sản phẩm <b>"${item.ten_san_pham}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
+        html: `Bạn có chắc chắn muốn xóa sản phẩm <b>"${escapeHtml(item.ten_san_pham)}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Dữ liệu liên kết có thể bị ảnh hưởng.</small>` ,
         icon: 'warning',
           iconColor: '#dc3545',
         showCancelButton: true,

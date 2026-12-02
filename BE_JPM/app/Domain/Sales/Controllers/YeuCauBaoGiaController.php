@@ -173,8 +173,8 @@ class YeuCauBaoGiaController extends Controller
 
             $tongTienTamTinh = 0;
             foreach ($request->chi_tiet as $item) {
-                $qty = (int) ($item['so_luong'] ?? 1);
-                $price = (float) ($item['don_gia'] ?? $item['gia_ban'] ?? $item['price'] ?? 0);
+                $qty = min(10000, max(1, (int) ($item['so_luong'] ?? 1)));
+                $price = max(0, (float) ($item['don_gia'] ?? $item['gia_ban'] ?? $item['price'] ?? 0));
                 $tenItem = trim($item['ten_phu_tung'] ?? $item['part_name'] ?? 'Phụ tùng');
                 $maItem = trim($item['ma_phu_tung'] ?? $item['part_code'] ?? 'N/A');
                 $modelMay = trim((string) ($item['model_may'] ?? $item['engine_model'] ?? ''));
@@ -271,22 +271,32 @@ class YeuCauBaoGiaController extends Controller
     public function publicStore(Request $request)
     {
         $request->validate([
-            'loai_yeu_cau'    => 'nullable|string|in:quote,order,bao_gia',
-            'khach_hang_ten'  => 'required|string|max:255',
-            'khach_hang_sdt'  => 'required|string|max:20',
-            'chi_tiet'        => 'required|array|min:1|max:200',
+            'loai_yeu_cau'        => 'nullable|string|in:quote,order,bao_gia',
+            'khach_hang_ten'      => 'required|string|max:255',
+            'khach_hang_sdt'      => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s().]{9,20}$/'],
+            'khach_hang_email'    => 'nullable|email|max:255',
+            'dia_chi_giao_hang'   => 'nullable|string|max:500',
+            'ghi_chu_khach_hang'  => 'nullable|string|max:2000',
+            'chi_tiet'            => 'required|array|min:1|max:200',
             'chi_tiet.*.so_luong' => 'required|integer|min:1|max:10000',
+        ], [
+            'khach_hang_sdt.regex' => 'Số điện thoại không đúng định dạng.',
+            'khach_hang_email.email' => 'Địa chỉ email không hợp lệ.',
         ]);
 
         $idempotencyKey = $request->header('Idempotency-Key');
         $requestHash = md5(json_encode($request->all()));
 
         if ($idempotencyKey) {
+            $idempotencyKey = substr(trim((string) $idempotencyKey), 0, 128);
             try {
                 $existing = DB::table('idempotency_keys')->where('key', $idempotencyKey)->first();
                 if ($existing) {
                     if ($existing->request_hash !== $requestHash) {
                         return response()->json(['success' => false, 'message' => 'Idempotency key mismatch body'], 409);
+                    }
+                    if ($existing->response_body === null) {
+                        return response()->json(['success' => false, 'message' => 'Yêu cầu đang được xử lý, vui lòng đợi giây lát.'], 409);
                     }
                     return response()->json(json_decode($existing->response_body, true), $existing->status_code);
                 }
@@ -555,13 +565,23 @@ class YeuCauBaoGiaController extends Controller
     {
         DB::beginTransaction();
         try {
-            $quote = YeuCauBaoGia::with('chiTiet')->findOrFail($id);
+            $quote = YeuCauBaoGia::with('chiTiet')->lockForUpdate()->findOrFail($id);
             $previousStatus = (int) $quote->trang_thai;
 
             $freightCollect = (bool) $request->input('freight_collect', $request->input('khach_tu_tra_cuoc', $quote->khach_tu_tra_cuoc));
             $shippingFee = $freightCollect ? 0 : max(0, (float) $request->input('shipping_fee', $request->input('phi_van_chuyen', $quote->phi_van_chuyen)));
             $depositRequired = (float) $request->input('deposit_required', $request->input('tien_coc_yeu_cau', $quote->tien_coc_yeu_cau));
             $requestedStatus = (int) $request->input('trang_thai', $quote->trang_thai);
+
+            if (!in_array($requestedStatus, [0, 1, 2, 3, 4], true)) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Trạng thái báo giá không hợp lệ.'], 422);
+            }
+
+            if ($previousStatus === 3 && $requestedStatus !== 3) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Báo giá đã hủy, không thể khôi phục trạng thái.'], 422);
+            }
 
             if ((int) $quote->trang_thai >= 1 && $requestedStatus !== 3) {
                 $existingItems = $quote->chiTiet->keyBy('id');
@@ -634,28 +654,46 @@ class YeuCauBaoGiaController extends Controller
                 ], 422);
             }
 
+            $sanitizeReceipt = function ($val, $fallback) {
+                if ($val === null || $val === '') {
+                    return null;
+                }
+                $str = trim((string) $val);
+                return preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $str) ? $str : $fallback;
+            };
+
+            $safeTongTien = ($request->has('chi_tiet') && is_array($request->input('chi_tiet')))
+                ? $itemsSubtotal
+                : max(0, (float) $request->input('tong_tien', $quote->tong_tien));
+
             $quote->update([
-                'tong_tien'         => $request->input('tong_tien', $quote->tong_tien),
-                'trang_thai'        => $request->input('trang_thai', $quote->trang_thai),
+                'tong_tien'         => $safeTongTien,
+                'trang_thai'        => $requestedStatus,
                 'ghi_chu_zalo'      => $request->input('ghi_chu_zalo', $quote->ghi_chu_zalo),
                 'phi_van_chuyen'    => $shippingFee,
                 'khach_tu_tra_cuoc' => $freightCollect,
                 'tien_coc_yeu_cau'  => $depositRequired,
                 'dia_chi_giao_hang' => $request->input('dia_chi_giao_hang', $request->input('address', $quote->dia_chi_giao_hang)),
-                'anh_chuyen_khoan'  => $request->input('anh_chuyen_khoan', $request->input('receipt_image', $quote->anh_chuyen_khoan)),
-                'anh_chuyen_khoan_2'=> $request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2', $quote->anh_chuyen_khoan_2)),
+                'anh_chuyen_khoan'  => $request->hasAny(['anh_chuyen_khoan', 'receipt_image'])
+                    ? $sanitizeReceipt($request->input('anh_chuyen_khoan', $request->input('receipt_image')), $quote->anh_chuyen_khoan)
+                    : $quote->anh_chuyen_khoan,
+                'anh_chuyen_khoan_2'=> $request->hasAny(['anh_chuyen_khoan_2', 'receipt_image_2'])
+                    ? $sanitizeReceipt($request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2')), $quote->anh_chuyen_khoan_2)
+                    : $quote->anh_chuyen_khoan_2,
             ]);
 
-            // Cập nhật giá từng món hàng nếu có
+            // Cập nhật giá từng món hàng nếu có (ép an toàn >= 0 và qty >= 1)
             if ($request->has('chi_tiet') && is_array($request->input('chi_tiet'))) {
                 foreach ($request->input('chi_tiet') as $item) {
                     $hasModelMay = array_key_exists('model_may', $item) || array_key_exists('engine_model', $item);
                     $modelMay = $hasModelMay ? trim((string) ($item['model_may'] ?? $item['engine_model'] ?? '')) : '';
+                    $safePrice = max(0, (float) ($item['price'] ?? $item['don_gia'] ?? 0));
+                    $safeQty = min(10000, max(1, (int) ($item['qty'] ?? $item['so_luong'] ?? 1)));
 
                     if (isset($item['id']) && $item['id']) {
                         $updateData = [
-                            'don_gia'  => (float) ($item['price'] ?? $item['don_gia'] ?? 0),
-                            'so_luong' => (int) ($item['qty'] ?? $item['so_luong'] ?? 1),
+                            'don_gia'  => $safePrice,
+                            'so_luong' => $safeQty,
                         ];
                         if ($hasModelMay) {
                             $updateData['model_may'] = $modelMay !== '' ? $modelMay : null;
@@ -669,8 +707,8 @@ class YeuCauBaoGiaController extends Controller
                             'ten_phu_tung'      => $item['part_name'] ?? $item['ten_phu_tung'] ?? '',
                             'ma_phu_tung'       => $item['part_code'] ?? $item['ma_phu_tung'] ?? null,
                             'model_may'         => $modelMay !== '' ? $modelMay : null,
-                            'so_luong'          => (int) ($item['qty'] ?? $item['so_luong'] ?? 1),
-                            'don_gia'           => (float) ($item['price'] ?? $item['don_gia'] ?? 0),
+                            'so_luong'          => $safeQty,
+                            'don_gia'           => $safePrice,
                         ]);
                     }
                 }
@@ -706,19 +744,34 @@ class YeuCauBaoGiaController extends Controller
     {
         DB::beginTransaction();
         try {
-            ChiTietBaoGia::where('yeu_cau_bao_gia_id', $id)->delete();
-            YeuCauBaoGia::destroy($id);
+            $quote = YeuCauBaoGia::lockForUpdate()->findOrFail($id);
+            $hasLinkedOrder = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
+                ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
+                ->exists();
+            if ($hasLinkedOrder) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Báo giá này đã liên kết với đơn hàng chính thức, không thể xóa trực tiếp.'
+                ], 409);
+            }
+            ChiTietBaoGia::where('yeu_cau_bao_gia_id', $quote->id)->delete();
+            $quote->delete();
             DB::commit();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Đã xóa yêu cầu báo giá thành công.'
             ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'Không tìm thấy yêu cầu báo giá.'], 404);
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Lỗi xóa báo giá #' . $id . ': ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Lỗi xóa báo giá: ' . $e->getMessage()
+                'message' => 'Không thể xóa yêu cầu báo giá lúc này.'
             ], 500);
         }
     }
@@ -781,10 +834,16 @@ class YeuCauBaoGiaController extends Controller
      */
     public function customerAction(Request $request, $token)
     {
+        $request->validate([
+            'action' => 'nullable|string|in:accept,reject,cancel,re_quote,report_deposit',
+        ], [
+            'action.in' => 'Hành động xử lý báo giá không hợp lệ.',
+        ]);
+
         DB::beginTransaction();
         try {
-            $quote = YeuCauBaoGia::with('chiTiet')->where('token', $token)->firstOrFail();
-            $action = $request->input('action', 'accept');
+            $quote = YeuCauBaoGia::with('chiTiet')->where('token', $token)->lockForUpdate()->firstOrFail();
+            $action = (string) $request->input('action', 'accept');
 
             if ($action === 'accept') {
                 if ((int) $quote->trang_thai === 3) {
@@ -792,6 +851,16 @@ class YeuCauBaoGiaController extends Controller
                     return response()->json([
                         'success' => false,
                         'message' => 'Báo giá này đã đóng hoặc bị từ chối.'
+                    ], 422);
+                }
+
+                if ((int) $quote->trang_thai !== 1) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => (int) $quote->trang_thai === 0
+                            ? 'Báo giá đang chờ kỹ thuật viên cập nhật giá, chưa thể chốt đơn.'
+                            : 'Báo giá này đã được chốt hoặc hoàn tất trước đó.'
                     ], 422);
                 }
 
@@ -1115,6 +1184,16 @@ class YeuCauBaoGiaController extends Controller
         try {
             $quote = YeuCauBaoGia::with('chiTiet')->lockForUpdate()->findOrFail($id);
 
+            if (in_array((int) $quote->trang_thai, [0, 3], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => (int) $quote->trang_thai === 3
+                        ? 'Báo giá đã bị hủy, không thể chuyển thành đơn hàng.'
+                        : 'Báo giá chưa được phát hành giá cho khách, không thể chuyển thành đơn hàng.'
+                ], 422);
+            }
+
             // Kiểm tra đã tồn tại đơn hàng được chuyển từ báo giá này chưa
             $alreadyConverted = DonHang::where('yeu_cau_bao_gia_id', $quote->id)
                 ->orWhere('ghi_chu_khach_hang', 'like', '%Báo giá #' . $quote->ma_yeu_cau . '%')
@@ -1167,26 +1246,33 @@ class YeuCauBaoGiaController extends Controller
         }
         DB::beginTransaction();
         try {
-            $quote = YeuCauBaoGia::with('chiTiet')->findOrFail($id);
+            $quote = YeuCauBaoGia::with('chiTiet')->lockForUpdate()->findOrFail($id);
+            if (in_array((int) $quote->trang_thai, [3, 4], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Báo giá đã hủy hoặc hoàn thành, không thể xác nhận đặt cọc.'
+                ], 422);
+            }
             if ($request->filled('dia_chi_giao_hang')) {
                 $quote->dia_chi_giao_hang = $request->input('dia_chi_giao_hang');
             } elseif ($request->filled('address')) {
                 $quote->dia_chi_giao_hang = $request->input('address');
             }
-            if ($request->filled('anh_chuyen_khoan')) {
-                $quote->anh_chuyen_khoan = $request->input('anh_chuyen_khoan');
-            } elseif ($request->filled('receipt_image')) {
-                $quote->anh_chuyen_khoan = $request->input('receipt_image');
+            $r1 = trim((string) $request->input('anh_chuyen_khoan', $request->input('receipt_image', '')));
+            if ($r1 !== '' && preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $r1)) {
+                $quote->anh_chuyen_khoan = $r1;
             }
-            if ($request->filled('anh_chuyen_khoan_2')) {
-                $quote->anh_chuyen_khoan_2 = $request->input('anh_chuyen_khoan_2');
-            } elseif ($request->filled('receipt_image_2')) {
-                $quote->anh_chuyen_khoan_2 = $request->input('receipt_image_2');
+            $r2 = trim((string) $request->input('anh_chuyen_khoan_2', $request->input('receipt_image_2', '')));
+            if ($r2 !== '' && preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', $r2)) {
+                $quote->anh_chuyen_khoan_2 = $r2;
             }
-            $amount = (float) $request->input('amount', $quote->tien_coc_yeu_cau);
+            $amount = max(0, (float) $request->input('amount', $quote->tien_coc_yeu_cau));
             if ($amount <= 0 && $quote->tien_coc_yeu_cau > 0) {
                 $amount = (float) $quote->tien_coc_yeu_cau;
             }
+            $grandTotal = (float) ($quote->tong_tien + ($quote->khach_tu_tra_cuoc ? 0 : ($quote->phi_van_chuyen ?? 0)));
+            $payStatus = ($grandTotal > 0 && $amount >= $grandTotal) ? 2 : 1;
 
             $quote->da_thu = $amount;
             $quote->khach_da_chot = true;
@@ -1202,12 +1288,12 @@ class YeuCauBaoGiaController extends Controller
                 $existingOrder = $this->createOrderFromQuote($quote, [
                     'da_thu' => $amount,
                     'trang_thai' => 1,
-                    'trang_thai_thanh_toan' => 1,
-                    'deduct_stock' => false,
+                    'trang_thai_thanh_toan' => $payStatus,
+                    'deduct_stock' => true,
                 ]);
             } else {
                 $existingOrder->da_thu = $amount;
-                $existingOrder->trang_thai_thanh_toan = 1;
+                $existingOrder->trang_thai_thanh_toan = $payStatus;
                 $existingOrder->trang_thai = 1;
                 if ($quote->dia_chi_giao_hang && !$existingOrder->dia_chi_text) {
                     $existingOrder->dia_chi_text = $quote->dia_chi_giao_hang;
@@ -1256,6 +1342,13 @@ class YeuCauBaoGiaController extends Controller
         DB::beginTransaction();
         try {
             $quote = YeuCauBaoGia::lockForUpdate()->findOrFail($id);
+            if ((int) $quote->trang_thai === 3) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Báo giá đã bị hủy, không thể đánh dấu hoàn thành.'
+                ], 422);
+            }
             $total = (float) ($quote->tong_tien + ($quote->khach_tu_tra_cuoc ? 0 : ($quote->phi_van_chuyen ?? 0)));
 
             $quote->da_thu = $total;
@@ -1372,26 +1465,37 @@ class YeuCauBaoGiaController extends Controller
      */
     public function removeReceiptImage(Request $request)
     {
-        $type = $request->input('type');
-        $id = $request->input('id');
-        $slot = (int) $request->input('slot', 1);
+        $validated = $request->validate([
+            'type' => 'required|string|in:quote,order',
+            'id'   => 'required|integer|min:1',
+            'slot' => 'nullable|integer|in:1,2',
+        ]);
+        $type = $validated['type'];
+        $id = (int) $validated['id'];
+        $slot = (int) ($validated['slot'] ?? 1);
         $field = ($slot === 2) ? 'anh_chuyen_khoan_2' : 'anh_chuyen_khoan';
 
-        if ($type === 'quote' && $id) {
+        $deleteIfReceipt = function (?string $path) {
+            if ($path && preg_match('#^/?uploads/receipts/[a-zA-Z0-9_.\-]+$#', trim($path))) {
+                ImageUploadService::delete($path);
+            }
+        };
+
+        if ($type === 'quote') {
             $quote = YeuCauBaoGia::find($id);
             if ($quote) {
                 $old = $quote->{$field};
                 $quote->{$field} = null;
                 $quote->save();
-                ImageUploadService::delete($old);
+                $deleteIfReceipt($old);
             }
-        } elseif ($type === 'order' && $id) {
+        } else {
             $order = DonHang::find($id);
             if ($order) {
                 $old = $order->{$field};
                 $order->{$field} = null;
                 $order->save();
-                ImageUploadService::delete($old);
+                $deleteIfReceipt($old);
             }
         }
         return response()->json(['success' => true, 'message' => 'Đã gỡ ảnh biên lai']);

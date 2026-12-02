@@ -146,10 +146,11 @@ class AuthController extends Controller
     {
         try {
             $request->validate([
-                'email' => 'required|email',
+                'email' => 'required|email|max:100',
             ], [
                 'email.required' => 'Vui lòng nhập địa chỉ email.',
                 'email.email' => 'Địa chỉ email không hợp lệ.',
+                'email.max' => 'Địa chỉ email tối đa 100 ký tự.',
             ]);
 
             $user = User::where('email', $request->email)->first();
@@ -169,7 +170,7 @@ class AuthController extends Controller
                 try {
                     $mailService = app(\App\Domain\Communication\Services\DocumentMailService::class);
                     $companyMail = $mailService->resolveCompanyMailContext();
-                    $frontendUrl = rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/');
+                    $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
                     $resetUrl = $frontendUrl . '/dat-lai-mat-khau?token=' . urlencode($token) . '&email=' . urlencode($user->email);
                     $mailService->sendPlainEmail(
                         (string) $user->email,
@@ -396,6 +397,17 @@ class AuthController extends Controller
             $user->password = \Illuminate\Support\Facades\Hash::make($request->new_password);
             $user->save();
 
+            // Thu hồi các phiên đăng nhập trên thiết bị khác (giữ lại phiên hiện tại)
+            $currentTokenId = $user->currentAccessToken()?->id;
+            $otherIds = $user->tokens()
+                ->when($currentTokenId, fn ($q) => $q->where('id', '!=', $currentTokenId))
+                ->pluck('id')
+                ->all();
+            if (!empty($otherIds)) {
+                $user->tokens()->whereIn('id', $otherIds)->delete();
+                \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateTokenIds($otherIds);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Đổi mật khẩu thành công'
@@ -408,9 +420,10 @@ class AuthController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Change password failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Không thể đổi mật khẩu lúc này. Vui lòng thử lại sau.'
             ], 500);
         }
     }
@@ -542,6 +555,12 @@ class AuthController extends Controller
     public function setupTwoFactor(Request $request)
     {
         $user = $request->user();
+        if (!empty($user->two_factor_confirmed_at) && !empty($user->two_factor_secret)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tài khoản đã bật xác thực 2 lớp (2FA). Vui lòng tắt 2FA hiện tại trước khi thiết lập lại.',
+            ], 409);
+        }
         $totp = app(\App\Domain\IAM\Services\TotpService::class);
         $secret = $totp->generateSecret(32);
 
@@ -575,6 +594,12 @@ class AuthController extends Controller
             ]);
 
             $user = $request->user();
+            if (!empty($user->two_factor_confirmed_at) && !empty($user->two_factor_secret)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tài khoản đã bật xác thực 2 lớp (2FA). Vui lòng tắt 2FA hiện tại trước khi thiết lập lại.',
+                ], 409);
+            }
             $setupKey = "auth:2fa_setup:user:{$user->id}";
             $encryptedPending = \Illuminate\Support\Facades\Cache::get($setupKey);
 
@@ -604,11 +629,14 @@ class AuthController extends Controller
 
             \Illuminate\Support\Facades\Cache::forget($setupKey);
 
-            // Thu hồi các thiết bị khác để buộc đăng nhập lại bằng 2FA
+            // Thu hồi các thiết bị khác để buộc đăng nhập lại bằng 2FA (không làm rớt phiên hiện tại)
             $currentTokenId = $user->currentAccessToken()?->id;
             if ($currentTokenId) {
-                $user->tokens()->where('id', '!=', $currentTokenId)->delete();
-                \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+                $otherIds = $user->tokens()->where('id', '!=', $currentTokenId)->pluck('id')->all();
+                if (!empty($otherIds)) {
+                    $user->tokens()->whereIn('id', $otherIds)->delete();
+                    \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateTokenIds($otherIds);
+                }
             }
 
             $this->authService->recordSecurityLog($user->id, '2FA_ENABLED', "Đã bật xác thực 2 lớp (2FA) cho tài khoản {$user->email}");
@@ -628,9 +656,10 @@ class AuthController extends Controller
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Confirm 2FA failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Không thể kích hoạt 2FA lúc này: ' . $e->getMessage(),
+                'message' => 'Không thể kích hoạt 2FA lúc này. Vui lòng thử lại sau.',
             ], 500);
         }
     }
@@ -727,7 +756,7 @@ class AuthController extends Controller
 
         $deleted = $user->tokens()->where('id', $tokenId)->delete();
         if ($deleted) {
-            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateTokenIds([(int) $tokenId]);
             $this->authService->recordSecurityLog($user->id, 'SESSIONS_REVOKED', "Thu hồi phiên đăng nhập #{$tokenId} ({$user->email})");
         }
 
@@ -749,10 +778,11 @@ class AuthController extends Controller
         if ($currentTokenId) {
             $query->where('id', '!=', $currentTokenId);
         }
-        $count = $query->delete();
+        $otherIds = (clone $query)->pluck('id')->all();
+        $count = !empty($otherIds) ? $user->tokens()->whereIn('id', $otherIds)->delete() : 0;
 
         if ($count > 0) {
-            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateTokenIds($otherIds);
             $this->authService->recordSecurityLog($user->id, 'SESSIONS_REVOKED', "Đăng xuất {$count} thiết bị khác ({$user->email})");
         }
 

@@ -180,7 +180,9 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import vSelect from '@vueform/multiselect';
 import axiosClient from '../../../api/axiosClient';
+import { createToaster } from '../../../utils/notify';
 
+const toaster = createToaster({ position: 'top-right', duration: 3000 });
 const employees = ref([]);
 const logs = ref([]);
 const nextCursor = ref(null);
@@ -232,6 +234,7 @@ const fetchLogs = async (cursor = null) => {
     nextCursor.value = dataObj.meta?.next_cursor || null;
   } catch (error) {
     console.error(error);
+    toaster.error(error.response?.data?.message || 'Không thể tải nhật ký hoạt động lúc này.');
   } finally {
     isFetching.value = false;
   }

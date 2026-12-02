@@ -69,7 +69,6 @@ import { loadClientCSS, unloadClientCSS } from '../utils/clientCssLoader';
 
 import '../assets/client/vendor/bootstrap/js/bootstrap.bundle.min.js'
 import '../assets/client/vendor/glightbox/js/glightbox.min.js'
-import '../assets/client/vendor/php-email-form/validate.js'
 
 import { useSiteSettings } from '../composables/useSiteSettings'
 

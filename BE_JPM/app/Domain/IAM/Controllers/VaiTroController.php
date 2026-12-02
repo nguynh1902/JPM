@@ -147,7 +147,8 @@ class VaiTroController extends Controller
                 ]
             ]);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('Delete role failed', ['error' => $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Không thể xóa vai trò lúc này.'], 500);
         }
     }
 
@@ -220,11 +221,19 @@ class VaiTroController extends Controller
         DB::beginTransaction();
         try {
             $role = Role::findOrFail($id);
-            $isSystemRole = in_array(strtolower($role->name), ['admin', 'super admin', 'quản trị viên'], true);
+            $reservedRoles = ['admin', 'super admin', 'quản trị viên', 'customer', 'staff'];
+            $isSystemRole = in_array(strtolower($role->name), $reservedRoles, true);
             $actor = auth()->user();
             $isSuperAdmin = $actor && ($actor->hasRole('admin') || $actor->hasRole('Super Admin'));
 
-            // Chỉ Super Admin mới được phép sửa quyền trên vai trò hệ thống (Admin / Super Admin)
+            // Chặn đổi tên vai trò tùy chỉnh sang tên vai trò hệ thống
+            $requestedNameLower = strtolower(trim((string) $request->name));
+            if (!$isSystemRole && in_array($requestedNameLower, $reservedRoles, true)) {
+                DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Không thể đặt trùng tên với vai trò hệ thống.'], 422);
+            }
+
+            // Chỉ Super Admin mới được phép sửa quyền trên vai trò hệ thống
             if ($isSystemRole && !$isSuperAdmin) {
                 DB::rollBack();
                 return response()->json(['success' => false, 'message' => 'Chỉ Quản trị viên tối cao mới được chỉnh sửa vai trò hệ thống.'], 403);
@@ -270,13 +279,17 @@ class VaiTroController extends Controller
             }
             app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
 
-            // Nếu vai trò bị khóa (status = 0), thu hồi token các user đang giữ vai trò đó (nếu không phải Admin)
+            // Nếu vai trò bị khóa (status = 0), xóa toàn bộ DB token & cache của các user đang giữ vai trò đó
             if ((int) ($role->status ?? 1) === 0) {
                 $userIds = DB::table(config('permission.table_names.model_has_roles'))
                     ->where('role_id', $role->id)
                     ->pluck('model_id');
                 foreach ($userIds as $uid) {
-                    \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens((int) $uid);
+                    $uidInt = (int) $uid;
+                    DB::table('personal_access_tokens')
+                        ->where('tokenable_id', $uidInt)
+                        ->delete();
+                    \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($uidInt);
                 }
             }
 
@@ -311,8 +324,8 @@ class VaiTroController extends Controller
     {
         try {
             $role = Role::findOrFail($id);
-            if (in_array(strtolower($role->name), ['admin', 'super admin', 'quản trị viên'], true)) {
-                return response()->json(['success' => false, 'message' => 'Không thể xóa vai trò Quản trị viên hệ thống'], 400);
+            if (in_array(strtolower($role->name), ['admin', 'super admin', 'quản trị viên', 'customer', 'staff'], true)) {
+                return response()->json(['success' => false, 'message' => 'Không thể xóa vai trò hệ thống'], 400);
             }
 
             if (DB::table(config('permission.table_names.model_has_roles'))->where('role_id', $role->id)->count() > 0) {
@@ -336,7 +349,8 @@ class VaiTroController extends Controller
                 'message' => 'Xóa vai trò thành công'
             ]);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('Delete role failed', ['error' => $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Không thể xóa vai trò lúc này.'], 500);
         }
     }
 }

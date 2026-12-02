@@ -824,6 +824,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import { compressImage } from '../../../utils/imageOptimizer';
+import { isValidHttpUrl, validateImageFile } from '../../../utils/validators';
 import { notifySiteSettingsUpdated } from '../../../composables/useSiteSettings';
 import { getImageUrl } from '../../../utils/imageUrl';
 import {
@@ -1211,6 +1212,29 @@ export default {
         toaster.warning('Đường dẫn Video YouTube trang chủ không hợp lệ.');
         return false;
       }
+      const socialFields = [
+        { key: 'social_facebook', label: 'Facebook' },
+        { key: 'social_youtube', label: 'YouTube' },
+        { key: 'social_zalo', label: 'Zalo' },
+        { key: 'social_instagram', label: 'Instagram' },
+        { key: 'social_tiktok', label: 'TikTok' },
+      ];
+      for (const sf of socialFields) {
+        const val = String(formData[sf.key] || '').trim();
+        if (val && !isValidHttpUrl(val)) {
+          activeTab.value = 'social';
+          toaster.warning(`Đường dẫn ${sf.label} phải bắt đầu bằng http:// hoặc https:// hợp lệ.`);
+          return false;
+        }
+      }
+      if (String(formData.smtp_enabled) === '1') {
+        const port = Number(formData.smtp_port);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          activeTab.value = 'email';
+          toaster.warning('Cổng SMTP (Port) phải là số nguyên từ 1 đến 65535.');
+          return false;
+        }
+      }
       if (!String(formData.vietqr_account_no || '').trim() || !String(formData.vietqr_account_name || '').trim()) {
         activeTab.value = 'vietqr';
         toaster.warning('Vui lòng nhập đầy đủ Số Tài Khoản và Tên Chủ Tài Khoản VietQR.');
@@ -1220,6 +1244,7 @@ export default {
     };
 
     const saveSettings = async () => {
+      if (isSubmitting.value) return;
       branches.value.forEach((_, idx) => normalizeBranchMapInput(idx));
       if (!validateBeforeSave()) return;
 
@@ -1227,6 +1252,8 @@ export default {
       isSubmitting.value = true;
       try {
         await saveMutation.mutateAsync({ ...formData });
+      } catch (_) {
+        // Lỗi đã được hiển thị qua saveMutation.onError
       } finally {
         isSubmitting.value = false;
       }
@@ -1258,6 +1285,13 @@ export default {
     const handleBannerFileUpload = async (event, key) => {
       const file = event.target.files?.[0];
       if (!file) return;
+
+      const check = validateImageFile(file, { maxSizeMB: 5 });
+      if (!check.valid) {
+        toaster.warning(check.message);
+        event.target.value = '';
+        return;
+      }
 
       isUploadingBanner.value = true;
       currentUploadKey.value = key;

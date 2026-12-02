@@ -234,24 +234,26 @@
                           v-model.number="qty" 
                           class="qty-input" 
                           min="1" 
-                          :max="sanPham.so_luong_ton || 999" 
-                          @change="qty = Math.min(Math.max(1, qty), sanPham.so_luong_ton || 999)"
+                          step="1"
+                          :max="maxStock" 
+                          :disabled="isOutOfStock"
+                          @change="sanitizeQty"
                         >
-                        <button class="qty-btn" @click="qty < (sanPham.so_luong_ton || 999) ? qty++ : null" :disabled="qty >= (sanPham.so_luong_ton || 999)" title="Tăng số lượng">
+                        <button class="qty-btn" @click="qty < maxStock ? qty++ : null" :disabled="isOutOfStock || qty >= maxStock" title="Tăng số lượng">
                           <i class="bi bi-plus"></i>
                         </button>
                       </div>
 
                       <!-- Add to Cart -->
-                      <button class="btn btn-product-cart flex-grow-1" @click="addToCart(sanPham)">
+                      <button class="btn btn-product-cart flex-grow-1" :disabled="isOutOfStock" @click="addToCart(sanPham)">
                         <i class="bi bi-cart2 me-1"></i>
-                        <span>Thêm vào giỏ</span>
+                        <span>{{ isOutOfStock ? 'Tạm hết hàng' : 'Thêm vào giỏ' }}</span>
                       </button>
 
                       <!-- Save Wishlist Button -->
-                      <button class="btn btn-product-garage" title="Lưu vật tư thường mua" @click="saveToWishlist">
+                      <button class="btn btn-product-garage" title="Lưu vật tư thường mua" :disabled="saveMutation.isPending.value" @click="saveToWishlist">
                         <i class="bi bi-box-seam me-1"></i>
-                        <span>Lưu vật tư</span>
+                        <span>{{ saveMutation.isPending.value ? 'Đang lưu...' : 'Lưu vật tư' }}</span>
                       </button>
                     </div>
                   </div>
@@ -279,23 +281,23 @@
                   </ul>
                   <div class="tab-content mt-4" id="myTabContent">
                     <div class="tab-pane fade show active lh-lg" style="color: var(--heading-color);" id="desc" role="tabpanel">
-                      <div v-if="sanPham && sanPham.mo_ta_chi_tiet" v-html="sanPham.mo_ta_chi_tiet"></div>
+                      <div v-if="sanPham && sanPham.mo_ta_chi_tiet" v-html="sanitizeHtml(sanPham.mo_ta_chi_tiet)"></div>
                       <div v-else class="py-2">
                         <p>Sản phẩm chính hãng. Đảm bảo chất lượng cao nhất, đáp ứng các tiêu chuẩn khắt khe.</p>
                       </div>
                     </div>
                     <div class="tab-pane fade" style="color: var(--heading-color);" id="specs" role="tabpanel">
-                      <div v-if="sanPham && sanPham.thong_so_ky_thuat" v-html="sanPham.thong_so_ky_thuat"></div>
+                      <div v-if="sanPham && sanPham.thong_so_ky_thuat" v-html="sanitizeHtml(sanPham.thong_so_ky_thuat)"></div>
                       <ul v-else class="list-unstyled lh-lg">
                         <li><strong>Mã sản phẩm:</strong> {{ sanPham ? sanPham.ma_san_pham : '' }}</li>
                         <li v-if="sanPham && sanPham.danh_muc"><strong>Danh mục:</strong> {{ sanPham.danh_muc.ten_danh_muc }}</li>
                       </ul>
                     </div>
                     <div class="tab-pane fade" style="color: var(--heading-color);" id="videos" role="tabpanel">
-                      <div v-if="sanPham && sanPham.video_url" class="row">
+                      <div v-if="safeVideoEmbedUrl" class="row">
                         <div class="col-lg-8">
                           <div class="ratio ratio-16x9 shadow-sm rounded overflow-hidden">
-                            <iframe :src="getEmbedUrl(sanPham.video_url)" title="Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                            <iframe :src="safeVideoEmbedUrl" title="Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
                           </div>
                         </div>
                       </div>
@@ -369,7 +371,7 @@
                     :aria-labelledby="'faqHeadL' + idx" 
                     data-bs-parent="#faqAccordionLeft"
                   >
-                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="faq.answer"></div>
+                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="sanitizeHtml(faq.answer)"></div>
                   </div>
                 </div>
               </div>
@@ -401,7 +403,7 @@
                     :aria-labelledby="'faqHeadR' + idx" 
                     data-bs-parent="#faqAccordionRight"
                   >
-                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="faq.answer"></div>
+                    <div class="accordion-body px-0 pt-0 pb-3 text-muted faq-answer-content" v-html="sanitizeHtml(faq.answer)"></div>
                   </div>
                 </div>
               </div>
@@ -416,15 +418,17 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useQuery, useMutation } from '@tanstack/vue-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import { useCartStore } from '../../../stores/cartStore';
 import ProductCard from '../../../components/client/ProductCard.vue';
+import { sanitizeHtml, sanitizeEmbedUrl } from '../../../utils/sanitizeHtml';
 import GLightbox from 'glightbox';
 import 'glightbox/dist/css/glightbox.min.css';
 
 const cartStore = useCartStore();
+const queryClient = useQueryClient();
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
 
 const route = useRoute();
@@ -529,31 +533,34 @@ const relatedProducts = computed(() => data.value?.data?.related_products || [])
 import { getImageUrl as resolveImageUrl } from '../../../utils/imageUrl';
 const getImageUrl = (path) => resolveImageUrl(path, 'https://placehold.co/400x300/f8f9fa/a1acb8?text=JPM');
 
-const getEmbedUrl = (url) => {
-  if (!url) return '';
-  
-  // Handle YouTube
-  if (url.includes('youtube.com') || url.includes('youtu.be')) {
-    let videoId = '';
-    if (url.includes('youtu.be/')) {
-      videoId = url.split('youtu.be/')[1].split('?')[0];
-    } else if (url.includes('youtube.com/watch')) {
-      try {
-        const urlParams = new URLSearchParams(new URL(url).search);
-        videoId = urlParams.get('v');
-      } catch (e) {
-        videoId = '';
-      }
-    } else if (url.includes('youtube.com/embed/')) {
-      return url; 
-    }
-    
-    if (videoId) {
-      return `https://www.youtube.com/embed/${videoId}`;
-    }
+const safeVideoEmbedUrl = computed(() => sanitizeEmbedUrl(sanPham.value?.video_url || ''));
+
+const isQuoteRequired = computed(() => {
+  if (!sanPham.value) return true;
+  if (sanPham.value.is_gia_lien_he) return true;
+  const price = parseFloat(sanPham.value.gia_ban);
+  return isNaN(price) || price <= 0;
+});
+
+const isOutOfStock = computed(() => {
+  if (!sanPham.value) return false;
+  if (sanPham.value.trang_thai === 'het_hang' || sanPham.value.trang_thai === 0) return true;
+  if (sanPham.value.is_out_of_stock) return true;
+  const stock = sanPham.value.ton_kho ?? sanPham.value.so_luong_ton;
+  if (!isQuoteRequired.value && stock !== undefined && stock !== null && Number(stock) <= 0) {
+    return true;
   }
-  
-  return url;
+  return false;
+});
+
+const maxStock = computed(() => {
+  const stock = sanPham.value?.ton_kho ?? sanPham.value?.so_luong_ton;
+  return (stock !== null && stock !== undefined && Number(stock) > 0) ? Number(stock) : 999;
+});
+
+const sanitizeQty = () => {
+  const parsed = Math.floor(Number(qty.value));
+  qty.value = Number.isFinite(parsed) ? Math.min(Math.max(1, parsed), maxStock.value) : 1;
 };
 
 const formatPrice = (price) => {
@@ -636,12 +643,35 @@ watch(productSlug, () => {
 
 
 const addToCart = (item, isRelated = false) => {
+    if (!isRelated) {
+      if (isOutOfStock.value) return;
+      sanitizeQty();
+    }
     const quantity = isRelated ? 1 : qty.value;
-    cartStore.addItem(item, quantity);
-    toaster.success("Thêm sản phẩm thành công");
+    if (cartStore.addItem(item, quantity)) {
+      toaster.success("Thêm sản phẩm thành công");
+    }
   };
 
-const saveMutation = useMutation({ mutationFn: (data) => axiosClient.post("/client/vat-tu-luu-tru", data), onSuccess: () => { toaster.success("Đã lưu vào Vật tư thường mua!"); }, onError: (error) => { if (error.response && error.response.status === 401) { toaster.error("Vui lòng đăng nhập để lưu vật tư!"); } else { toaster.error("Không thể lưu vật tư lúc này."); } } }); const saveToWishlist = () => { if (!sanPham.value) return; saveMutation.mutate({ san_pham_id: sanPham.value.id }); };
+const saveMutation = useMutation({
+  mutationFn: (data) => axiosClient.post("/client/vat-tu-luu-tru", data),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['vatTuLuuTru'] });
+    toaster.success("Đã lưu vào Vật tư thường mua!");
+  },
+  onError: (error) => {
+    if (error.response && error.response.status === 401) {
+      toaster.error("Vui lòng đăng nhập để lưu vật tư!");
+    } else {
+      toaster.error("Không thể lưu vật tư lúc này.");
+    }
+  }
+});
+
+const saveToWishlist = () => {
+  if (!sanPham.value || saveMutation.isPending.value) return;
+  saveMutation.mutate({ san_pham_id: sanPham.value.id });
+};
 
 const scrollToTabs = () => {
   const el = document.getElementById('product-tabs');

@@ -41,10 +41,12 @@ class DispatchNotificationJob implements ShouldQueue
 
         try {
             if ($isZalo) {
+                $digitsOnly = preg_replace('/\D+/', '', (string) $soDienThoai);
+                $zaloPhone = preg_replace('/^0/', '84', $digitsOnly);
                 $response = Http::withHeaders([
                     'access_token' => $apiKey,
                 ])->timeout(8)->post('https://business.openapi.zalo.me/message/template', [
-                    'phone' => preg_replace('/^0/', '84', $soDienThoai),
+                    'phone' => $zaloPhone,
                     'template_id' => $this->payload['template_id'] ?? config('services.zalo_zns.template_quote_ready'),
                     'template_data' => $this->payload['template_data'] ?? [],
                 ]);
@@ -66,6 +68,14 @@ class DispatchNotificationJob implements ShouldQueue
             $status = 'that_bai';
             $gatewayResponse = ['error' => $e->getMessage()];
             Log::error("Queued Notification Gateway Error (log #{$this->logId}): " . $e->getMessage());
+            $log->update([
+                'trang_thai' => $status,
+                'phan_hoi_gateway' => $gatewayResponse,
+            ]);
+            if ($this->attempts() < $this->tries) {
+                throw $e;
+            }
+            return;
         }
 
         $log->update([

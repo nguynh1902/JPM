@@ -533,6 +533,7 @@ import vSelect from "@vueform/multiselect";
 import axiosClient from "../../../api/axiosClient";
 import { computed } from "vue";
 import { useAuthStore } from "../../../stores/authStore";
+import { escapeHtml } from "../../../utils/sanitizeHtml";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import Swal from "sweetalert2";
 import { createToaster } from '../../../utils/notify';
@@ -628,10 +629,6 @@ export default {
   data() {
     return {
       activeTab: "MARINE",
-      currentUserRole:
-        JSON.parse(
-          localStorage.getItem("auth_user") || "{}",
-        ).roles?.[0]?.toUpperCase() || "ADMIN",
       searchKeyword: "",
       filterThuongHieuId: null,
       filterNhomId: null,
@@ -662,10 +659,10 @@ export default {
   },
   computed: {
     canAdd() {
-      return this.authStore.isAdmin || this.authStore.hasPermission('Thêm Phụ tùng');
+      return this.authStore.isAdmin || this.authStore.hasAnyPermission(['Nhân viên PIM', 'Thêm Phụ tùng']);
     },
     canEdit() {
-      return this.authStore.isAdmin || this.authStore.hasPermission('Sửa Phụ tùng');
+      return this.authStore.isAdmin || this.authStore.hasAnyPermission(['Nhân viên PIM', 'Sửa Phụ tùng']);
     },
     canDelete() {
       return this.authStore.isAdmin || this.authStore.hasPermission('Xóa Phụ tùng');
@@ -920,7 +917,7 @@ export default {
     async confirmDelete(item) {
         const result = await Swal.fire({
           title: 'Xác nhận xóa',
-          html: `Bạn có chắc chắn muốn xóa phụ tùng <b>"${item.ten_phu_tung}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Liên kết đơn hàng sẽ bị ảnh hưởng.</small>`, 
+          html: `Bạn có chắc chắn muốn xóa phụ tùng <b>"${escapeHtml(item.ten_phu_tung)}"</b>?<br><br><small class="text-danger">CẢNH BÁO: Liên kết đơn hàng sẽ bị ảnh hưởng.</small>`, 
           icon: 'warning',
           iconColor: '#dc3545',
           showCancelButton: true,

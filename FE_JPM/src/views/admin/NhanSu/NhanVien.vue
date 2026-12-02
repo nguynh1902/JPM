@@ -279,6 +279,7 @@ import vSelect from '@vueform/multiselect';
 import Swal from 'sweetalert2';
 import axiosClient from '../../../api/axiosClient';
 import { compressAvatar, formatBytes } from '../../../utils/imageOptimizer';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: "NhanVien",
@@ -511,7 +512,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: 'Xác nhận xóa tài khoản',
-          html: `Bạn có chắc chắn muốn xóa tài khoản nhân viên <b>"${item.name}"</b>?<div class="mt-2 small text-danger">Lưu ý: Dữ liệu liên kết có thể bị ảnh hưởng.</div>`,
+          html: `Bạn có chắc chắn muốn xóa tài khoản nhân viên <b>"${escapeHtml(item.name)}"</b>?<div class="mt-2 small text-danger">Lưu ý: Dữ liệu liên kết có thể bị ảnh hưởng.</div>`,
           icon: 'warning',
           iconColor: '#f82249',
           showCancelButton: true,

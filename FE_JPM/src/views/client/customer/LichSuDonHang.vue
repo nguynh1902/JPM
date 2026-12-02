@@ -247,7 +247,7 @@
                   </a>
                   <div class="d-inline-flex align-items-center gap-2 text-primary fw-semibold small">
                     <i class="bi bi-clock-history"></i>
-                    <span>Đã báo chuyển khoản — JPM đang đối soát Sacombank</span>
+                    <span>Đã báo chuyển khoản — JPM đang đối soát {{ vietQrData?.bank_name || settings?.vietqr_bank_name || 'ngân hàng' }}</span>
                   </div>
                 </div>
                 <button v-else type="button" class="btn btn-sm btn-outline-success fw-semibold" @click="openDepositReportModal(order)">
@@ -360,7 +360,7 @@
             <!-- Giai đoạn 4-5 (Đang giao / Hoàn thành): thay thế bằng Hóa đơn bán hàng chính thức (chỉ 1 nút chứng từ) -->
             <router-link
               v-else-if="order._type === 'order' && getStage(order) >= 4"
-              :to="`/don-hang/${order.ma_don_hang || order.code}?phone=${encodeURIComponent(getOrderCustomerPhone(order) || '')}`"
+              :to="getOrderInvoiceRoute(order)"
               class="btn btn-outline-secondary lux-action-btn"
             >
               <i class="bi bi-receipt me-1"></i>Xem hóa đơn
@@ -711,7 +711,7 @@
                 </router-link>
                 <router-link
                   v-else-if="selectedOrderForModal._type === 'order' && getStage(selectedOrderForModal) >= 4"
-                  :to="`/don-hang/${selectedOrderForModal.ma_don_hang || selectedOrderForModal.code}?phone=${encodeURIComponent(getOrderCustomerPhone(selectedOrderForModal) || '')}`"
+                  :to="getOrderInvoiceRoute(selectedOrderForModal)"
                   class="btn btn-outline-secondary lux-action-btn"
                   @click="closeProductModal"
                 >
@@ -1081,7 +1081,7 @@ const getProcessNote = (order) => {
     case 2: {
       if (isDepositReported(order)) {
         const at = formatReportTime(order.thoi_gian_bao_coc);
-        return `JPM đã tiếp nhận thông báo chuyển khoản${at ? ' lúc ' + at : ''} và đang kiểm tra tài khoản Sacombank.`;
+        return `JPM đã tiếp nhận thông báo chuyển khoản${at ? ' lúc ' + at : ''} và đang kiểm tra tài khoản ${settings.value?.vietqr_bank_name || 'ngân hàng'}.`;
       }
       if (order._type === 'quote' && !isQuoteAccepted(order)) {
         return 'Báo giá hiệu lực 72 giờ. Vui lòng xem đơn báo giá và bấm "Đồng ý chốt đơn" để lấy mã QR đặt cọc.';
@@ -1115,6 +1115,12 @@ const getOrderCustomerName = (order) => {
 const getOrderCustomerPhone = (order) => {
   if (!order) return '-';
   return order.khach_hang_sdt || order.khach_hang?.so_dien_thoai || authStore.user?.so_dien_thoai || '-';
+};
+
+const getOrderInvoiceRoute = (order) => {
+  const code = order?.ma_don_hang || order?.code || '';
+  const rawPhone = order?.khach_hang_sdt || order?.khach_hang?.so_dien_thoai || authStore.user?.so_dien_thoai || '';
+  return rawPhone ? `/don-hang/${code}?phone=${encodeURIComponent(rawPhone)}` : `/don-hang/${code}`;
 };
 
 const getOrderCustomerEmail = (order) => {
@@ -1430,6 +1436,7 @@ const submitDepositReport = async (file) => {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
 
+    const bankNameForToast = vietQrData.value?.bank_name || settings.value?.vietqr_bank_name || 'ngân hàng';
     depositReportTarget.value = null;
     activeQrOrderCode.value = null;
     vietQrData.value = null;
@@ -1440,7 +1447,7 @@ const submitDepositReport = async (file) => {
     ]);
 
     toaster.success(
-      res?.message || res?.data?.message || `${settings.value?.company_name || 'JPM Marine'} đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản ${vietQrData.value?.bank_name || settings.value?.vietqr_bank_name || 'ngân hàng'}.`
+      res?.message || res?.data?.message || `${settings.value?.company_name || 'JPM Marine'} đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản ${bankNameForToast}.`
     );
   } catch (err) {
     toaster.error(err?.response?.data?.message || 'Không thể gửi thông báo chuyển khoản lúc này.');

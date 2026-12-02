@@ -530,7 +530,10 @@ const scrollToHighlightedRow = (code) => {
   if (!code) return;
   nextTick(() => {
     setTimeout(() => {
-      const targetEl = document.querySelector(`[data-part-code="${code}"]`);
+      const escapedCode = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(String(code))
+        : String(code).replace(/(["\\])/g, '\\$1');
+      const targetEl = document.querySelector(`[data-part-code="${escapedCode}"]`);
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -558,6 +561,7 @@ watch([diagramsList, targetPartCode], ([newVal, partCode]) => {
 }, { immediate: true });
 
 watch(activeComponentId, () => {
+  selectedParts.value = [];
   if (targetPartCode.value) {
     scrollToHighlightedRow(targetPartCode.value);
   }
@@ -649,7 +653,14 @@ const activeComponentName = computed(() => {
 
 const currentParts = computed(() => {
   if (!activeDiagram.value || !activeDiagram.value.chi_tiets) return [];
-  return [...activeDiagram.value.chi_tiets].sort((a, b) => a.ref_number - b.ref_number);
+  return [...activeDiagram.value.chi_tiets].sort((a, b) => {
+    const refA = String(a?.ref_number ?? '').trim();
+    const refB = String(b?.ref_number ?? '').trim();
+    if (!refA && !refB) return (a?.id || 0) - (b?.id || 0);
+    if (!refA) return 1;
+    if (!refB) return -1;
+    return refA.localeCompare(refB, undefined, { numeric: true, sensitivity: 'base' });
+  });
 });
 
 const selectedParts = ref([]);

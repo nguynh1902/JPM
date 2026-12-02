@@ -35,6 +35,12 @@ class SanPhamService
     public function create(array $data)
     {
         try {
+            if (!isset($data['gia_ban']) || $data['gia_ban'] === null || $data['gia_ban'] === '') {
+                $data['gia_ban'] = 0;
+            }
+            if (!isset($data['so_luong_ton']) || $data['so_luong_ton'] === null || $data['so_luong_ton'] === '') {
+                $data['so_luong_ton'] = 0;
+            }
             return SanPham::create($data);
         } catch (Exception $e) {
             throw new Exception("Lỗi khi thêm sản phẩm: " . $e->getMessage());
@@ -54,6 +60,12 @@ class SanPhamService
     {
         try {
             $sanPham = $this->getById($id);
+            if (array_key_exists('gia_ban', $data) && ($data['gia_ban'] === null || $data['gia_ban'] === '')) {
+                $data['gia_ban'] = 0;
+            }
+            if (array_key_exists('so_luong_ton', $data) && ($data['so_luong_ton'] === null || $data['so_luong_ton'] === '')) {
+                $data['so_luong_ton'] = 0;
+            }
             $sanPham->update($data);
             return $sanPham->fresh('danhMuc');
         } catch (Exception $e) {

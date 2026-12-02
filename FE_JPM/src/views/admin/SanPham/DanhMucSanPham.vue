@@ -125,6 +125,7 @@ import axiosClient from "../../../api/axiosClient";
 import Swal from "sweetalert2";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "../../../stores/authStore";
+import { escapeHtml } from "../../../utils/sanitizeHtml";
 
 export default {
   name: "DanhMucSanPham",
@@ -264,7 +265,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: "Xác nhận xóa",
-        html: "Bạn có chắc chắn muốn xóa danh mục <b>\"" + item.ten_danh_muc + "\"</b>?<br><br><small class=\"text-danger\">Lưu ý: Không thể xóa nếu có danh mục con hoặc sản phẩm.</small>",
+        html: "Bạn có chắc chắn muốn xóa danh mục <b>\"" + escapeHtml(item.ten_danh_muc) + "\"</b>?<br><br><small class=\"text-danger\">Lưu ý: Không thể xóa nếu có danh mục con hoặc sản phẩm.</small>",
         icon: "warning",
         iconColor: "#dc3545",
         showCancelButton: true,

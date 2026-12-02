@@ -109,7 +109,7 @@ class DocumentMailService
             throw new \RuntimeException('Chưa đủ thông tin SMTP (cần Email gửi hợp lệ và Mật khẩu ứng dụng 16 ký tự). Vui lòng nhập và bấm Lưu Thay Đổi trước.');
         }
 
-        $frontendUrl = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
         $payload = [
             'isQuote'      => true,
             'docTitle'     => 'PHIẾU BÁO GIÁ MẪU (KIỂM THỬ)',
@@ -208,7 +208,7 @@ class DocumentMailService
         $depositRequired = max(0.0, (float) ($quote->tien_coc_yeu_cau ?? 0));
         $paid = max(0.0, (float) ($quote->da_thu ?? 0));
 
-        $frontendUrl = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
         $ctaUrl = !empty($quote->token) ? "{$frontendUrl}/bao-gia/{$quote->token}" : "{$frontendUrl}/tra-cuu-don-hang";
 
         $payload = [
@@ -303,7 +303,7 @@ class DocumentMailService
             ? "Cảm ơn Quý khách đã tin tưởng lựa chọn {$company['name']}. Đơn hàng #{$order->ma_don_hang} đã hoàn tất giao hàng và thanh toán đầy đủ. Dưới đây là Hóa Đơn Bán Hàng chi tiết để Quý khách lưu trữ và đối chiếu bảo hành."
             : "Chúng tôi đã xác nhận khoản thanh toán đặt cọc cho đơn hàng #{$order->ma_don_hang} và đang tiến hành chuẩn bị phụ tùng. Dưới đây là biên nhận & hóa đơn chi tiết đơn hàng của Quý khách.";
 
-        $frontendUrl = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
         $ctaUrl = "{$frontendUrl}/don-hang/{$order->ma_don_hang}";
 
         $payload = [

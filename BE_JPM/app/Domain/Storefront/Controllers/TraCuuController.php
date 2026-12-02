@@ -351,13 +351,24 @@ class TraCuuController extends Controller
         $data = $request->validate([
             'ho_ten' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'so_dien_thoai' => 'required|string|max:20',
-            'noi_dung' => 'required|string',
+            'so_dien_thoai' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s().]{8,20}$/'],
+            'noi_dung' => 'required|string|max:5000',
+        ], [
+            'so_dien_thoai.regex' => 'Số điện thoại không hợp lệ.',
+            'noi_dung.max' => 'Nội dung liên hệ tối đa 5.000 ký tự.',
         ]);
-        
+
+        $data['ho_ten'] = trim($data['ho_ten']);
+        $data['email'] = trim($data['email']);
+        $data['so_dien_thoai'] = trim($data['so_dien_thoai']);
+        $data['noi_dung'] = trim($data['noi_dung']);
+        if ($data['ho_ten'] === '' || $data['noi_dung'] === '') {
+            return response()->json(['success' => false, 'message' => 'Vui lòng nhập đầy đủ họ tên và nội dung liên hệ.'], 422);
+        }
+
         $data['trang_thai'] = 'Mới';
         LienHe::create($data);
-        
+
         return response()->json(['success' => true, 'message' => 'Đã gửi liên hệ thành công.']);
     }
 
@@ -493,7 +504,11 @@ class TraCuuController extends Controller
     // Lấy chi tiết thương hiệu theo code (YAM, HON...) để load catalog
     public function thuongHieuChiTiet($code)
     {
-        $brand = ThuongHieu::where('code', strtoupper($code))->orWhere('name', 'LIKE', $code)->first();
+        $brand = ThuongHieu::where('status', 1)
+            ->where(function ($q) use ($code) {
+                $q->where('code', strtoupper($code))->orWhere('name', 'LIKE', $code);
+            })
+            ->first();
         if (!$brand) {
             return response()->json(['success' => false, 'message' => 'Brand not found'], 404);
         }
@@ -547,11 +562,15 @@ class TraCuuController extends Controller
     // Lấy danh sách nhóm phụ tùng
     public function nhomPhuTung(Request $request)
     {
-        $thuongHieuId = $request->get('thuong_hieu_id');
-        $loaiDongCoId = $request->get('loai_dong_co_id');
-        $dongCoModelId = $request->get('dong_co_model_id');
-        $namSx = $request->get('nam_sx');
-        $loaiNhip = $request->get('loai_nhip');
+        $thuongHieuId = $request->integer('thuong_hieu_id') ?: null;
+        $loaiDongCoId = $request->integer('loai_dong_co_id') ?: null;
+        $dongCoModelId = $request->integer('dong_co_model_id') ?: null;
+        $namSx = $request->integer('nam_sx') ?: null;
+        $rawNhip = $request->query('loai_nhip');
+        $loaiNhip = is_scalar($rawNhip) ? mb_substr(trim((string) $rawNhip), 0, 30) : null;
+        if ($loaiNhip === '') {
+            $loaiNhip = null;
+        }
         $ver = CatalogCacheService::getVersion();
 
         $cacheKey = "public_nhom_phu_tung_v{$ver}_" . ($thuongHieuId ?? 'all') . '_' . ($loaiDongCoId ?? 'all') . '_' . ($dongCoModelId ?? 'all') . '_' . ($namSx ?? 'all') . '_' . ($loaiNhip ?? 'all');
@@ -637,12 +656,12 @@ class TraCuuController extends Controller
     // Lấy danh sách model động cơ (có thể lọc theo brand)
     public function loaiDongCo(Request $request)
     {
+        $brandId = $request->integer('thuong_hieu_id') ?: null;
         $ver = CatalogCacheService::getVersion();
-        $cacheKey = "public_loai_dong_co_v{$ver}_" . ($request->thuong_hieu_id ?? 'all');
-        $types = \Illuminate\Support\Facades\Cache::remember($cacheKey, 86400, function () use ($request) {
+        $cacheKey = "public_loai_dong_co_v{$ver}_" . ($brandId ?? 'all');
+        $types = \Illuminate\Support\Facades\Cache::remember($cacheKey, 86400, function () use ($brandId) {
             $query = \App\Domain\MarineCatalog\Models\LoaiDongCo::where('trang_thai', 1);
-            if ($request->has('thuong_hieu_id') && $request->thuong_hieu_id != '') {
-                $brandId = $request->thuong_hieu_id;
+            if ($brandId) {
                 $query->whereHas('dongCoModels', function($q) use ($brandId) {
                     $q->where('thuong_hieu_id', $brandId)->where('trang_thai', 1);
                 });
@@ -658,22 +677,29 @@ class TraCuuController extends Controller
 
     public function dongCoModel(Request $request)
     {
-        $loaiNhip = $request->get('loai_nhip');
+        $thuongHieuId = $request->integer('thuong_hieu_id') ?: null;
+        $loaiDongCoId = $request->integer('loai_dong_co_id') ?: null;
+        $namSx = $request->integer('nam_sx') ?: null;
+        $rawNhip = $request->query('loai_nhip');
+        $loaiNhip = is_scalar($rawNhip) ? mb_substr(trim((string) $rawNhip), 0, 30) : null;
+        if ($loaiNhip === '') {
+            $loaiNhip = null;
+        }
         $ver = CatalogCacheService::getVersion();
-        $cacheKey = "public_dong_co_model_v{$ver}_" . ($request->thuong_hieu_id ?? 'all') . '_' . ($request->loai_dong_co_id ?? 'all') . '_' . ($request->nam_sx ?? 'all') . '_' . ($loaiNhip ?? 'all');
-        $models = Cache::remember($cacheKey, 86400, function () use ($request, $loaiNhip) {
+        $cacheKey = "public_dong_co_model_v{$ver}_" . ($thuongHieuId ?? 'all') . '_' . ($loaiDongCoId ?? 'all') . '_' . ($namSx ?? 'all') . '_' . ($loaiNhip ?? 'all');
+        $models = Cache::remember($cacheKey, 86400, function () use ($thuongHieuId, $loaiDongCoId, $namSx, $loaiNhip) {
             $query = DongCoModel::where('trang_thai', 1);
             
-            if ($request->has('thuong_hieu_id') && $request->thuong_hieu_id != '') {
-                $query->where('thuong_hieu_id', $request->thuong_hieu_id);
+            if ($thuongHieuId) {
+                $query->where('thuong_hieu_id', $thuongHieuId);
             }
-            if ($request->has('loai_dong_co_id') && $request->loai_dong_co_id != '') {
-                $query->where('loai_dong_co_id', $request->loai_dong_co_id);
+            if ($loaiDongCoId) {
+                $query->where('loai_dong_co_id', $loaiDongCoId);
             }
-            if ($request->has('nam_sx') && $request->nam_sx != '') {
-                $query->where('nam_san_xuat', (int)$request->nam_sx);
+            if ($namSx) {
+                $query->where('nam_san_xuat', $namSx);
             }
-            if ($loaiNhip !== null && $loaiNhip !== '') {
+            if ($loaiNhip !== null) {
                 $this->applyLoaiNhipFilter($query, $loaiNhip);
             }
             return $query->get();
@@ -688,20 +714,26 @@ class TraCuuController extends Controller
     // Lấy danh sách năm sản xuất dựa trên dữ liệu model (hoặc range tĩnh)
     public function namSanXuat(Request $request)
     {
-        $loaiNhip = $request->get('loai_nhip');
+        $thuongHieuId = $request->integer('thuong_hieu_id') ?: null;
+        $loaiDongCoId = $request->integer('loai_dong_co_id') ?: null;
+        $rawNhip = $request->query('loai_nhip');
+        $loaiNhip = is_scalar($rawNhip) ? mb_substr(trim((string) $rawNhip), 0, 30) : null;
+        if ($loaiNhip === '') {
+            $loaiNhip = null;
+        }
         $ver = CatalogCacheService::getVersion();
-        $cacheKey = "public_nam_san_xuat_v{$ver}_" . ($request->thuong_hieu_id ?? 'all') . '_' . ($request->loai_dong_co_id ?? 'all') . '_' . ($loaiNhip ?? 'all');
+        $cacheKey = "public_nam_san_xuat_v{$ver}_" . ($thuongHieuId ?? 'all') . '_' . ($loaiDongCoId ?? 'all') . '_' . ($loaiNhip ?? 'all');
         
-        $years = Cache::remember($cacheKey, 86400, function () use ($request, $loaiNhip) {
+        $years = Cache::remember($cacheKey, 86400, function () use ($thuongHieuId, $loaiDongCoId, $loaiNhip) {
             $query = DongCoModel::where('trang_thai', 1);
 
-            if ($request->has('thuong_hieu_id') && $request->thuong_hieu_id != '') {
-                $query->where('thuong_hieu_id', $request->thuong_hieu_id);
+            if ($thuongHieuId) {
+                $query->where('thuong_hieu_id', $thuongHieuId);
             }
-            if ($request->has('loai_dong_co_id') && $request->loai_dong_co_id != '') {
-                $query->where('loai_dong_co_id', $request->loai_dong_co_id);
+            if ($loaiDongCoId) {
+                $query->where('loai_dong_co_id', $loaiDongCoId);
             }
-            if ($loaiNhip !== null && $loaiNhip !== '') {
+            if ($loaiNhip !== null) {
                 $this->applyLoaiNhipFilter($query, $loaiNhip);
             }
 
@@ -717,17 +749,19 @@ class TraCuuController extends Controller
     // Lấy danh sách loại thì (Stroke: 2 Thì / 4 Thì) dựa trên dữ liệu model
     public function loaiNhip(Request $request)
     {
+        $thuongHieuId = $request->integer('thuong_hieu_id') ?: null;
+        $loaiDongCoId = $request->integer('loai_dong_co_id') ?: null;
         $ver = CatalogCacheService::getVersion();
-        $cacheKey = "public_loai_nhip_v{$ver}_" . ($request->thuong_hieu_id ?? 'all') . '_' . ($request->loai_dong_co_id ?? 'all');
+        $cacheKey = "public_loai_nhip_v{$ver}_" . ($thuongHieuId ?? 'all') . '_' . ($loaiDongCoId ?? 'all');
 
-        $strokes = Cache::remember($cacheKey, 86400, function () use ($request) {
+        $strokes = Cache::remember($cacheKey, 86400, function () use ($thuongHieuId, $loaiDongCoId) {
             $query = DongCoModel::where('trang_thai', 1);
 
-            if ($request->has('thuong_hieu_id') && $request->thuong_hieu_id != '') {
-                $query->where('thuong_hieu_id', $request->thuong_hieu_id);
+            if ($thuongHieuId) {
+                $query->where('thuong_hieu_id', $thuongHieuId);
             }
-            if ($request->has('loai_dong_co_id') && $request->loai_dong_co_id != '') {
-                $query->where('loai_dong_co_id', $request->loai_dong_co_id);
+            if ($loaiDongCoId) {
+                $query->where('loai_dong_co_id', $loaiDongCoId);
             }
 
             return $query->select('loai_nhip')
@@ -1089,6 +1123,7 @@ class TraCuuController extends Controller
     {
         $decodedCode = trim((string) $modelCode);
         $model = DongCoModel::with('thuongHieu')
+            ->where('trang_thai', 1)
             ->where(function ($q) use ($decodedCode) {
                 $q->where('ma_model', strtoupper($decodedCode));
                 CodeSearchHelper::whereCodeEquals($q, 'ma_model', $decodedCode, true);

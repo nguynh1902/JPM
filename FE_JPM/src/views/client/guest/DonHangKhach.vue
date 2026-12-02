@@ -53,6 +53,15 @@
         >
           <template #action>
             <div class="d-flex justify-content-center gap-2 flex-wrap">
+              <button
+                v-if="orderCode"
+                type="button"
+                class="btn exdoc-btn exdoc-btn-outline"
+                @click="retryPhoneEntry"
+              >
+                <i class="bi bi-telephone"></i>
+                <span>Nhập lại SĐT</span>
+              </button>
               <router-link to="/tra-cuu-don-hang" class="btn exdoc-btn exdoc-btn-outline">
                 <i class="bi bi-search"></i>
                 <span>Tra cứu giao dịch</span>
@@ -428,7 +437,7 @@
           <div class="exdoc-vietqr-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <strong>THÔNG TIN CHUYỂN KHOẢN ĐẶT CỌC (VIETQR NAPAS 24/7)</strong>
             <span v-if="isDepositReported" class="badge bg-primary-subtle text-primary border border-primary-subtle">
-              Chờ đối soát Sacombank
+              Chờ đối soát ngân hàng
             </span>
             <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
               Chờ thanh toán cọc
@@ -472,7 +481,7 @@
                   <div class="d-inline-flex align-items-center gap-2 text-primary fw-semibold small">
                     <i class="bi bi-clock-history"></i>
                     <span>
-                      Đã báo chuyển khoản{{ order.thoi_gian_bao_coc ? ' lúc ' + formatDateTime(order.thoi_gian_bao_coc) : '' }} — JPM đang đối soát Sacombank
+                      Đã báo chuyển khoản{{ order.thoi_gian_bao_coc ? ' lúc ' + formatDateTime(order.thoi_gian_bao_coc) : '' }} — JPM đang đối soát {{ vietQrData?.bank_name || settings?.vietqr_bank_name || 'ngân hàng' }}
                     </span>
                   </div>
                 </div>
@@ -488,6 +497,28 @@
               </div>
             </div>
           </div>
+          <div v-else-if="vietQrLoading" class="text-center py-4 text-muted small">
+            <span class="spinner-border spinner-border-sm text-danger me-2" role="status"></span>
+            <span>Đang nạp thông tin mã VietQR...</span>
+          </div>
+          <div v-else class="text-center py-4">
+            <p class="text-muted small mb-3">
+              {{ vietQrError || 'Chưa thể tải mã VietQR lúc này. Bạn có thể thử tải lại hoặc xác nhận chuyển khoản thủ công.' }}
+            </p>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-outline-danger" @click="loadVietQR">
+                <i class="bi bi-arrow-clockwise me-1"></i> Tải lại mã VietQR
+              </button>
+              <button
+                v-if="!isDepositReported"
+                type="button"
+                class="btn btn-sm btn-outline-success fw-semibold"
+                @click="showDepositReportModal = true"
+              >
+                <i class="bi bi-receipt me-1"></i> Xác nhận đã chuyển cọc / Tải ảnh
+              </button>
+            </div>
+          </div>
         </section>
       </template>
 
@@ -496,6 +527,7 @@
         :code="order?.ma_don_hang || ''"
         :amount-formatted="vietQrData?.amount_formatted || formatCurrency(order?.tien_coc_yeu_cau || order?.tong_tien || 0)"
         :transfer-content="vietQrData?.transfer_content || (order?.ma_don_hang ? `COC ${order.ma_don_hang}` : '')"
+        :bank-name="vietQrData?.bank_name || settings?.vietqr_bank_name || ''"
         :submitting="isSubmittingReport"
         @close="showDepositReportModal = false"
         @submit="submitOrderDepositReport"
@@ -530,6 +562,8 @@ export default {
       needsPhonePrompt: false,
       error: null,
       vietQrData: null,
+      vietQrLoading: false,
+      vietQrError: '',
       showDepositReportModal: false,
       isSubmittingReport: false
     };
@@ -666,6 +700,11 @@ export default {
       }
       await this.fetchOrder();
     },
+    retryPhoneEntry() {
+      this.error = null;
+      this.phone = '';
+      this.needsPhonePrompt = true;
+    },
     async submitPhoneVerification() {
       if (!this.phone) return;
       this.needsPhonePrompt = false;
@@ -700,14 +739,21 @@ export default {
     },
     async loadVietQR() {
       if (!this.order?.ma_don_hang) return;
+      this.vietQrLoading = true;
+      this.vietQrError = '';
       try {
         const res = await axiosClient.get(`/public/vietqr/don-hang/${this.order.ma_don_hang}`);
         const payload = res?.qr_url ? res : res?.data;
-        if (payload && (res?.success || payload?.success)) {
+        if (payload && payload.qr_url && (res?.success || payload?.success)) {
           this.vietQrData = payload;
+        } else {
+          this.vietQrError = 'Hệ thống chưa cấu hình tài khoản VietQR. Vui lòng liên hệ Zalo kỹ thuật.';
         }
       } catch (err) {
         console.error('Không thể nạp mã VietQR:', err);
+        this.vietQrError = 'Không thể kết nối máy chủ để tải mã VietQR. Vui lòng thử lại.';
+      } finally {
+        this.vietQrLoading = false;
       }
     },
     async submitOrderDepositReport(file) {

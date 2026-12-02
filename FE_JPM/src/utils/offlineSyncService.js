@@ -64,6 +64,9 @@ export const syncOfflineData = async (toaster) => {
     toaster.info(`Đang đồng bộ ${drafts.length} bản ghi ngoại tuyến...`);
   }
 
+  let syncedCount = 0;
+  let failedCount = 0;
+
   for (const draft of drafts) {
     try {
       if (draft.method === 'POST') {
@@ -76,13 +79,21 @@ export const syncOfflineData = async (toaster) => {
       
       // Xóa sau khi sync thành công
       await removeDraft(draft.id);
+      syncedCount++;
     } catch (error) {
+      failedCount++;
       console.error('Lỗi khi đồng bộ draft:', draft.id, error);
     }
   }
 
   if (toaster) {
-    toaster.success('Đã đồng bộ dữ liệu ngoại tuyến thành công.');
+    if (syncedCount > 0 && failedCount === 0) {
+      toaster.success(`Đã đồng bộ ${syncedCount} bản ghi ngoại tuyến thành công.`);
+    } else if (syncedCount > 0 && failedCount > 0) {
+      toaster.warning(`Đã đồng bộ ${syncedCount} bản ghi; còn ${failedCount} bản ghi chưa thể gửi lại.`);
+    } else if (failedCount > 0) {
+      toaster.error('Không thể đồng bộ dữ liệu ngoại tuyến lúc này. Hệ thống sẽ thử lại khi kết nối ổn định.');
+    }
   }
 };
 

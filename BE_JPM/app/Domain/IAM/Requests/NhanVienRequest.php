@@ -35,7 +35,7 @@ class NhanVienRequest extends FormRequest
 
         return [
             'name' => 'required|string|max:100',
-            'role' => 'required|string',
+            'role' => 'required|string|exists:roles,name|not_in:customer',
             'email' => $emailRule,
             'phone' => $phoneRule,
             'status' => 'nullable|integer|in:0,1',

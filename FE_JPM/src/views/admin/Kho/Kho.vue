@@ -180,6 +180,7 @@ import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';
 import { useAuthStore } from '../../../stores/authStore';
+import { escapeHtml } from '../../../utils/sanitizeHtml';
 
 export default {
   name: "Kho",
@@ -321,7 +322,7 @@ export default {
     async confirmDelete(item) {
       const result = await Swal.fire({
         title: 'Xác nhận xóa',
-        html: `Bạn có chắc chắn muốn xóa kho bãi <b>"${item.ten_kho}"</b>?<br><br><small class="text-danger">Lưu ý: Hệ thống sẽ từ chối xóa nếu kho vẫn còn hàng tồn hoặc hàng đang giữ chỗ.</small>`,
+        html: `Bạn có chắc chắn muốn xóa kho bãi <b>"${escapeHtml(item.ten_kho)}"</b>?<br><br><small class="text-danger">Lưu ý: Hệ thống sẽ từ chối xóa nếu kho vẫn còn hàng tồn hoặc hàng đang giữ chỗ.</small>`,
         icon: 'warning',
         iconColor: '#dc3545',
         showCancelButton: true,

@@ -535,6 +535,7 @@ import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import { sanitizeHtml } from '../../../utils/sanitizeHtml';
 
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
 const FALLBACK = 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=1000&auto=format&fit=crop&q=80';
@@ -589,11 +590,7 @@ export default {
     const contentAndToc = computed(() => {
       if (!article.value) return { html: '', toc: [] };
 
-      let raw = String(article.value.content || '')
-        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-        .replace(/<(iframe|object|embed|form)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-        .replace(/javascript\s*:/gi, '');
+      let raw = sanitizeHtml(article.value.content || '');
 
       // Chỉ bổ sung nội dung mẫu nếu bài viết trong DB hoàn toàn rỗng
       if (!raw || raw.trim().length === 0) {

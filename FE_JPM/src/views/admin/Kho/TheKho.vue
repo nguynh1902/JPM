@@ -29,7 +29,7 @@
           </li>
         </ul>
 
-        <button class="btn btn-primary text-nowrap shadow-sm" @click="exportExcel">
+        <button class="btn btn-primary text-nowrap shadow-sm" :disabled="isLoading || isLoadingXnt" @click="exportExcel">
           <i class="bx bx-export me-1"></i> Xuất Excel (CSV)
         </button>
       </div>

@@ -474,7 +474,7 @@
           <div class="exdoc-vietqr-head d-flex flex-wrap justify-content-between align-items-center gap-2">
             <strong>THÔNG TIN CHUYỂN KHOẢN ĐẶT CỌC (VIETQR NAPAS 24/7)</strong>
             <span v-if="isDepositReported" class="badge bg-primary-subtle text-primary border border-primary-subtle">
-              Chờ đối soát Sacombank
+              Chờ đối soát ngân hàng
             </span>
             <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
               Đã chốt · Chờ đặt cọc
@@ -535,7 +535,7 @@
                   <div class="d-inline-flex align-items-center gap-2 text-primary fw-semibold small">
                     <i class="bi bi-clock-history"></i>
                     <span>
-                      Đã báo chuyển khoản{{ quote.thoi_gian_bao_coc ? ' lúc ' + formatDateTime(quote.thoi_gian_bao_coc) : '' }} — JPM đang đối soát Sacombank
+                      Đã báo chuyển khoản{{ quote.thoi_gian_bao_coc ? ' lúc ' + formatDateTime(quote.thoi_gian_bao_coc) : '' }} — JPM đang đối soát {{ vietQrData?.bank_name || settings?.vietqr_bank_name || 'ngân hàng' }}
                     </span>
                   </div>
                 </div>
@@ -551,6 +551,28 @@
               </div>
             </div>
           </div>
+          <div v-else-if="vietQrLoading" class="text-center py-4 text-muted small">
+            <span class="spinner-border spinner-border-sm text-danger me-2" role="status"></span>
+            <span>Đang nạp thông tin mã VietQR...</span>
+          </div>
+          <div v-else class="text-center py-4">
+            <p class="text-muted small mb-3">
+              {{ vietQrError || 'Chưa thể tải mã VietQR lúc này. Bạn có thể thử tải lại hoặc xác nhận chuyển khoản thủ công.' }}
+            </p>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-outline-danger" @click="loadVietQR">
+                <i class="bi bi-arrow-clockwise me-1"></i> Tải lại mã VietQR
+              </button>
+              <button
+                v-if="!isDepositReported"
+                type="button"
+                class="btn btn-sm btn-outline-success fw-semibold"
+                @click="showDepositReportModal = true"
+              >
+                <i class="bi bi-receipt me-1"></i> Xác nhận đã chuyển cọc / Tải ảnh
+              </button>
+            </div>
+          </div>
         </section>
       </template>
 
@@ -559,6 +581,7 @@
         :code="quote?.ma_yeu_cau || ''"
         :amount-formatted="formatCurrency(quote?.tien_coc_yeu_cau || quote?.tong_tien || 0)"
         :transfer-content="vietQrData?.transfer_content || (quote?.ma_yeu_cau ? `COC ${quote.ma_yeu_cau}` : '')"
+        :bank-name="vietQrData?.bank_name || settings?.vietqr_bank_name || ''"
         :submitting="isSubmitting"
         @close="showDepositReportModal = false"
         @submit="submitQuoteDepositReport"
@@ -593,6 +616,8 @@ export default {
       isSubmitting: false,
       showDepositReportModal: false,
       vietQrData: null,
+      vietQrLoading: false,
+      vietQrError: '',
       remainingSeconds: 0,
       countdownTimer: null
     }
@@ -782,14 +807,21 @@ export default {
     },
     async loadVietQR() {
       if (!this.quote || !this.quote.ma_yeu_cau) return
+      this.vietQrLoading = true
+      this.vietQrError = ''
       try {
         const res = await axiosClient.get(`/public/vietqr/bao-gia/${this.quote.ma_yeu_cau}`)
         const payload = res?.qr_url ? res : res?.data
-        if (payload && (res.success || payload.success)) {
+        if (payload && payload.qr_url && (res.success || payload.success)) {
           this.vietQrData = payload
+        } else {
+          this.vietQrError = 'Hệ thống chưa cấu hình tài khoản VietQR. Vui lòng liên hệ Zalo kỹ thuật.'
         }
       } catch (err) {
         console.error('Không thể nạp mã VietQR cọc:', err)
+        this.vietQrError = 'Không thể kết nối máy chủ để tải mã VietQR. Vui lòng thử lại.'
+      } finally {
+        this.vietQrLoading = false
       }
     },
     async fetchQuote() {

@@ -22,8 +22,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'login_id' => 'required|string',
-            'password' => 'required',
+            'login_id' => 'required|string|max:100',
+            'password' => 'required|string|max:100',
             'login_channel' => 'nullable|string|in:client,portal',
         ];
     }

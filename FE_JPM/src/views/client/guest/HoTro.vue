@@ -98,9 +98,10 @@
                   <div>
                     <div class="contact-item-title">Hotline Kỹ Thuật & Mua Hàng</div>
                     <div>
-                      <a :href="'tel:' + (settings.company_hotline || '').replace(/\s+/g, '')" class="contact-item-desc text-decoration-none">
-                        {{ settings.company_hotline || 'Đang cập nhật' }}
+                      <a v-if="settings.company_hotline" :href="'tel:' + String(settings.company_hotline).replace(/[^\d+]/g, '')" class="contact-item-desc text-decoration-none">
+                        {{ settings.company_hotline }}
                       </a>
+                      <span v-else class="contact-item-desc">Đang cập nhật</span>
                     </div>
                   </div>
                 </div>
@@ -169,9 +170,10 @@
                   <label class="contact-field-label">HỌ VÀ TÊN <span class="text-danger">*</span></label>
                   <input
                     type="text"
-                    v-model="formData.ho_ten"
+                    v-model.trim="formData.ho_ten"
                     class="form-control contact-field-input"
                     placeholder="Nguyễn Văn A"
+                    maxlength="120"
                     required
                   >
                 </div>
@@ -180,9 +182,10 @@
                   <label class="contact-field-label">ĐỊA CHỈ EMAIL <span class="text-danger">*</span></label>
                   <input
                     type="email"
-                    v-model="formData.email"
+                    v-model.trim="formData.email"
                     class="form-control contact-field-input"
                     placeholder="email@domain.com"
+                    maxlength="120"
                     required
                   >
                 </div>
@@ -191,9 +194,10 @@
                   <label class="contact-field-label">SỐ ĐIỆN THOẠI LIÊN HỆ <span class="text-danger">*</span></label>
                   <input
                     type="tel"
-                    v-model="formData.so_dien_thoai"
+                    v-model.trim="formData.so_dien_thoai"
                     class="form-control contact-field-input"
                     placeholder="Nhập số điện thoại của bạn..."
+                    maxlength="20"
                     required
                   >
                 </div>
@@ -201,9 +205,10 @@
                 <div class="col-12">
                   <label class="contact-field-label">NỘI DUNG CÂU HỎI / YÊU CẦU <span class="text-danger">*</span></label>
                   <textarea
-                    v-model="formData.noi_dung"
+                    v-model.trim="formData.noi_dung"
                     class="form-control contact-field-input"
                     rows="5"
+                    maxlength="5000"
                     placeholder="Nhập nội dung lời nhắn..."
                     required
                   ></textarea>
@@ -443,6 +448,8 @@ import {
 } from '../../../utils/googleMaps';
 import Swal from 'sweetalert2';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import { sanitizeHtml } from '../../../utils/sanitizeHtml';
+import { isValidPhone, isValidEmail } from '../../../utils/validators';
 
 export default {
   name: 'HoTro',
@@ -498,14 +505,6 @@ export default {
         activeBranch.value?.address || settings.value?.company_address
       );
     });
-
-    const sanitizeHtml = (raw) => {
-      return String(raw || '')
-        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-        .replace(/<(iframe|object|embed|form)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-        .replace(/javascript\s*:/gi, '');
-    };
 
     const { data: faqsData } = useQuery({
       queryKey: ['client-faqs'],
@@ -598,9 +597,33 @@ export default {
     });
 
     const submitForm = async () => {
+      if (isSubmitting.value) return;
+      const payload = {
+        ho_ten: String(formData.value.ho_ten || '').trim(),
+        email: String(formData.value.email || '').trim(),
+        so_dien_thoai: String(formData.value.so_dien_thoai || '').trim(),
+        noi_dung: String(formData.value.noi_dung || '').trim(),
+      };
+      if (!payload.ho_ten || payload.ho_ten.length < 2) {
+        Swal.fire({ title: 'Thiếu thông tin', text: 'Vui lòng nhập họ và tên hợp lệ.', icon: 'warning', confirmButtonColor: '#0A1128' });
+        return;
+      }
+      if (!isValidEmail(payload.email)) {
+        Swal.fire({ title: 'Email không hợp lệ', text: 'Vui lòng nhập đúng định dạng địa chỉ email.', icon: 'warning', confirmButtonColor: '#0A1128' });
+        return;
+      }
+      if (!isValidPhone(payload.so_dien_thoai)) {
+        Swal.fire({ title: 'Số điện thoại không hợp lệ', text: 'Vui lòng nhập số điện thoại hợp lệ (9–11 chữ số).', icon: 'warning', confirmButtonColor: '#0A1128' });
+        return;
+      }
+      if (!payload.noi_dung || payload.noi_dung.length < 5) {
+        Swal.fire({ title: 'Thiếu nội dung', text: 'Vui lòng nhập nội dung câu hỏi hoặc yêu cầu hỗ trợ (tối thiểu 5 ký tự).', icon: 'warning', confirmButtonColor: '#0A1128' });
+        return;
+      }
+
       isSubmitting.value = true;
       try {
-        await axiosClient.post('/public/lien-he', formData.value);
+        await axiosClient.post('/public/lien-he', payload);
         
         // Reset form
         formData.value = { ho_ten: '', email: '', so_dien_thoai: '', noi_dung: '' };
