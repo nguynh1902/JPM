@@ -215,7 +215,7 @@
                           <label class="form-check-label text-muted text-nowrap" for="is_gia_lien_he" style="font-size: 0.8rem; cursor: pointer;">Liên hệ</label>
                         </div>
                       </div>
-                      <input type="number" class="form-control" v-model="formData.gia_ban" min="0" placeholder="Nhập giá bán..." :disabled="formData.is_gia_lien_he === true">
+                      <input type="number" class="form-control" v-model="formData.gia_ban" min="0" :placeholder="formData.is_gia_lien_he ? 'Liên hệ báo giá...' : 'Nhập giá bán...'" :disabled="formData.is_gia_lien_he === true">
                     </div>
                 </div>
                 <div class="row">
@@ -329,7 +329,7 @@ export default {
         mo_ta_chi_tiet: "",
         thong_so_ky_thuat: "",
         gia_ban: null,
-        is_gia_lien_he: false,
+        is_gia_lien_he: true,
         so_luong_ton: 0,
         hinh_anh_chinh: "",
         thu_vien_anh: [],
@@ -456,11 +456,7 @@ export default {
       return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
     },
     onGiaLienHeChange() {
-      if (this.formData.is_gia_lien_he) {
-        this.formData.gia_ban = 0;
-      } else {
-        this.formData.gia_ban = null;
-      }
+      this.formData.gia_ban = null;
     },
     resetFilters() {
       this.filters = {
@@ -502,7 +498,7 @@ export default {
         mo_ta_chi_tiet: "",
         thong_so_ky_thuat: "",
         gia_ban: null,
-        is_gia_lien_he: false,
+        is_gia_lien_he: true,
         so_luong_ton: 0,
         hinh_anh_chinh: "",
         thu_vien_anh: [],
@@ -528,7 +524,7 @@ export default {
 
       this.formData.is_gia_lien_he = item.is_gia_lien_he === 1 || item.is_gia_lien_he === true || item.gia_ban === 0 || item.gia_ban === "0.00" || item.gia_ban === "0";
       if (this.formData.is_gia_lien_he) {
-        this.formData.gia_ban = 0;
+        this.formData.gia_ban = null;
       } else {
         this.formData.gia_ban = item.gia_ban ? Number(item.gia_ban) : null;
       }
@@ -563,7 +559,7 @@ export default {
         payload.append('mo_ta_chi_tiet', this.formData.mo_ta_chi_tiet || '');
         payload.append('thong_so_ky_thuat', this.formData.thong_so_ky_thuat || '');
         payload.append('video_url', this.formData.video_url || '');
-        payload.append('gia_ban', this.formData.gia_ban);
+        payload.append('gia_ban', this.formData.is_gia_lien_he ? 0 : this.formData.gia_ban);
         payload.append('is_gia_lien_he', this.formData.is_gia_lien_he ? 1 : 0);
         if (!this.isEditMode) {
           payload.append('so_luong_ton', this.formData.so_luong_ton || 0);

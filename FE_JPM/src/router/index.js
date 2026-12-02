@@ -14,10 +14,10 @@ const routes = [
     meta: { layout: "client" },
   },
 
-      {
+    {
       path: "/san-pham",
-      component: () => import("../views/client/guest/SanPham.vue"),
-      meta: { layout: "client" },
+      component: () => import("../views/client/guest/CuaHangHub.vue"),
+      meta: { layout: "client", storeMode: "products" },
     },
     {
       path: "/chi-tiet-san-pham/:slug",
@@ -81,9 +81,9 @@ const routes = [
     component: () => import("../views/client/guest/TraCuuDonHang.vue"),
     meta: { layout: "client" },
   },
-    { path: "/tra-cuu",
-    component: () => import("../views/client/guest/KetQuaTraCuu.vue"),
-    meta: { layout: "client" },
+  { path: "/tra-cuu",
+    component: () => import("../views/client/guest/CuaHangHub.vue"),
+    meta: { layout: "client", storeMode: "oem" },
   },
   {
     path: "/thuong-hieu/:brand",
@@ -482,7 +482,8 @@ const router = createRouter({
       return { el: to.hash, behavior: "smooth" };
     }
     // Giữ nguyên vị trí cuộn khi chỉ chuyển đổi tab / query params trên cùng một trang
-    if (to.path === from.path) {
+    const storeHubPaths = new Set(['/san-pham', '/tra-cuu']);
+    if (to.path === from.path || (storeHubPaths.has(to.path) && storeHubPaths.has(from.path))) {
       return false;
     }
     return { top: 0 };

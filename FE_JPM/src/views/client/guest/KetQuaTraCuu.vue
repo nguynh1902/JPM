@@ -1,8 +1,8 @@
 <template>
-  <div class="tra-cuu-results-page main-page" style="position: relative; z-index: 10;">
+  <div class="tra-cuu-results-page main-page" :class="{ 'is-embedded': embedded }" style="position: relative; z-index: 10;">
 
     <!-- HERO BANNER TRA CỨU DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !lookupBannerUrl }">
+    <div v-if="!embedded" class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !lookupBannerUrl }">
       <img
         v-if="lookupBannerUrl"
         :src="lookupBannerUrl"
@@ -50,8 +50,9 @@
       </div>
     </div>
 
-    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA THIẾT BỊ & VẬT TƯ VÀ PHỤ TÙNG OEM -->
+    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA SẢN PHẨM PHỔ THÔNG VÀ PHỤ TÙNG ĐỘNG CƠ -->
     <StoreHubTabs
+      v-if="!embedded"
       active-mode="oem"
       :keyword="filters.keyword"
       :store-count="storeHubStoreCount"
@@ -302,14 +303,14 @@
                 <div class="d-flex align-items-center gap-2 text-dark small">
                   <i class="bi bi-bag-check text-danger"></i>
                   <span>
-                    Có thêm <strong class="text-danger">{{ commercialTotal }}</strong> sản phẩm khớp từ khóa ở mục <strong>Thiết bị &amp; Vật tư</strong>.
+                    Có thêm <strong class="text-danger">{{ commercialTotal }}</strong> sản phẩm khớp từ khóa ở mục <strong>Sản phẩm phổ thông</strong>.
                   </span>
                 </div>
                 <router-link
                   :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
                   class="jpm-more-link text-decoration-none"
                 >
-                  <span>Xem bên Thiết bị &amp; Vật tư</span>
+                  <span>Xem bên Sản phẩm phổ thông</span>
                   <i class="bi bi-arrow-right"></i>
                 </router-link>
               </div>
@@ -381,7 +382,7 @@
                         :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
                         class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
                       >
-                        <span>Xem {{ commercialTotal }} sản phẩm tại Thiết bị &amp; Vật tư</span>
+                        <span>Xem {{ commercialTotal }} sản phẩm tại Sản phẩm phổ thông</span>
                         <i class="bi bi-arrow-right"></i>
                       </router-link>
                     </template>
@@ -470,7 +471,7 @@
                   v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0"
                   variant="search"
                   :title="commercialTotal > 0 ? 'Không có mã phụ tùng OEM khớp — có sản phẩm cửa hàng phù hợp' : 'Không tìm thấy phụ tùng hoặc sơ đồ phù hợp'"
-                  :description="commercialTotal > 0 ? 'Từ khóa này khớp với danh mục Thiết bị & Vật tư phổ thông thay vì phụ tùng OEM theo sơ đồ.' : 'Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.'"
+                  :description="commercialTotal > 0 ? 'Từ khóa này khớp với danh mục Sản phẩm phổ thông thay vì phụ tùng OEM theo sơ đồ.' : 'Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.'"
                 >
                   <template #action>
                     <div class="d-flex flex-column align-items-center gap-3">
@@ -479,7 +480,7 @@
                         :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
                         class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
                       >
-                        <span>Xem {{ commercialTotal }} sản phẩm ở Thiết bị &amp; Vật tư</span>
+                        <span>Xem {{ commercialTotal }} sản phẩm ở Sản phẩm phổ thông</span>
                         <i class="bi bi-arrow-right"></i>
                       </router-link>
                       <div class="border-top pt-4 mx-auto w-100" style="max-width: 560px;">
@@ -556,7 +557,14 @@ export default {
     JpmEmptyState,
     StoreHubTabs
   },
-  setup() {
+  props: {
+    embedded: {
+      type: Boolean,
+      default: false
+    }
+  },
+  emits: ['update:hub-state'],
+  setup(props, { emit }) {
     const route = useRoute();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -872,6 +880,18 @@ export default {
       if (isFetchingGlobal.value && !searchResult.value && !searchDiagrams.value) return null;
       return productsTotal.value + diagramsTotal.value;
     });
+
+    watch(
+      [() => filters.keyword, storeHubStoreCount, oemHubCount],
+      () => {
+        emit('update:hub-state', {
+          keyword: filters.keyword,
+          storeCount: storeHubStoreCount.value,
+          oemCount: oemHubCount.value,
+        });
+      },
+      { immediate: true }
+    );
 
     // Nhóm sản phẩm theo Nhóm Phụ Tùng (chuẩn Luxury Minimalism đồng bộ Cửa Hàng)
     const groupedProducts = computed(() => {

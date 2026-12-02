@@ -21,7 +21,7 @@
             <router-link to="/" exact-active-class="active">Trang chủ</router-link>
           </li>
 
-          <!-- CỬA HÀNG (HUB HỢP NHẤT: THIẾT BỊ & VẬT TƯ + TRA CỨU PHỤ TÙNG OEM) -->
+          <!-- CỬA HÀNG (HUB HỢP NHẤT: SẢN PHẨM PHỔ THÔNG + PHỤ TÙNG ĐỘNG CƠ) -->
           <li class="dropdown" :class="{ 'mobile-dd-open': openMobileDropdown === 'store' }">
             <router-link to="/san-pham" :class="{ active: $route.path.startsWith('/san-pham') || $route.path.startsWith('/tra-cuu') }">
               <span>Cửa hàng</span>
@@ -34,7 +34,7 @@
                   class="store-dropdown-mode-link"
                   :class="{ active: $route.path.startsWith('/san-pham') && !$route.query.danh_muc }"
                 >
-                  <span>Thiết bị &amp; Vật tư</span>
+                  <span>Sản phẩm phổ thông</span>
                   <span class="store-dropdown-mode-tag">Cửa hàng</span>
                 </router-link>
               </li>
@@ -44,7 +44,7 @@
                   class="store-dropdown-mode-link"
                   :class="{ active: $route.path.startsWith('/tra-cuu') }"
                 >
-                  <span>Phụ tùng &amp; Sơ đồ OEM</span>
+                  <span>Phụ tùng động cơ</span>
                   <span class="store-dropdown-mode-tag is-oem">Theo máy</span>
                 </router-link>
               </li>

@@ -1,8 +1,8 @@
 <template>
-  <div class="shop-catalog-page main-page">
+  <div class="shop-catalog-page main-page" :class="{ 'is-embedded': embedded }">
 
     <!-- HERO BANNER CỬA HÀNG DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !storeBannerUrl }">
+    <div v-if="!embedded" class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !storeBannerUrl }">
       <img
         v-if="storeBannerUrl"
         :src="storeBannerUrl"
@@ -45,8 +45,9 @@
       </div>
     </div>
 
-    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA THIẾT BỊ & VẬT TƯ VÀ PHỤ TÙNG OEM -->
+    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA SẢN PHẨM PHỔ THÔNG VÀ PHỤ TÙNG ĐỘNG CƠ -->
     <StoreHubTabs
+      v-if="!embedded"
       active-mode="products"
       :keyword="searchKeyword"
       :store-count="storeMatchCount"
@@ -262,7 +263,7 @@
                       :to="{ path: '/tra-cuu', query: { keyword: searchKeyword.trim() } }"
                       class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
                     >
-                      <span>Xem {{ oemMatchCount }} kết quả bên Phụ tùng &amp; Sơ đồ OEM</span>
+                      <span>Xem {{ oemMatchCount }} kết quả bên Phụ tùng động cơ</span>
                       <i class="bi bi-arrow-right"></i>
                     </router-link>
                     <button
@@ -332,6 +333,15 @@ import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 import StoreHubTabs from '../../../components/client/StoreHubTabs.vue';
+
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits(['update:hub-state']);
 
 const route = useRoute();
 const router = useRouter();
@@ -477,6 +487,18 @@ const { data: oemProbeCount } = useQuery({
 });
 const oemMatchCount = computed(() => (searchKeyword.value.trim() ? (oemProbeCount.value ?? null) : null));
 
+watch(
+  [searchKeyword, storeMatchCount, oemMatchCount],
+  () => {
+    emit('update:hub-state', {
+      keyword: searchKeyword.value,
+      storeCount: storeMatchCount.value,
+      oemCount: oemMatchCount.value,
+    });
+  },
+  { immediate: true }
+);
+
 const updateUrl = debounce(() => {
   const query = { ...route.query };
   
@@ -584,7 +606,7 @@ watch(searchInput, debounce((newVal) => {
 const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useHeroBanner(
   settings,
   'store_banner_image',
-  '/client/image/shop_banner.png'
+  '/client/image/tracuu_banner.png'
 );
 </script>
 
@@ -612,6 +634,10 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
 .shop-catalog-page {
   background-color: #f8fafc;
   min-height: 100vh;
+}
+
+.shop-catalog-page.is-embedded {
+  min-height: auto;
 }
 
 /* ── PAGE TITLE (MATCHING GIO HANG) ── */

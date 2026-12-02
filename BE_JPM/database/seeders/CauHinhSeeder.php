@@ -37,7 +37,7 @@ class CauHinhSeeder extends Seeder
             ],
             [
                 'khoa_cau_hinh' => 'store_banner_image',
-                'gia_tri'       => '/client/image/shop_banner.png',
+                'gia_tri'       => '/client/image/tracuu_banner.png',
                 'mo_ta'         => 'Đường dẫn ảnh nền banner trang Cửa hàng (Client Store)',
                 'loai_gia_tri'  => 'media',
                 'trang_thai'    => 1,

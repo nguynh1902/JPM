@@ -471,7 +471,7 @@
                         class="form-control"
                         v-model="formData.gia_ban"
                         min="0"
-                        placeholder="Nhập giá bán..."
+                        :placeholder="formData.is_gia_lien_he ? 'Liên hệ báo giá...' : 'Nhập giá bán...'"
                         :disabled="formData.is_gia_lien_he === true"
                       />
                     </div>
@@ -645,7 +645,7 @@ export default {
         ma_phu_tung: "",
         ten_phu_tung: "",
         gia_ban: null,
-        is_gia_lien_he: false,
+        is_gia_lien_he: true,
         don_vi_tinh: "Cái",
 
         mo_ta: "",
@@ -754,11 +754,7 @@ export default {
       }).format(value);
     },
     onGiaLienHeChange() {
-      if (this.formData.is_gia_lien_he) {
-        this.formData.gia_ban = 0;
-      } else {
-        this.formData.gia_ban = null;
-      }
+      this.formData.gia_ban = null;
     },
     clearMainImage() {
       this.mainImageFile = null;
@@ -804,7 +800,7 @@ export default {
         ma_phu_tung: "",
         ten_phu_tung: "",
         gia_ban: null,
-        is_gia_lien_he: false,
+        is_gia_lien_he: true,
         don_vi_tinh: "Cái",
         hinh_anh: "",
         thu_vien_anh: [],
@@ -833,7 +829,7 @@ export default {
       this.formData.is_gia_lien_he =
         item.is_gia_lien_he === 1 || item.is_gia_lien_he === true || item.gia_ban === 0 || item.gia_ban === "0.00" || item.gia_ban === "0";
       if (this.formData.is_gia_lien_he) {
-        this.formData.gia_ban = 0;
+        this.formData.gia_ban = null;
       } else {
         this.formData.gia_ban = item.gia_ban ? Number(item.gia_ban) : null;
       }
@@ -872,7 +868,7 @@ export default {
         );
         payload.append("ma_phu_tung", this.formData.ma_phu_tung);
         payload.append("ten_phu_tung", this.formData.ten_phu_tung);
-        payload.append("gia_ban", this.formData.gia_ban);
+        payload.append("gia_ban", this.formData.is_gia_lien_he ? 0 : this.formData.gia_ban);
         payload.append("is_gia_lien_he", this.formData.is_gia_lien_he ? 1 : 0);
 
         payload.append("trang_thai", this.formData.trang_thai);
