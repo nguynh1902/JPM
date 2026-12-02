@@ -190,16 +190,18 @@
                       <!-- Trạng thái trống khi lọc không ra kết quả -->
                       <tr v-if="filteredModels.length === 0">
                         <td colspan="6" class="p-0 border-0">
-                          <div class="empty-state text-center py-5">
-                            <div class="empty-icon-wrap mb-3 mx-auto">
-                              <i class="bi bi-search"></i>
-                            </div>
-                            <h6 class="fw-bold text-dark mb-1">Không tìm thấy model phù hợp</h6>
-                            <p class="text-muted small mb-3">Vui lòng điều chỉnh hoặc xóa bớt tiêu chí lọc</p>
-                            <button class="btn btn-outline-secondary btn-sm px-3 py-1" @click="clearFilters">
-                              <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa tất cả bộ lọc
-                            </button>
-                          </div>
+                          <JpmEmptyState
+                            variant="search"
+                            :compact="true"
+                            title="Không tìm thấy model phù hợp"
+                            description="Vui lòng điều chỉnh hoặc xóa bớt tiêu chí lọc"
+                          >
+                            <template #action>
+                              <button class="btn btn-outline-secondary btn-sm px-3 py-1" @click="clearFilters">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa tất cả bộ lọc
+                              </button>
+                            </template>
+                          </JpmEmptyState>
                         </td>
                       </tr>
 
@@ -278,6 +280,7 @@ import { createToaster } from '../../../utils/notify';
 import axiosClient from '../../../api/axiosClient';
 import { useAuthStore } from '../../../stores/authStore';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 const route = useRoute();
 const router = useRouter();

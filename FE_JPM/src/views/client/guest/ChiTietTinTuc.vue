@@ -30,14 +30,18 @@
     </div>
 
     <!-- ERROR STATE -->
-    <div v-else-if="error" class="py-5 text-center">
-      <i class="bi bi-exclamation-triangle text-danger display-1 mb-3"></i>
-      <h2 class="fw-bold" style="color: var(--jpm-color-navy-dark, #0A1128);">Không tìm thấy bài viết</h2>
-      <p class="text-secondary mb-4">Bài viết này không tồn tại hoặc đã bị xóa.</p>
-      <router-link to="/tin-tuc" class="btn btn-danger px-4">
-        <i class="bi bi-arrow-left me-2"></i> Quay lại tất cả bài viết
-      </router-link>
-    </div>
+    <JpmEmptyState
+      v-else-if="error"
+      variant="search"
+      title="Không tìm thấy bài viết"
+      description="Bài viết này không tồn tại hoặc đã bị xóa."
+    >
+      <template #action>
+        <router-link to="/tin-tuc" class="btn btn-danger px-4">
+          <i class="bi bi-arrow-left me-2"></i> Quay lại tất cả bài viết
+        </router-link>
+      </template>
+    </JpmEmptyState>
 
     <!-- ARTICLE CONTENT (ĐỒNG BỘ 100% CHUẨN CHI TIẾT CLIENT) -->
     <article v-else-if="article" class="article-wrapper">
@@ -467,64 +471,53 @@
         </div>
 
         <!-- 5. RELATED BLOGS SECTION (ĐỒNG BỘ 100% EDITORIAL CARD CỦA TINTUC.VUE & TRANGCHU.VUE) -->
-        <div v-if="relatedArticles && relatedArticles.length > 0" class="related-blogs-section mt-5 pt-5 border-top bg-white">
-          <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
-            <h4 class="jpm-section-heading">
+        <div v-if="relatedArticles && relatedArticles.length > 0" class="related-blogs-section mt-5 pt-4 border-top bg-white">
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="jpm-section-heading m-0">
               Bài viết liên quan
             </h4>
             <router-link
               to="/tin-tuc"
               class="jpm-more-link"
             >
-              Xem thêm <i class="bi bi-arrow-right"></i>
+              <span>Xem thêm</span>
+              <i class="bi bi-arrow-right"></i>
             </router-link>
           </div>
 
-          <div class="row g-4">
+          <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-4">
             <div
-              class="col-12 col-md-4"
+              class="col"
               v-for="rel in relatedArticles"
               :key="rel.id"
             >
-              <article class="card h-100 product-card jpm-card related-editorial-card position-relative">
-                <!-- 1. Ảnh Card bo góc trên 12px đồng bộ ProductCard -->
-                <div class="card-img-wrapper related-thumb-wrap position-relative overflow-hidden bg-light">
+              <router-link :to="`/tin-tuc/${rel.id}`" class="text-decoration-none d-block group-hover h-100">
+                <div class="related-thumb-wrap position-relative overflow-hidden mb-2 bg-light shadow-xs">
                   <img
                     :src="getImageUrl(rel.thumbnail) || fallback"
                     :alt="rel.title"
-                    class="w-100 h-100 related-thumb-img"
+                    class="w-100 h-100 related-thumb-img transition-transform"
                     @error="$event.target.src = fallback"
                     loading="lazy"
                   >
                 </div>
 
-                <!-- 2. Thân Card chuẩn JPM Client (DEC-01: 12px Card) -->
-                <div class="card-body p-3 d-flex flex-column bg-white text-start">
-                  <div
-                    class="news-category-label mb-1 text-truncate"
-                    :title="rel.category"
-                  >
-                    {{ rel.category }}
-                  </div>
-
-                  <h5 class="related-editorial-title mb-3">
-                    <router-link :to="`/tin-tuc/${rel.id}`" class="text-decoration-none stretched-link text-truncate-2">
-                      {{ rel.title }}
-                    </router-link>
-                  </h5>
-
-                  <div class="mt-auto pt-2 d-flex align-items-center justify-content-between gap-2">
-                    <span class="news-meta">
-                      <i class="bi bi-calendar3"></i>
-                      <span>{{ formatDate(rel.created_at) }}</span>
-                    </span>
-                    <span class="related-read-more">
-                      <span>Đọc tiếp</span>
-                      <i class="bi bi-arrow-right"></i>
-                    </span>
-                  </div>
+                <div
+                  class="news-category-label mb-1 text-truncate"
+                  :title="rel.category"
+                >
+                  {{ rel.category }}
                 </div>
-              </article>
+
+                <h5 class="related-editorial-title fw-bold mb-2 text-truncate-2 hero-title-hover">
+                  {{ rel.title }}
+                </h5>
+
+                <div class="news-meta">
+                  <i class="bi bi-calendar3"></i>
+                  <span>{{ formatDate(rel.created_at) }}</span>
+                </div>
+              </router-link>
             </div>
           </div>
         </div>
@@ -541,6 +534,7 @@ import { useRoute } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
 const FALLBACK = 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=1000&auto=format&fit=crop&q=80';
@@ -568,6 +562,7 @@ function buildStructuredArticleHtml(article, rawHtml) {
 
 export default {
   name: 'ChiTietTinTuc',
+  components: { JpmEmptyState },
   setup() {
     const route = useRoute();
     const articleId = computed(() => route.params.id);
@@ -916,21 +911,17 @@ export default {
 
 /* ── ARTICLE HEADER ── */
 .article-category-label {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: var(--jpm-radius-badge, 6px);
-  background-color: rgba(248, 34, 73, 0.08);
-  border: 1px solid rgba(248, 34, 73, 0.2);
-  font-size: 0.88rem;
+  display: inline-block;
+  font-family: var(--heading-font, var(--jpm-font-family));
+  font-size: 0.98rem;
   font-weight: 700;
-  letter-spacing: 0.2px;
-  line-height: 1.25;
-  transition: all 0.2s ease;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--jpm-color-red-marine, #F82249) !important;
+  line-height: 1.3;
+  transition: color 0.2s ease;
 }
 .article-category-label:hover {
-  background-color: rgba(248, 34, 73, 0.14);
-  border-color: rgba(248, 34, 73, 0.35);
   color: var(--jpm-color-red-hover, #D9163A) !important;
 }
 
@@ -1312,47 +1303,29 @@ export default {
   border-radius: var(--jpm-radius-card, 12px);
 }
 
-/* ── RELATED BLOGS SECTION (ĐỒNG BỘ 100% CHUẨN JPM CARD & HOVER LIFT) ── */
+/* ── RELATED BLOGS SECTION (ĐỒNG BỘ 100% EDITORIAL CARD TINTUC.VUE & TRANGCHU.VUE) ── */
 .related-blogs-section {
   background-color: #ffffff !important;
-}
-
-.related-editorial-card {
-  border-radius: var(--jpm-radius-card, 12px) !important;
-  border: 1px solid #e2e8f0 !important;
-  background-color: #ffffff !important;
-  box-shadow: var(--jpm-shadow-sm, 0 1px 3px rgba(10, 17, 40, 0.05)) !important;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease !important;
-  overflow: hidden;
-  transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: transform;
-}
-
-.related-editorial-card:hover {
-  transform: translate3d(0, -4px, 0) !important;
-  box-shadow: 0 12px 24px rgba(10, 17, 40, 0.08) !important;
-  border-color: #cbd5e1 !important;
 }
 
 .related-thumb-wrap {
   aspect-ratio: 16 / 10;
   background-color: #f1f5f9;
-  border-radius: 12px 12px 0 0 !important;
+  border-radius: var(--jpm-radius-card, 12px);
 }
 
 .related-thumb-img {
   object-fit: cover;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.related-editorial-card:hover .related-thumb-img {
-  transform: scale(1.03);
+.group-hover:hover .related-thumb-img {
+  transform: scale(1.04);
 }
 
-.related-editorial-card .news-category-label {
-  font-family: var(--heading-font, 'Inter', sans-serif);
-  font-size: 0.72rem;
+.related-blogs-section .news-category-label {
+  font-family: var(--heading-font, var(--jpm-font-family));
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -1361,24 +1334,20 @@ export default {
 }
 
 .related-editorial-title {
-  font-family: var(--heading-font, 'Inter', sans-serif);
+  font-family: var(--heading-font, var(--jpm-font-family));
   font-size: 0.96rem;
   font-weight: 700;
   line-height: 1.45;
   height: 2.9em;
-  color: var(--jpm-color-navy-dark, #0A1128);
+  color: var(--heading-color, #0A1128) !important;
   margin: 0;
 }
 
-.related-editorial-title a {
-  color: var(--jpm-color-navy-dark, #0A1128) !important;
+.group-hover:hover .related-editorial-title {
+  color: var(--heading-color, #0A1128) !important;
 }
 
-.related-editorial-card:hover .related-editorial-title a {
-  color: var(--jpm-color-navy-dark, #0A1128) !important;
-}
-
-.related-editorial-card .news-meta {
+.related-blogs-section .news-meta {
   font-family: var(--default-font, 'Inter', sans-serif);
   font-size: 0.8rem;
   font-weight: 500;
@@ -1389,27 +1358,9 @@ export default {
   gap: 5px;
 }
 
-.related-editorial-card .news-meta i {
+.related-blogs-section .news-meta i {
   color: inherit;
   font-size: 0.82rem;
-}
-
-.related-read-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--jpm-color-red-marine, #F82249);
-  white-space: nowrap;
-}
-
-.related-read-more i {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.related-editorial-card:hover .related-read-more i {
-  transform: translateX(4px);
 }
 
 /* ── HOVER UTILITIES ── */

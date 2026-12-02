@@ -405,10 +405,13 @@
                 </div>
               </div>
             </div>
-            <div v-else class="text-center py-5 text-muted">
-              <i class="bi bi-inbox fs-1 mb-3 d-block text-black-50"></i>
-              Không tìm thấy câu trả lời nào phù hợp với từ khóa của bạn.
-            </div>
+            <JpmEmptyState
+              v-else
+              variant="search"
+              :compact="true"
+              title="Không tìm thấy câu trả lời phù hợp"
+              description="Không tìm thấy câu trả lời nào phù hợp với từ khóa của bạn."
+            />
           </div>
         </div>
       </section>
@@ -430,9 +433,11 @@ import {
   toGoogleMapsDirectionsUrl,
 } from '../../../utils/googleMaps';
 import Swal from 'sweetalert2';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 export default {
   name: 'HoTro',
+  components: { JpmEmptyState },
   setup() {
     const route = useRoute();
     const isSubmitting = ref(false);

@@ -351,7 +351,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     // =========================================================================
     // 7. READ-ONLY OPERATIONS ROUTES (Dành cho nhân sự nội bộ có quyền Xem)
     // =========================================================================
-    Route::middleware(['role_or_permission:admin|Super Admin|staff|Nhân viên PIM|Quản lý Model & Động cơ|Xem Phụ tùng|Thêm Phụ tùng|Sửa Phụ tùng|Xóa Phụ tùng|Xem Động cơ & Thương hiệu|Thêm Động cơ & Thương hiệu|Sửa Động cơ & Thương hiệu|Xóa Động cơ & Thương hiệu|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xem Khách hàng|Xem Tồn kho|Xem Thẻ kho|Quản lý Danh sách kho|Xem Sản phẩm|Thêm Sản phẩm|Sửa Sản phẩm|Xóa Sản phẩm|Xem Tin tức & CMS|Quản lý Nhân sự|Quản lý Vai trò|Cấu hình chung,sanctum'])->group(function () {
+    Route::middleware(['role_or_permission:admin|Super Admin|staff|Nhân viên PIM|Quản lý Model & Động cơ|Xem Phụ tùng|Thêm Phụ tùng|Sửa Phụ tùng|Xóa Phụ tùng|Xem Động cơ & Thương hiệu|Thêm Động cơ & Thương hiệu|Sửa Động cơ & Thương hiệu|Xóa Động cơ & Thương hiệu|Xem Đơn hàng|Duyệt Đơn hàng|Sửa Đơn hàng|Xóa Đơn hàng|Xem Khách hàng|Thêm Khách hàng|Sửa Khách hàng|Khóa Khách hàng|Xem Tồn kho|Cập nhật Tồn kho|Xem Thẻ kho|Quản lý Danh sách kho|Quản lý Đơn nhập PO|Xem Sản phẩm|Thêm Sản phẩm|Sửa Sản phẩm|Xóa Sản phẩm|Xem Tin tức & CMS|Soạn thảo Tin tức & CMS|Xóa Tin tức & CMS|Quản lý Nhân sự|Quản lý Vai trò|Cấu hình chung,sanctum'])->group(function () {
         // Dashboard Stats
         Route::get('admin/dashboard/stats', [\App\Domain\Analytics\Controllers\DashboardController::class, 'stats']);
 

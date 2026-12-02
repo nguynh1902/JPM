@@ -175,13 +175,13 @@
                   </div>
                 </div>
               </div>
-              <div v-else class="text-center py-5 my-4">
-                 <div class="empty-icon-circle mb-3">
-                   <i class="bi bi-box-seam"></i>
-                 </div>
-                 <h5 class="empty-state-title mb-1">Chưa Có Sản Phẩm Nào</h5>
-                 <p class="empty-state-desc mx-auto mb-0">Danh mục sản phẩm hiện đang được cập nhật.</p>
-              </div>
+              <JpmEmptyState
+                v-else
+                variant="parts"
+                title="Chưa Có Sản Phẩm Nào"
+                description="Danh mục sản phẩm hiện đang được cập nhật."
+                class="my-4"
+              />
             </div>
 
             <!-- FILTERED MODE (With search or category selected) -->
@@ -232,22 +232,23 @@
               </div>
               
               <!-- Empty State (Không nằm trong Card) -->
-              <div class="text-center py-5 my-4" v-else>
-                <div class="empty-icon-circle mb-3">
-                  <i class="bi bi-box-seam"></i>
-                </div>
-                <h5 class="empty-state-title mb-2">Chưa có sản phẩm phù hợp</h5>
-                <p class="empty-state-desc mb-4 mx-auto">Rất tiếc, hiện chưa có sản phẩm nào phù hợp với bộ lọc bạn đã chọn.</p>
-                <div>
-                  <button 
+              <JpmEmptyState
+                v-else
+                variant="parts"
+                title="Chưa có sản phẩm phù hợp"
+                description="Rất tiếc, hiện chưa có sản phẩm nào phù hợp với bộ lọc bạn đã chọn."
+                class="my-4"
+              >
+                <template #action>
+                  <button
                     type="button"
-                    class="btn btn-reset-filters" 
+                    class="btn btn-reset-filters"
                     @click="resetFilters"
                   >
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa bộ lọc
                   </button>
-                </div>
-              </div>
+                </template>
+              </JpmEmptyState>
               
               <!-- Pagination -->
               <nav v-if="totalPages > 1" class="mt-5 pt-3">
@@ -302,6 +303,7 @@ import { createToaster } from '../../../utils/notify';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 const route = useRoute();
 const router = useRouter();

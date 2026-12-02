@@ -3,10 +3,20 @@ import axiosClient from "../api/axiosClient";
 
 // Chỉ hỗ trợ alias 1 chiều an toàn (quyền Xem không bao giờ được nâng lên quyền Quản lý/Ghi)
 const PERMISSION_ALIASES = {
-  "xem động cơ & thương hiệu": ["quản lý model & động cơ"],
-  "xem thẻ kho": ["quản lý thẻ kho"],
-  "xem sản phẩm": ["quản lý sản phẩm"],
-  "xem tin tức & cms": ["quản lý tin tức & cms"],
+  "xem phụ tùng": ["nhân viên pim", "thêm phụ tùng", "sửa phụ tùng", "xóa phụ tùng"],
+  "xem động cơ & thương hiệu": [
+    "quản lý model & động cơ",
+    "nhân viên pim",
+    "thêm động cơ & thương hiệu",
+    "sửa động cơ & thương hiệu",
+    "xóa động cơ & thương hiệu",
+  ],
+  "xem sản phẩm": ["quản lý sản phẩm", "nhân viên pim", "thêm sản phẩm", "sửa sản phẩm", "xóa sản phẩm"],
+  "xem đơn hàng": ["duyệt đơn hàng", "sửa đơn hàng", "xóa đơn hàng"],
+  "xem khách hàng": ["thêm khách hàng", "sửa khách hàng", "khóa khách hàng"],
+  "xem tồn kho": ["cập nhật tồn kho", "quản lý danh sách kho", "quản lý đơn nhập po"],
+  "xem thẻ kho": ["quản lý thẻ kho", "cập nhật tồn kho", "quản lý danh sách kho", "quản lý đơn nhập po"],
+  "xem tin tức & cms": ["quản lý tin tức & cms", "soạn thảo tin tức & cms", "xóa tin tức & cms", "cấu hình chung"],
 };
 
 export const useAuthStore = defineStore("auth", {

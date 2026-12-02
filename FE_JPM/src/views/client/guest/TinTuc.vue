@@ -170,11 +170,18 @@
         </div>
 
         <!-- Empty State if search/tab has no results -->
-        <div v-if="!isFetching && displayedTopCategoryArticles.length === 0" class="text-center py-5 bg-light rounded-3 my-2 border">
-          <i class="bi bi-journal-text text-muted fs-1 d-block mb-2"></i>
-          <p class="text-muted mb-3">Không tìm thấy bài viết nào khớp với bộ lọc hiện tại.</p>
-          <button type="button" class="btn btn-outline-action" @click="resetFilters">Xem tất cả bài viết</button>
-        </div>
+        <JpmEmptyState
+          v-if="!isFetching && displayedTopCategoryArticles.length === 0"
+          variant="search"
+          :compact="true"
+          title="Không tìm thấy bài viết phù hợp"
+          description="Không tìm thấy bài viết nào khớp với bộ lọc hiện tại."
+          class="bg-light rounded-3 my-2 border px-3"
+        >
+          <template #action>
+            <button type="button" class="btn btn-outline-action" @click="resetFilters">Xem tất cả bài viết</button>
+          </template>
+        </JpmEmptyState>
 
         <!-- Landscape Cards Grid -->
         <div v-else>
@@ -356,12 +363,14 @@ import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
 import { getImageUrl } from '../../../utils/imageUrl';
 import { createToaster } from '../../../utils/notify';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
 const FALLBACK_IMG = 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=800&auto=format&fit=crop';
 
 export default {
   name: 'TinTuc',
+  components: { JpmEmptyState },
   setup() {
     const route = useRoute();
     const router = useRouter();

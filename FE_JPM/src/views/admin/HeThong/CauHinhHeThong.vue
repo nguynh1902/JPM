@@ -384,13 +384,18 @@
             <div class="card-header border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div>
                 <h5 class="mb-0 fw-bold text-dark">Gửi Email Tự Động (Báo Giá &amp; Hóa Đơn)</h5>
-                <small class="text-muted">Kết nối trực tiếp Gmail miễn phí (tối đa ~500 mail/ngày) — tự động gửi Phiếu Báo Giá &amp; Hóa Đơn cho khách.</small>
+                <small class="text-muted">Kết nối trực tiếp Gmail miễn phí (tối đa ~500 mail/ngày) để tự động gửi Phiếu Báo Giá &amp; Hóa Đơn cho khách.</small>
               </div>
-              <div class="d-flex align-items-center gap-3">
+              <div class="d-flex align-items-center gap-3 flex-wrap">
                 <span
-                  class="badge fw-semibold px-2 py-2"
-                  :class="formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'bg-label-primary' : (formData.smtp_enabled === '1' ? 'bg-label-warning' : 'bg-label-secondary')"
+                  class="small fw-semibold d-inline-flex align-items-center gap-1"
+                  :class="formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'text-success' : (formData.smtp_enabled === '1' ? 'text-warning' : 'text-muted')"
                 >
+                  <span
+                    class="rounded-circle d-inline-block"
+                    style="width: 8px; height: 8px;"
+                    :class="formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'bg-success' : (formData.smtp_enabled === '1' ? 'bg-warning' : 'bg-secondary')"
+                  ></span>
                   {{ formData.smtp_enabled === '1' && smtpPasswordConfigured ? 'Đang hoạt động' : (formData.smtp_enabled === '1' ? 'Thiếu App Password' : 'Đang tắt') }}
                 </span>
                 <div class="form-check form-switch mb-0">
@@ -408,7 +413,7 @@
             </div>
 
             <div class="card-body pt-4">
-              <div class="row g-3">
+              <div class="row g-3 align-items-start">
                 <div class="col-md-6">
                   <label for="smtp_username" class="form-label fw-medium text-dark">
                     Tài Khoản Gmail Gửi Mail
@@ -424,24 +429,15 @@
                 </div>
 
                 <div class="col-md-6">
-                  <div class="d-flex justify-content-between align-items-center">
-                    <label for="smtp_password" class="form-label fw-medium text-dark mb-1">
-                      Mật Khẩu Ứng Dụng Gmail (App Password)
-                    </label>
-                    <a
-                      href="https://myaccount.google.com/apppasswords"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="small text-primary text-decoration-none"
-                    >
-                      Lấy App Password miễn phí <i class="bx bx-link-external"></i>
-                    </a>
-                  </div>
+                  <label for="smtp_password" class="form-label fw-medium text-dark">
+                    Mật Khẩu Ứng Dụng Gmail (App Password)
+                  </label>
                   <div class="input-group input-group-merge">
                     <input
                       :type="showSmtpPassword ? 'text' : 'password'"
                       id="smtp_password"
-                      class="form-control font-monospace"
+                      class="form-control"
+                      :class="{ 'font-monospace': Boolean(formData.smtp_password) }"
                       :placeholder="smtpPasswordConfigured ? 'Đã lưu an toàn (để trống nếu giữ nguyên)' : 'Nhập 16 ký tự App Password của Google...'"
                       v-model="formData.smtp_password"
                       autocomplete="new-password"
@@ -450,10 +446,40 @@
                       <i class="bx" :class="showSmtpPassword ? 'bx-show' : 'bx-hide'"></i>
                     </span>
                   </div>
-                  <div class="form-text">
-                    Đây là mã 16 ký tự tạo trong Google Tài khoản (không dùng mật khẩu đăng nhập Gmail thường). Cần bật Xác minh 2 bước trước khi lấy mã.
+                  <div class="form-text d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span>Mã 16 ký tự từ Google Tài khoản (không dùng mật khẩu đăng nhập thường).</span>
+                    <span class="d-inline-flex align-items-center gap-3 flex-shrink-0">
+                      <button
+                        type="button"
+                        class="btn btn-link btn-sm p-0 text-decoration-none text-secondary fw-medium"
+                        @click="showAppPasswordGuide = !showAppPasswordGuide"
+                      >
+                        <i class="bx bx-help-circle me-1"></i>{{ showAppPasswordGuide ? 'Ẩn hướng dẫn' : 'Hướng dẫn lấy mã' }}
+                      </button>
+                      <a
+                        href="https://myaccount.google.com/apppasswords"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-primary text-decoration-none fw-medium"
+                      >
+                        Lấy App Password <i class="bx bx-link-external"></i>
+                      </a>
+                    </span>
                   </div>
                 </div>
+              </div>
+
+              <!-- Hướng dẫn nhanh 4 bước lấy App Password -->
+              <div v-if="showAppPasswordGuide" class="mt-3 p-3 rounded border bg-light">
+                <div class="fw-semibold text-dark small mb-2">
+                  Cách lấy Mật khẩu ứng dụng Google (App Password — 16 ký tự)
+                </div>
+                <ol class="small text-muted mb-0 ps-3 d-flex flex-column gap-1">
+                  <li>Đăng nhập đúng Gmail gửi mail tại <strong class="text-dark">myaccount.google.com</strong> → mục <strong class="text-dark">Bảo mật (Security)</strong>.</li>
+                  <li>Bật <strong class="text-dark">Xác minh 2 bước (2-Step Verification)</strong> nếu tài khoản chưa bật.</li>
+                  <li>Mở mục <strong class="text-dark">Mật khẩu ứng dụng (App passwords)</strong> (hoặc bấm link <em>Lấy App Password</em> ở trên).</li>
+                  <li>Đặt tên ứng dụng (VD: <strong class="text-dark">JPM Marine</strong>) → bấm <strong class="text-dark">Tạo</strong> → sao chép 16 ký tự dán vào ô trên rồi bấm <strong class="text-dark">Lưu Thay Đổi</strong>.</li>
+                </ol>
               </div>
 
               <!-- Tùy chọn nâng cao SMTP (Mặc định sẵn Gmail miễn phí) -->
@@ -464,21 +490,21 @@
                   @click="showAdvancedSmtp = !showAdvancedSmtp"
                 >
                   <i class="bx me-1" :class="showAdvancedSmtp ? 'bx-chevron-up' : 'bx-chevron-down'"></i>
-                  Cấu hình máy chủ nâng cao (Mặc định: Gmail <code>smtp.gmail.com:587</code>)
+                  Cấu hình máy chủ nâng cao (Mặc định: Gmail <span class="fw-semibold text-dark">smtp.gmail.com:587</span>)
                 </button>
 
                 <div v-if="showAdvancedSmtp" class="row g-3 mt-1 pt-2 border-top">
                   <div class="col-md-5">
-                    <label for="smtp_host" class="form-label small fw-medium text-dark">Máy chủ SMTP (Host)</label>
-                    <input type="text" id="smtp_host" class="form-control form-control-sm" placeholder="smtp.gmail.com" v-model="formData.smtp_host" />
+                    <label for="smtp_host" class="form-label fw-medium text-dark">Máy chủ SMTP (Host)</label>
+                    <input type="text" id="smtp_host" class="form-control" placeholder="smtp.gmail.com" v-model="formData.smtp_host" />
                   </div>
                   <div class="col-md-3">
-                    <label for="smtp_port" class="form-label small fw-medium text-dark">Cổng (Port)</label>
-                    <input type="number" id="smtp_port" class="form-control form-control-sm" placeholder="587" v-model="formData.smtp_port" />
+                    <label for="smtp_port" class="form-label fw-medium text-dark">Cổng (Port)</label>
+                    <input type="number" id="smtp_port" class="form-control" placeholder="587" v-model="formData.smtp_port" />
                   </div>
                   <div class="col-md-4">
-                    <label for="smtp_encryption" class="form-label small fw-medium text-dark">Mã hóa</label>
-                    <select id="smtp_encryption" class="form-select form-select-sm" v-model="formData.smtp_encryption">
+                    <label for="smtp_encryption" class="form-label fw-medium text-dark">Mã hóa</label>
+                    <select id="smtp_encryption" class="form-select" v-model="formData.smtp_encryption">
                       <option value="tls">TLS / STARTTLS (Cổng 587 — Khuyên dùng)</option>
                       <option value="ssl">SSL (Cổng 465)</option>
                       <option value="">Không mã hóa</option>
@@ -488,28 +514,38 @@
               </div>
 
               <!-- Gửi Email Kiểm Thử Ngay -->
-              <div class="mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <div class="small text-muted">
-                  Bấm <strong>Lưu Thay Đổi</strong> phía trên sau khi nhập App Password, rồi gửi thử 1 Phiếu Báo Giá mẫu:
-                </div>
-                <div class="d-flex align-items-center gap-2 flex-grow-1 flex-sm-grow-0">
-                  <input
-                    type="email"
-                    class="form-control form-control-sm"
-                    style="min-width: 240px;"
-                    v-model="testEmailRecipient"
-                    :placeholder="formData.company_email || 'Nhập email nhận thư test...'"
-                  />
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary text-nowrap px-3"
-                    :disabled="isSendingTestEmail"
-                    @click="handleSendTestEmail"
-                  >
-                    <span v-if="isSendingTestEmail" class="spinner-border spinner-border-sm me-1"></span>
-                    <i v-else class="bx bx-mail-send me-1"></i>
-                    {{ isSendingTestEmail ? 'Đang gửi...' : 'Gửi Mail Test' }}
-                  </button>
+              <div class="mt-4 pt-3 border-top">
+                <div class="row g-3 align-items-end">
+                  <div class="col-md-6">
+                    <div class="fw-semibold text-dark small mb-1">Kiểm Tra Kết Nối Gửi Mail</div>
+                    <div class="small text-muted">
+                      Bấm <strong class="text-dark">Lưu Thay Đổi</strong> ở góc trên sau khi nhập App Password, rồi gửi thử 1 Phiếu Báo Giá mẫu.
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="test_email_recipient" class="form-label fw-medium text-dark">
+                      Email Nhận Thư Kiểm Thử
+                    </label>
+                    <div class="d-flex align-items-center gap-2">
+                      <input
+                        id="test_email_recipient"
+                        type="email"
+                        class="form-control"
+                        v-model="testEmailRecipient"
+                        :placeholder="formData.company_email || 'Nhập email nhận thư test...'"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary text-nowrap px-3"
+                        :disabled="isSendingTestEmail"
+                        @click="handleSendTestEmail"
+                      >
+                        <span v-if="isSendingTestEmail" class="spinner-border spinner-border-sm me-1"></span>
+                        <i v-else class="bx bx-mail-send me-1"></i>
+                        {{ isSendingTestEmail ? 'Đang gửi...' : 'Gửi Mail Test' }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -938,6 +974,7 @@ export default {
     const smtpPasswordConfigured = ref(false);
     const showSmtpPassword = ref(false);
     const showAdvancedSmtp = ref(false);
+    const showAppPasswordGuide = ref(false);
     const testEmailRecipient = ref('');
     const isSendingTestEmail = ref(false);
     const branches = ref(parseCompanyBranches(defaultData));
@@ -1298,6 +1335,7 @@ export default {
       smtpPasswordConfigured,
       showSmtpPassword,
       showAdvancedSmtp,
+      showAppPasswordGuide,
       testEmailRecipient,
       isSendingTestEmail,
       handleSendTestEmail,

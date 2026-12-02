@@ -67,6 +67,47 @@
         <path d="M87.5 67.5L96.5 76.5M96.5 67.5L87.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
       </svg>
 
+      <!-- TÌM KIẾM / TRA CỨU KHÔNG CÓ KẾT QUẢ -->
+      <svg v-else-if="variant === 'search'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M52 17C55 11 66 11 69 17C72 22 81 21 84 15" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="25" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="94" cy="36" r="1.7" fill="#CBD5E1" />
+        <path d="M31 28L26 24M37 23L35 18" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Tay cầm kính lúp -->
+        <path d="M47 58L36 69" stroke="#5B6476" stroke-width="4.4" stroke-linecap="round" />
+        <!-- Mặt kính lúp tối giản -->
+        <circle cx="62" cy="44" r="20" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <circle cx="62" cy="44" r="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="3 3" />
+        <path d="M55 39V49" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M62 36V52" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M69 39V49" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <!-- Huy hiệu nhỏ góc phải (1 điểm nhấn màu duy nhất) -->
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
+      <!-- SƠ ĐỒ PHÂN RÃ TRỐNG -->
+      <svg v-else-if="variant === 'diagram'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M54 17C57 11 69 11 72 18C74 23 83 22 86 16" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="25" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="31" cy="64" r="1.5" fill="#CBD5E1" />
+        <path d="M31 32L26 28M37 27L35 22" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Bản vẽ kỹ thuật phân rã tối giản -->
+        <rect x="37" y="24" width="52" height="58" rx="6" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <circle cx="63" cy="39" r="6" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+        <path d="M63 45V53M63 53H49V59M63 53H77V59" stroke="#CBD5E1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        <rect x="44" y="60" width="10" height="10" rx="2.5" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.8" />
+        <rect x="72" y="60" width="10" height="10" rx="2.5" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.8" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
       <!-- SỔ ĐỊA CHỈ TRỐNG -->
       <svg v-else viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M54 18C57 12 69 12 72 18" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
@@ -96,7 +137,7 @@
 defineProps({
   variant: {
     type: String,
-    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address'
+    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'search' | 'diagram'
   },
   title: {
     type: String,

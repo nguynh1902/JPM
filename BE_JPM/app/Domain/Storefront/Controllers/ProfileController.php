@@ -359,6 +359,8 @@ class ProfileController extends Controller
     public function getStats(Request $request)
     {
         $user = $request->user();
+        $email = trim((string) ($user->email ?? ''));
+        $khachHangId = $user->khachHang?->id;
         $garageCount = 0;
         $orderCount = 0;
         $quoteCount = 0;
@@ -368,11 +370,35 @@ class ProfileController extends Controller
         } catch (\Exception $e) {}
 
         try {
-            $quoteCount = $user->yeuCauBaoGias()->count();
+            // Đồng bộ logic sở hữu với HistoryController: bao gồm cả báo giá đặt lúc còn là khách vãng lai trùng email
+            $quoteCount = \App\Domain\Sales\Models\YeuCauBaoGia::where(function ($q) use ($user, $email) {
+                $q->where('user_id', $user->id);
+                if ($email !== '') {
+                    $q->orWhere(function ($sub) use ($email) {
+                        $sub->whereNull('user_id')
+                            ->whereRaw('LOWER(khach_hang_email) = ?', [mb_strtolower($email)]);
+                    });
+                }
+            })->count();
         } catch (\Exception $e) {}
 
         try {
-            $orderCount = $user->donHangs()->count();
+            // Đồng bộ logic sở hữu với HistoryController: theo id_khach_hang hoặc đơn vãng lai trùng email
+            $orderCount = \App\Domain\Sales\Models\DonHang::where(function ($q) use ($khachHangId, $email) {
+                if ($khachHangId) {
+                    $q->where('id_khach_hang', $khachHangId);
+                }
+                if ($email !== '') {
+                    $method = $khachHangId ? 'orWhere' : 'where';
+                    $q->$method(function ($sub) use ($email) {
+                        $sub->whereNull('id_khach_hang')
+                            ->whereRaw('LOWER(khach_hang_email) = ?', [mb_strtolower($email)]);
+                    });
+                }
+                if (!$khachHangId && $email === '') {
+                    $q->whereRaw('1 = 0');
+                }
+            })->count();
         } catch (\Exception $e) {}
 
         return response()->json([

@@ -44,22 +44,26 @@
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="exdoc-sheet text-center py-5">
-        <div class="exdoc-error-icon">
-          <i class="bi bi-file-earmark-x"></i>
-        </div>
-        <h4 class="fw-bold text-navy mb-2">Không tìm thấy hóa đơn đơn hàng</h4>
-        <p class="text-muted mb-4 mx-auto" style="max-width: 420px; font-size: 0.92rem;">{{ error }}</p>
-        <div class="d-flex justify-content-center gap-2 flex-wrap">
-          <router-link to="/tra-cuu-don-hang" class="btn exdoc-btn exdoc-btn-outline">
-            <i class="bi bi-search"></i>
-            <span>Tra cứu giao dịch</span>
-          </router-link>
-          <router-link to="/" class="btn exdoc-btn exdoc-btn-primary">
-            <i class="bi bi-house"></i>
-            <span>Về trang chủ</span>
-          </router-link>
-        </div>
+      <div v-else-if="error" class="exdoc-sheet text-center py-4">
+        <JpmEmptyState
+          variant="orders"
+          :compact="true"
+          title="Không tìm thấy hóa đơn đơn hàng"
+          :description="error"
+        >
+          <template #action>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+              <router-link to="/tra-cuu-don-hang" class="btn exdoc-btn exdoc-btn-outline">
+                <i class="bi bi-search"></i>
+                <span>Tra cứu giao dịch</span>
+              </router-link>
+              <router-link to="/" class="btn exdoc-btn exdoc-btn-primary">
+                <i class="bi bi-house"></i>
+                <span>Về trang chủ</span>
+              </router-link>
+            </div>
+          </template>
+        </JpmEmptyState>
       </div>
 
       <!-- Main Client Invoice / Order Sheet -->
@@ -506,10 +510,11 @@ import { createToaster } from '../../../utils/notify';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
 import { useAuthStore } from '../../../stores/authStore';
 import DepositReportModal from '../../../components/client/DepositReportModal.vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 export default {
   name: 'DonHangKhach',
-  components: { DepositReportModal },
+  components: { DepositReportModal, JpmEmptyState },
   setup() {
     const { settings } = useSiteSettings();
     const authStore = useAuthStore();

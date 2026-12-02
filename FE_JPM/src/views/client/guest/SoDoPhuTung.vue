@@ -63,20 +63,17 @@
 
       <!-- EMPTY STATE -->
       <template v-else-if="diagramsList.length === 0">
-
-        <div class="p-5 text-center my-5">
-          <div class="py-5">
-            <div class="empty-icon-wrap mx-auto mb-3">
-              <i class="bi bi-diagram-3"></i>
-            </div>
-            <h3 class="fw-bold text-dark mb-3">Sơ đồ đang được cập nhật</h3>
-            <p class="text-muted mb-4" style="max-width: 600px; margin: 0 auto; font-size: 1.05rem; line-height: 1.6;">
+        <div class="p-4 my-4">
+          <JpmEmptyState variant="diagram" title="Sơ đồ đang được cập nhật">
+            <template #description>
               Model <strong class="text-danger">{{ modelName }}</strong> hiện tại chưa có dữ liệu sơ đồ phân rã phụ tùng nào. Vui lòng quay lại sau hoặc liên hệ với bộ phận kỹ thuật của JPM Marine để được hỗ trợ tra cứu trực tiếp.
-            </p>
-            <router-link to="/san-pham" class="btn btn-danger px-4 fw-semibold mt-2 btn-back-shop">
-              <i class="bi bi-cart-dash me-2"></i> Trở về cửa hàng
-            </router-link>
-          </div>
+            </template>
+            <template #action>
+              <router-link to="/san-pham" class="btn btn-danger px-4 fw-semibold btn-back-shop">
+                <i class="bi bi-cart-dash me-2"></i> Trở về cửa hàng
+              </router-link>
+            </template>
+          </JpmEmptyState>
         </div>
       </template>
 
@@ -429,6 +426,7 @@ import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { createToaster } from '../../../utils/notify';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 const route = useRoute();
 const router = useRouter();

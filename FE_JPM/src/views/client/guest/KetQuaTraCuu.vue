@@ -334,13 +334,12 @@
                   </div>
 
                   <!-- Empty riêng tab Sản phẩm -->
-                  <div class="py-5 text-center" v-else-if="activeTab === 'products'">
-                    <div class="empty-icon-circle mx-auto mb-3">
-                      <i class="bi bi-search text-muted" style="font-size: 2rem;"></i>
-                    </div>
-                    <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Không tìm thấy phụ tùng phù hợp</h5>
-                    <p class="text-muted mb-0">Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác.</p>
-                  </div>
+                  <JpmEmptyState
+                    v-else-if="activeTab === 'products'"
+                    variant="parts"
+                    title="Không tìm thấy phụ tùng phù hợp"
+                    description="Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác."
+                  />
                 </div>
 
                 <!-- KHỐI SƠ ĐỒ NHÓM PHỤ TÙNG (EXPLODED DIAGRAMS) -->
@@ -412,38 +411,38 @@
                   </div>
 
                   <!-- Empty riêng tab Sơ đồ -->
-                  <div class="text-center py-5" v-else-if="activeTab === 'diagrams'">
-                    <div class="empty-icon-circle mx-auto mb-3">
-                      <i class="bi bi-diagram-3 text-muted" style="font-size: 2rem;"></i>
-                    </div>
-                    <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Chưa có sơ đồ nhóm phụ tùng phù hợp</h5>
-                    <p class="text-muted mb-0">Hệ thống đang tiếp tục cập nhật bản vẽ kỹ thuật phân rã cho dòng động cơ này.</p>
-                  </div>
+                  <JpmEmptyState
+                    v-else-if="activeTab === 'diagrams'"
+                    variant="diagram"
+                    title="Chưa có sơ đồ nhóm phụ tùng phù hợp"
+                    description="Hệ thống đang tiếp tục cập nhật bản vẽ kỹ thuật phân rã cho dòng động cơ này."
+                  />
                 </div>
 
                 <!-- Empty chung khi cả Sản phẩm và Sơ đồ đều = 0 ở tab Tất cả -->
-                <div class="py-5 text-center" v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0">
-                  <div class="empty-icon-circle mx-auto mb-3">
-                    <i class="bi bi-search text-muted" style="font-size: 2rem;"></i>
-                  </div>
-                  <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Không tìm thấy phụ tùng hoặc sơ đồ phù hợp</h5>
-                  <p class="text-muted mb-0">Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.</p>
-                  
-                  <div class="border-top mt-4 pt-4 mx-auto" style="max-width: 560px;">
-                    <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
-                      <div class="rounded-circle d-flex justify-content-center align-items-center flex-shrink-0" style="width: 52px; height: 52px; background-color: rgba(248,34,73,0.1);">
-                        <i class="bi bi-headset fs-4" style="color: #f82249;"></i>
+                <JpmEmptyState
+                  v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0"
+                  variant="search"
+                  title="Không tìm thấy phụ tùng hoặc sơ đồ phù hợp"
+                  description="Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái."
+                >
+                  <template #action>
+                    <div class="border-top pt-4 mx-auto" style="max-width: 560px;">
+                      <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
+                        <div class="rounded-circle d-flex justify-content-center align-items-center flex-shrink-0" style="width: 52px; height: 52px; background-color: rgba(248,34,73,0.1);">
+                          <i class="bi bi-headset fs-4" style="color: #f82249;"></i>
+                        </div>
+                        <div class="text-start">
+                          <p class="fw-bold mb-1" style="color: #0A1128; font-size: 0.95rem;">Bạn không tìm thấy phụ tùng mong muốn?</p>
+                          <p class="text-muted mb-0" style="font-size: 0.85rem;">JPM Marine hỗ trợ tra cứu và đặt hàng từ nước ngoài — <strong>Tư vấn miễn phí</strong>.</p>
+                        </div>
+                        <router-link to="/ho-tro" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center text-uppercase text-nowrap flex-shrink-0" style="letter-spacing: 0.5px;">
+                          <i class="bi bi-telephone-fill me-2"></i> Liên Hệ Ngay
+                        </router-link>
                       </div>
-                      <div class="text-start">
-                        <p class="fw-bold mb-1" style="color: #0A1128; font-size: 0.95rem;">Bạn không tìm thấy phụ tùng mong muốn?</p>
-                        <p class="text-muted mb-0" style="font-size: 0.85rem;">JPM Marine hỗ trợ tra cứu và đặt hàng từ nước ngoài — <strong>Tư vấn miễn phí</strong>.</p>
-                      </div>
-                      <router-link to="/ho-tro" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center text-uppercase text-nowrap flex-shrink-0" style="letter-spacing: 0.5px;">
-                        <i class="bi bi-telephone-fill me-2"></i> Liên Hệ Ngay
-                      </router-link>
                     </div>
-                  </div>
-                </div>
+                  </template>
+                </JpmEmptyState>
               </div>
 
               <!-- Footer Phân Trang -->
@@ -489,12 +488,14 @@ import { useSiteSettings } from '../../../composables/useSiteSettings';
 import { getImageUrl } from '../../../utils/imageUrl';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 
 export default {
   name: "KetQuaTraCuu",
   components: {
     ProductCard,
-    JpmSelect
+    JpmSelect,
+    JpmEmptyState
   },
   setup() {
     const route = useRoute();

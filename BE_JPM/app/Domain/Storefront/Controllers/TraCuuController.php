@@ -418,6 +418,15 @@ class TraCuuController extends Controller
     }
 
 
+    private function normalizePhoneDigits(?string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (str_starts_with($digits, '84') && strlen($digits) >= 11) {
+            return '0' . substr($digits, 2);
+        }
+        return $digits;
+    }
+
     public function traCuuNhanh(Request $request)
     {
         $request->validate([
@@ -425,16 +434,22 @@ class TraCuuController extends Controller
             'phone' => 'required|string'
         ]);
 
-        $code = trim($request->code);
-        $phone = trim($request->phone);
+        $code = strtoupper(trim($request->code));
+        $normalizedInputPhone = $this->normalizePhoneDigits($request->phone);
+
+        if ($code === '' || $normalizedInputPhone === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không tìm thấy giao dịch nào khớp với Mã và Số điện thoại này.'
+            ], 404);
+        }
 
         // Check if it's an Order (Don Hang)
         $order = \App\Domain\Sales\Models\DonHang::with(['chiTiet.phuTung', 'chiTiet.sanPham', 'diaChi'])
-            ->where('ma_don_hang', $code)
-            ->where('khach_hang_sdt', $phone)
+            ->whereRaw('UPPER(ma_don_hang) = ?', [$code])
             ->first();
 
-        if ($order) {
+        if ($order && $this->normalizePhoneDigits($order->khach_hang_sdt) === $normalizedInputPhone) {
             return response()->json([
                 'success' => true,
                 'type' => 'order',
@@ -444,11 +459,10 @@ class TraCuuController extends Controller
 
         // Check if it's a Quote (Yeu Cau Bao Gia)
         $quote = \App\Domain\Sales\Models\YeuCauBaoGia::with('chiTiet')
-            ->where('ma_yeu_cau', $code)
-            ->where('khach_hang_sdt', $phone)
+            ->whereRaw('UPPER(ma_yeu_cau) = ?', [$code])
             ->first();
 
-        if ($quote) {
+        if ($quote && $this->normalizePhoneDigits($quote->khach_hang_sdt) === $normalizedInputPhone) {
             return response()->json([
                 'success' => true,
                 'type' => 'quote',
