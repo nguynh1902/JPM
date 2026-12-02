@@ -1123,6 +1123,7 @@ class TraCuuController extends Controller
 
         // Hỗ trợ tìm sản phẩm cửa hàng phổ thông (SanPham) khi tra cứu theo từ khóa/mã SP
         $sanPhams = collect();
+        $sanPhamsTotal = 0;
         $hasEngineOnlyFilters = $request->filled('thuong_hieu_id')
             || $request->filled('loai_dong_co_id')
             || $request->filled('dong_co_model_id')
@@ -1142,6 +1143,8 @@ class TraCuuController extends Controller
                 $spQuery->where('gia_ban', '<=', (float) $request->max_price);
             }
 
+            $sanPhamsTotal = (clone $spQuery)->count();
+
             if ($sort === 'price_asc') {
                 $spQuery->orderBy('gia_ban', 'asc');
             } elseif ($sort === 'price_desc') {
@@ -1157,6 +1160,7 @@ class TraCuuController extends Controller
             'success' => true,
             'data' => $phuTungs,
             'san_phams' => $sanPhams,
+            'san_phams_total' => $sanPhamsTotal,
             'facets' => $facets,
         ]);
     }

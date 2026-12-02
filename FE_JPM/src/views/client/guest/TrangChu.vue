@@ -173,9 +173,11 @@
                 <button
                   type="button"
                   class="btn btn-danger filter-control-h px-4 flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2 text-nowrap"
+                  :disabled="isSearchingParts"
                   @click="searchParts"
                 >
-                  <i class="bi bi-search"></i>
+                  <span v-if="isSearchingParts" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                  <i v-else class="bi bi-search"></i>
                   <span>Tra cứu ngay</span>
                 </button>
               </div>
@@ -787,19 +789,46 @@ export default {
   data() {
     return {
       searchKeyword: "",
+      isSearchingParts: false,
     };
   },
   // ===== 5. CÁC HÀM XỬ LÝ SỰ KIỆN & ĐIỀU HƯỚNG (METHODS) =====
   methods: {
-    searchParts() {
-      if (!this.searchKeyword && !this.selectedBrand && !this.selectedEngineType && !this.selectedYear && !this.selectedModel) {
+    async searchParts() {
+      const kw = String(this.searchKeyword || '').trim();
+      const hasEngineFilter = !!(this.selectedBrand || this.selectedEngineType || this.selectedYear || this.selectedModel);
+      if (!kw && !hasEngineFilter) {
         this.$toast.error("Vui lòng nhập từ khóa hoặc chọn ít nhất 1 điều kiện để tìm kiếm!");
         return;
       }
+
+      if (!hasEngineFilter && kw) {
+        this.isSearchingParts = true;
+        try {
+          const [partsRes, diagRes] = await Promise.all([
+            axiosClient.get('/public/tra-cuu', { params: { keyword: kw, per_page: 1 } }).catch(() => null),
+            axiosClient.get('/public/tra-cuu-so-do', { params: { keyword: kw, per_page: 1 } }).catch(() => null),
+          ]);
+          const partsCount = Number(partsRes?.data?.total ?? 0);
+          const diagramsCount = Number(diagRes?.data?.total ?? diagRes?.total ?? 0);
+          const storeCount = Number(partsRes?.san_phams_total ?? partsRes?.san_phams?.length ?? 0);
+
+          if (storeCount > 0 && partsCount === 0 && diagramsCount === 0) {
+            this.$router.push({
+              path: '/san-pham',
+              query: { keyword: kw },
+            });
+            return;
+          }
+        } finally {
+          this.isSearchingParts = false;
+        }
+      }
+
       this.$router.push({
         path: '/tra-cuu',
         query: {
-          keyword: this.searchKeyword,
+          keyword: kw,
           brand: this.selectedBrand,
           engineType: this.selectedEngineType,
           year: this.selectedYear,

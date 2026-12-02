@@ -21,13 +21,33 @@
             <router-link to="/" exact-active-class="active">Trang chủ</router-link>
           </li>
 
-          <!-- CỬA HÀNG -->
+          <!-- CỬA HÀNG (HUB HỢP NHẤT: THIẾT BỊ & VẬT TƯ + TRA CỨU PHỤ TÙNG OEM) -->
           <li class="dropdown" :class="{ 'mobile-dd-open': openMobileDropdown === 'store' }">
-            <router-link to="/san-pham" :class="{ active: $route.path.startsWith('/san-pham') }">
+            <router-link to="/san-pham" :class="{ active: $route.path.startsWith('/san-pham') || $route.path.startsWith('/tra-cuu') }">
               <span>Cửa hàng</span>
               <i class="bi bi-chevron-down nav-chevron toggle-dropdown" @click.prevent.stop="toggleMobileDropdown('store')"></i>
             </router-link>
             <ul class="store-dropdown" :class="{ 'dropdown-active': openMobileDropdown === 'store' }">
+              <li>
+                <router-link
+                  to="/san-pham"
+                  class="store-dropdown-mode-link"
+                  :class="{ active: $route.path.startsWith('/san-pham') && !$route.query.danh_muc }"
+                >
+                  <span>Thiết bị &amp; Vật tư</span>
+                  <span class="store-dropdown-mode-tag">Cửa hàng</span>
+                </router-link>
+              </li>
+              <li>
+                <router-link
+                  to="/tra-cuu"
+                  class="store-dropdown-mode-link"
+                  :class="{ active: $route.path.startsWith('/tra-cuu') }"
+                >
+                  <span>Phụ tùng &amp; Sơ đồ OEM</span>
+                  <span class="store-dropdown-mode-tag is-oem">Theo máy</span>
+                </router-link>
+              </li>
               <li v-for="cat in navCategories" :key="cat.id">
                 <router-link :to="'/san-pham?danh_muc=' + cat.slug" :class="{ active: $route.query.danh_muc === cat.slug }">
                   {{ cat.ten_danh_muc }}
@@ -61,11 +81,6 @@
                 </router-link>
               </li>
             </ul>
-          </li>
-
-          <!-- TRA CỨU -->
-          <li>
-            <router-link to="/tra-cuu" :class="{ active: $route.path.startsWith('/tra-cuu') }">Tra cứu</router-link>
           </li>
 
           <!-- TIN TỨC -->
@@ -203,8 +218,8 @@ export default {
       ]);
 
       const allCats = resCats.data?.data || resCats.data || [];
-      this.navCategories = allCats.slice(0, 17);
-      this.hasMoreCategories = allCats.length > 17;
+      this.navCategories = allCats.slice(0, 15);
+      this.hasMoreCategories = allCats.length > 15;
         
       const allBrands = resBrands.data?.data || resBrands.data || [];
       this.navBrands = allBrands.slice(0, 17);
@@ -274,6 +289,28 @@ export default {
 }
 .navmenu .dropdown:hover > ul {
   pointer-events: auto !important;
+}
+
+.store-dropdown-mode-link {
+  font-weight: 600 !important;
+  color: var(--jpm-color-navy-dark, #0A1128) !important;
+  gap: 10px;
+}
+
+.store-dropdown-mode-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: #f1f5f9;
+  color: #475569;
+  letter-spacing: 0.2px;
+  flex-shrink: 0;
+}
+
+.store-dropdown-mode-tag.is-oem {
+  background-color: rgba(248, 34, 73, 0.1);
+  color: var(--jpm-color-red-marine, #F82249);
 }
 
 /* ===== RIGHT UTILITY ZONE (.header-actions) ===== */

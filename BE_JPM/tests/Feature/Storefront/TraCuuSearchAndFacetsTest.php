@@ -294,6 +294,7 @@ it('finds commercial store SanPham items when searching by code or name on /api/
         ->assertOk()
         ->assertJsonPath('success', true)
         ->assertJsonCount(1, 'san_phams')
+        ->assertJsonPath('san_phams_total', 1)
         ->assertJsonPath('san_phams.0.ma_san_pham', '8M0182225');
 
     // Khớp cả khi gõ kèm dấu gạch ngang

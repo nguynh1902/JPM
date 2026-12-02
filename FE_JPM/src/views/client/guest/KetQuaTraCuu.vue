@@ -50,6 +50,14 @@
       </div>
     </div>
 
+    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA THIẾT BỊ & VẬT TƯ VÀ PHỤ TÙNG OEM -->
+    <StoreHubTabs
+      active-mode="oem"
+      :keyword="filters.keyword"
+      :store-count="storeHubStoreCount"
+      :oem-count="oemHubCount"
+    />
+
     <section class="section pb-5 inner-page-section">
       <div class="container">
 
@@ -249,7 +257,7 @@
                   @click="activeTab = 'all'"
                 >
                   <span>Tất cả</span>
-                  <span class="tab-count-badge">{{ productsTotal + commercialTotal + diagramsTotal }}</span>
+                  <span class="tab-count-badge">{{ productsTotal + diagramsTotal }}</span>
                 </button>
                 <button
                   type="button"
@@ -257,8 +265,8 @@
                   :class="{ active: activeTab === 'products' }"
                   @click="activeTab = 'products'"
                 >
-                  <span>Sản phẩm &amp; Phụ tùng</span>
-                  <span class="tab-count-badge">{{ productsTotal + commercialTotal }}</span>
+                  <span>Phụ tùng OEM</span>
+                  <span class="tab-count-badge">{{ productsTotal }}</span>
                 </button>
                 <button
                   type="button"
@@ -286,6 +294,26 @@
                 </button>
               </div>
 
+              <!-- GỢI Ý NHANH KHI CÓ SẢN PHẨM THƯƠNG MẠI KHỚP TỪ KHÓA -->
+              <div
+                v-if="!isFetchingGlobal && commercialTotal > 0 && !hasEngineSelected && (products.length > 0 || diagramsList.length > 0)"
+                class="hub-cross-notice d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"
+              >
+                <div class="d-flex align-items-center gap-2 text-dark small">
+                  <i class="bi bi-bag-check text-danger"></i>
+                  <span>
+                    Có thêm <strong class="text-danger">{{ commercialTotal }}</strong> sản phẩm khớp từ khóa ở mục <strong>Thiết bị &amp; Vật tư</strong>.
+                  </span>
+                </div>
+                <router-link
+                  :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
+                  class="jpm-more-link text-decoration-none"
+                >
+                  <span>Xem bên Thiết bị &amp; Vật tư</span>
+                  <i class="bi bi-arrow-right"></i>
+                </router-link>
+              </div>
+
               <!-- LOADING SKELETON -->
               <div v-if="isFetchingGlobal" class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
                 <div class="col" v-for="i in 8" :key="i">
@@ -293,28 +321,16 @@
                 </div>
               </div>
 
-              <!-- KẾT QUẢ CHÍNH (HIỂN THỊ CARD SẢN PHẨM & SƠ ĐỒ THEO THỨ TỰ THÔNG MINH) -->
+              <!-- KẾT QUẢ CHÍNH (HIỂN THỊ CARD PHỤ TÙNG & SƠ ĐỒ THEO THỨ TỰ THÔNG MINH) -->
               <div v-else class="d-flex flex-column gap-4">
 
-                <!-- KHỐI SẢN PHẨM PHỤ TÙNG & SẢN PHẨM CỬA HÀNG (PRODUCT CARDS) -->
+                <!-- KHỐI PHỤ TÙNG OEM (PRODUCT CARDS) -->
                 <div
-                  v-if="activeTab === 'products' || (activeTab === 'all' && (products.length > 0 || commercialProducts.length > 0))"
+                  v-if="activeTab === 'products' || (activeTab === 'all' && products.length > 0)"
                   :class="activeTab === 'all' ? (showProductsFirst ? 'order-1' : 'order-2') : ''"
                 >
-                  <!-- 1. Sản phẩm cửa hàng phổ thông khớp từ khóa/mã -->
-                  <div v-if="commercialProducts.length > 0" class="mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                      <h4 class="jpm-section-heading">Sản phẩm cửa hàng ({{ commercialTotal }})</h4>
-                    </div>
-                    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
-                      <div class="col" v-for="sp in commercialProducts" :key="'sp-' + sp.id">
-                        <ProductCard :product="sp" />
-                      </div>
-                    </div>
-                  </div>
-
                   <div v-if="activeTab === 'all' && products.length > 0" class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                    <h4 class="jpm-section-heading">Sản phẩm phụ tùng ({{ productsTotal }})</h4>
+                    <h4 class="jpm-section-heading">Phụ tùng OEM ({{ productsTotal }})</h4>
                   </div>
 
                   <!-- Khi tìm theo từ khóa hoặc đang lọc nhóm cụ thể: hiện thẳng lưới Card Sản Phẩm -->
@@ -355,11 +371,21 @@
 
                   <!-- Empty riêng tab Sản phẩm -->
                   <JpmEmptyState
-                    v-else-if="activeTab === 'products' && commercialProducts.length === 0"
+                    v-else-if="activeTab === 'products'"
                     variant="parts"
-                    title="Không tìm thấy sản phẩm hoặc phụ tùng phù hợp"
-                    description="Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác."
-                  />
+                    title="Không tìm thấy phụ tùng OEM phù hợp"
+                    description="Vui lòng thay đổi từ khóa hoặc bộ lọc động cơ để xem các phụ tùng khác."
+                  >
+                    <template #action v-if="commercialTotal > 0 && filters.keyword">
+                      <router-link
+                        :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
+                        class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                      >
+                        <span>Xem {{ commercialTotal }} sản phẩm tại Thiết bị &amp; Vật tư</span>
+                        <i class="bi bi-arrow-right"></i>
+                      </router-link>
+                    </template>
+                  </JpmEmptyState>
                 </div>
 
                 <!-- KHỐI SƠ ĐỒ NHÓM PHỤ TÙNG (EXPLODED DIAGRAMS) -->
@@ -439,26 +465,36 @@
                   />
                 </div>
 
-                <!-- Empty chung khi cả Sản phẩm, Phụ tùng và Sơ đồ đều = 0 ở tab Tất cả -->
+                <!-- Empty chung khi cả Phụ tùng OEM và Sơ đồ đều = 0 ở tab Tất cả -->
                 <JpmEmptyState
-                  v-if="activeTab === 'all' && products.length === 0 && commercialProducts.length === 0 && diagramsList.length === 0"
+                  v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0"
                   variant="search"
-                  title="Không tìm thấy phụ tùng hoặc sơ đồ phù hợp"
-                  description="Vui lòng kiểm tra lại mã sản phẩm, mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái."
+                  :title="commercialTotal > 0 ? 'Không có mã phụ tùng OEM khớp — có sản phẩm cửa hàng phù hợp' : 'Không tìm thấy phụ tùng hoặc sơ đồ phù hợp'"
+                  :description="commercialTotal > 0 ? 'Từ khóa này khớp với danh mục Thiết bị & Vật tư phổ thông thay vì phụ tùng OEM theo sơ đồ.' : 'Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.'"
                 >
                   <template #action>
-                    <div class="border-top pt-4 mx-auto" style="max-width: 560px;">
-                      <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
-                        <div class="rounded-circle d-flex justify-content-center align-items-center flex-shrink-0" style="width: 52px; height: 52px; background-color: rgba(248,34,73,0.1);">
-                          <i class="bi bi-headset fs-4" style="color: #f82249;"></i>
+                    <div class="d-flex flex-column align-items-center gap-3">
+                      <router-link
+                        v-if="commercialTotal > 0 && filters.keyword"
+                        :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
+                        class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                      >
+                        <span>Xem {{ commercialTotal }} sản phẩm ở Thiết bị &amp; Vật tư</span>
+                        <i class="bi bi-arrow-right"></i>
+                      </router-link>
+                      <div class="border-top pt-4 mx-auto w-100" style="max-width: 560px;">
+                        <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
+                          <div class="rounded-circle d-flex justify-content-center align-items-center flex-shrink-0" style="width: 52px; height: 52px; background-color: rgba(248,34,73,0.1);">
+                            <i class="bi bi-headset fs-4" style="color: #f82249;"></i>
+                          </div>
+                          <div class="text-start">
+                            <p class="fw-bold mb-1" style="color: #0A1128; font-size: 0.95rem;">Bạn không tìm thấy phụ tùng mong muốn?</p>
+                            <p class="text-muted mb-0" style="font-size: 0.85rem;">JPM Marine hỗ trợ tra cứu và đặt hàng từ nước ngoài — <strong>Tư vấn miễn phí</strong>.</p>
+                          </div>
+                          <router-link to="/ho-tro" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center text-uppercase text-nowrap flex-shrink-0" style="letter-spacing: 0.5px;">
+                            <i class="bi bi-telephone-fill me-2"></i> Liên Hệ Ngay
+                          </router-link>
                         </div>
-                        <div class="text-start">
-                          <p class="fw-bold mb-1" style="color: #0A1128; font-size: 0.95rem;">Bạn không tìm thấy phụ tùng mong muốn?</p>
-                          <p class="text-muted mb-0" style="font-size: 0.85rem;">JPM Marine hỗ trợ tra cứu và đặt hàng từ nước ngoài — <strong>Tư vấn miễn phí</strong>.</p>
-                        </div>
-                        <router-link to="/ho-tro" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center text-uppercase text-nowrap flex-shrink-0" style="letter-spacing: 0.5px;">
-                          <i class="bi bi-telephone-fill me-2"></i> Liên Hệ Ngay
-                        </router-link>
                       </div>
                     </div>
                   </template>
@@ -466,16 +502,16 @@
               </div>
 
               <!-- Footer Phân Trang -->
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? (products.length + commercialProducts.length) : (activeTab === 'diagrams' ? diagramsList.length : (products.length + commercialProducts.length + diagramsList.length))) > 0">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? products.length : (activeTab === 'diagrams' ? diagramsList.length : (products.length + diagramsList.length))) > 0">
                 <span class="text-muted small">
                   <template v-if="activeTab === 'all'">
-                    Hiển thị <strong class="text-dark">{{ products.length + commercialProducts.length }}/{{ productsTotal + commercialTotal }}</strong> sản phẩm &amp; phụ tùng &middot; <strong class="text-dark">{{ diagramsList.length }}/{{ diagramsTotal }}</strong> sơ đồ
+                    Hiển thị <strong class="text-dark">{{ products.length }}/{{ productsTotal }}</strong> phụ tùng OEM &middot; <strong class="text-dark">{{ diagramsList.length }}/{{ diagramsTotal }}</strong> sơ đồ
                   </template>
                   <template v-else-if="pagination.last_page <= 1">
-                    Hiển thị tất cả <strong class="text-dark">{{ activeTab === 'products' ? (productsTotal + commercialTotal) : pagination.total }}</strong> {{ activeTab === 'products' ? 'sản phẩm & phụ tùng' : 'sơ đồ' }}
+                    Hiển thị tất cả <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng OEM' : 'sơ đồ' }}
                   </template>
                   <template v-else>
-                    Hiển thị <strong class="text-dark">{{ pagination.from }} - {{ pagination.to }}</strong> trên <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng' : 'sơ đồ' }}
+                    Hiển thị <strong class="text-dark">{{ pagination.from }} - {{ pagination.to }}</strong> trên <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng OEM' : 'sơ đồ' }}
                   </template>
                 </span>
                 <ul class="pagination custom-pagination-rounded mb-0" v-if="pagination.last_page > 1">
@@ -510,13 +546,15 @@ import { getImageUrl } from '../../../utils/imageUrl';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import StoreHubTabs from '../../../components/client/StoreHubTabs.vue';
 
 export default {
   name: "KetQuaTraCuu",
   components: {
     ProductCard,
     JpmSelect,
-    JpmEmptyState
+    JpmEmptyState,
+    StoreHubTabs
   },
   setup() {
     const route = useRoute();
@@ -813,7 +851,7 @@ export default {
       }
       return list;
     });
-    const commercialTotal = computed(() => commercialProducts.value.length);
+    const commercialTotal = computed(() => Number(searchResult.value?.san_phams_total ?? commercialProducts.value.length));
     const diagramsList = computed(() => {
       if (Array.isArray(searchDiagrams.value?.data)) return searchDiagrams.value.data;
       if (Array.isArray(searchDiagrams.value)) return searchDiagrams.value;
@@ -823,6 +861,17 @@ export default {
 
     const productsTotal = computed(() => partsPayload.value?.total ?? (products.value?.length || 0));
     const diagramsTotal = computed(() => searchDiagrams.value?.total ?? (diagramsList.value?.length || 0));
+
+    const storeHubStoreCount = computed(() => {
+      if (hasEngineSelected.value || !String(filters.keyword || '').trim()) return null;
+      if (isFetching.value && !searchResult.value) return null;
+      return commercialTotal.value;
+    });
+    const oemHubCount = computed(() => {
+      if (!String(filters.keyword || '').trim() && isFilterEmpty.value) return null;
+      if (isFetchingGlobal.value && !searchResult.value && !searchDiagrams.value) return null;
+      return productsTotal.value + diagramsTotal.value;
+    });
 
     // Nhóm sản phẩm theo Nhóm Phụ Tùng (chuẩn Luxury Minimalism đồng bộ Cửa Hàng)
     const groupedProducts = computed(() => {
@@ -868,8 +917,7 @@ export default {
     // Khi tìm mã/tên phụ tùng hoặc chọn nhóm -> Hiển thị Card Sản phẩm phụ tùng lên đầu;
     // Khi duyệt theo model máy -> Hiển thị Sơ đồ nhóm phụ tùng lên đầu, kèm Sản phẩm phụ tùng ở dưới
     const showProductsFirst = computed(() => {
-      if (products.value.length === 0 && commercialProducts.value.length === 0) return false;
-      if (commercialProducts.value.length > 0 && products.value.length === 0) return true;
+      if (products.value.length === 0) return false;
       if (filters.nhom_phu_tung_id) return true;
       if (diagramsList.value.length === 0) return true;
       return searchFacets.value?.keyword_intent === 'part';
@@ -1230,7 +1278,7 @@ export default {
       filteredBrands, filteredEngineTypes, filteredStrokeOptions, filteredYears, filteredEngineModels,
       displayedPartGroups, canLoadPartGroups,
       products, filteredProducts, commercialProducts, commercialTotal, diagramsList, pagination, isFetchingGlobal,
-      productsTotal, diagramsTotal, showProductsFirst,
+      productsTotal, diagramsTotal, storeHubStoreCount, oemHubCount, showProductsFirst,
       groupedProducts, selectPartGroup,
       activeTab, searchResult, searchDiagrams,
       sortBy, sortLabel, selectSort, cartStore,
@@ -1265,6 +1313,14 @@ export default {
 <style scoped>
 .hover-underline:hover {
   text-decoration: none !important;
+}
+
+.hub-cross-notice {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid var(--jpm-color-red-marine, #F82249);
+  border-radius: 8px;
+  padding: 10px 14px;
 }
 
 .btn-see-more,

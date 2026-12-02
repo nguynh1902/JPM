@@ -45,6 +45,14 @@
       </div>
     </div>
 
+    <!-- STORE HUB TABS: CHUYỂN NHANH GIỮA THIẾT BỊ & VẬT TƯ VÀ PHỤ TÙNG OEM -->
+    <StoreHubTabs
+      active-mode="products"
+      :keyword="searchKeyword"
+      :store-count="storeMatchCount"
+      :oem-count="oemMatchCount"
+    />
+
     <section id="products-section" class="section pb-5 pt-4">
       <div class="container">
 
@@ -248,13 +256,23 @@
                 class="my-4"
               >
                 <template #action>
-                  <button
-                    type="button"
-                    class="btn btn-reset-filters"
-                    @click="resetFilters"
-                  >
-                    <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa bộ lọc
-                  </button>
+                  <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                    <router-link
+                      v-if="searchKeyword && (oemMatchCount || 0) > 0"
+                      :to="{ path: '/tra-cuu', query: { keyword: searchKeyword.trim() } }"
+                      class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                    >
+                      <span>Xem {{ oemMatchCount }} kết quả bên Phụ tùng &amp; Sơ đồ OEM</span>
+                      <i class="bi bi-arrow-right"></i>
+                    </router-link>
+                    <button
+                      type="button"
+                      class="btn btn-reset-filters"
+                      @click="resetFilters"
+                    >
+                      <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa bộ lọc
+                    </button>
+                  </div>
                 </template>
               </JpmEmptyState>
               
@@ -313,6 +331,7 @@ import { useHeroBanner } from '../../../composables/useHeroBanner';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import StoreHubTabs from '../../../components/client/StoreHubTabs.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -435,6 +454,29 @@ const products = computed(() => {
 });
 const totalPages = computed(() => productsData.value?.last_page || 1);
 
+const storeMatchCount = computed(() => {
+  if (!searchKeyword.value.trim()) return null;
+  if (isLoadingProducts.value && !productsData.value) return null;
+  return Number(productsData.value?.total ?? products.value.length);
+});
+
+const { data: oemProbeCount } = useQuery({
+  queryKey: computed(() => ['storeHubOemProbe', searchKeyword.value.trim()]),
+  queryFn: async () => {
+    const kw = searchKeyword.value.trim();
+    const [partsRes, diagRes] = await Promise.all([
+      axiosClient.get('/public/tra-cuu', { params: { keyword: kw, per_page: 1 } }),
+      axiosClient.get('/public/tra-cuu-so-do', { params: { keyword: kw, per_page: 1 } }),
+    ]);
+    const partsTotal = Number(partsRes?.data?.total ?? 0);
+    const diagsTotal = Number(diagRes?.data?.total ?? diagRes?.total ?? 0);
+    return partsTotal + diagsTotal;
+  },
+  enabled: computed(() => !!searchKeyword.value.trim()),
+  staleTime: 60 * 1000,
+});
+const oemMatchCount = computed(() => (searchKeyword.value.trim() ? (oemProbeCount.value ?? null) : null));
+
 const updateUrl = debounce(() => {
   const query = { ...route.query };
   
@@ -471,6 +513,14 @@ watch(() => route.query.danh_muc, (newVal) => {
     selectedCategories.value = Array.isArray(newVal) ? newVal : [newVal];
   } else {
     selectedCategories.value = [];
+  }
+});
+
+watch(() => route.query.keyword, (newVal) => {
+  const kw = newVal || '';
+  if (kw !== searchKeyword.value) {
+    searchInput.value = kw;
+    searchKeyword.value = kw;
   }
 });
 
