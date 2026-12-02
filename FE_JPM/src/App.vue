@@ -14,14 +14,41 @@
 
 <script>
 import { Toaster } from 'vue-sonner'
+import { onMounted, onUnmounted } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from './stores/authStore'
 import { useCartStore } from './stores/cartStore'
 import { setupOfflineListener, syncOfflineData } from './utils/offlineSyncService'
 import { notify } from './utils/notify'
+import { bindCatalogSyncListener } from './composables/useCatalogSync'
 
 export default {
   components: {
     Toaster
+  },
+  setup() {
+    const queryClient = useQueryClient();
+    let unbindCatalogSync = null;
+
+    onMounted(() => {
+      unbindCatalogSync = bindCatalogSyncListener(() => {
+        queryClient.invalidateQueries({
+          predicate: (query) => {
+            const key = String(query.queryKey?.[0] || '');
+            return (
+              key.startsWith('public') ||
+              key === 'clientDiagrams' ||
+              key === 'clientGarage' ||
+              key.includes('public')
+            );
+          },
+        });
+      });
+    });
+
+    onUnmounted(() => {
+      if (unbindCatalogSync) unbindCatalogSync();
+    });
   },
   computed: {
     layout() {

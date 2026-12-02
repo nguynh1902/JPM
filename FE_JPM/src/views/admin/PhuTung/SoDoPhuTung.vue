@@ -202,25 +202,13 @@
                     </div>
                   </div>
 
-                  <div class="row">
-                    <div class="col-md-6 mb-4">
-                      <label for="thu_tu" class="form-label fw-medium text-dark">Thứ tự hiển thị <span class="text-danger">*</span></label>
-                      <input
-                        type="number"
-                        id="thu_tu"
-                        class="form-control"
-                        v-model="formData.thu_tu"
-                        min="1"
-                      />
-                    </div>
-                    <div class="col-md-6 mb-4">
-                      <label for="status" class="form-label fw-medium text-dark">Trạng Thái <span class="text-danger">*</span></label>
-                      <v-select
-                        v-model="formData.trang_thai"
-                        :options="[{value: 1, label: 'Hoạt Động'}, {value: 0, label: 'Tạm Khóa'}]"
-                        :can-clear="false"
-                      />
-                    </div>
+                  <div class="mb-4">
+                    <label for="status" class="form-label fw-medium text-dark">Trạng Thái <span class="text-danger">*</span></label>
+                    <v-select
+                      v-model="formData.trang_thai"
+                      :options="[{value: 1, label: 'Hoạt Động'}, {value: 0, label: 'Tạm Khóa'}]"
+                      :can-clear="false"
+                    />
                   </div>
                 </div>
                 
@@ -442,8 +430,8 @@ export default {
           return modelName.includes(keyword) || fullModel.includes(keyword) || brand.includes(keyword) || nhomName.includes(keyword);
         });
       }
-      // Sắp xếp theo thứ tự hiển thị
-      return result.sort((a, b) => a.thu_tu - b.thu_tu);
+      // Sắp xếp theo thứ tự lưu trong DB, fallback theo ID để ổn định vị trí
+      return result.sort((a, b) => ((Number(a.thu_tu || 0) - Number(b.thu_tu || 0)) || (a.id - b.id)));
     }
   },
   setup() {
@@ -634,7 +622,9 @@ export default {
         formDataToSend.append('ten_so_do', this.formData.ten_so_do || autoName);
         formDataToSend.append('may_thuy_model_id', this.formData.may_thuy_model_id);
         formDataToSend.append('nhom_phu_tung_id', this.formData.nhom_phu_tung_id);
-        formDataToSend.append('thu_tu', this.formData.thu_tu || 1);
+        if (this.isEditMode && this.formData.thu_tu) {
+          formDataToSend.append('thu_tu', this.formData.thu_tu);
+        }
         formDataToSend.append('trang_thai', this.formData.trang_thai);
         formDataToSend.append('is_update_chi_tiet', '1');
         

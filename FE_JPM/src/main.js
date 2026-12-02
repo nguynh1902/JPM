@@ -20,10 +20,10 @@ app.use(VueQueryPlugin, {
   queryClientConfig: {
     defaultOptions: {
       queries: {
-        refetchOnWindowFocus: false,   // Không refetch khi alt+tab
+        refetchOnWindowFocus: true,    // Tự kiểm tra lại khi chuyển từ tab Admin sang Client
         refetchOnReconnect: true,      // Refetch khi có mạng trở lại
         retry: 1,                      // Thử lại 1 lần nếu lỗi
-        staleTime: 30 * 60 * 1000,    // 30 phút — data "tươi" trong 30p
+        staleTime: 60 * 1000,         // 1 phút — giữ phản hồi nhanh mà vẫn đồng bộ kịp thời
         gcTime: 60 * 60 * 1000,       // 60 phút — giữ cache trong RAM
       },
     },

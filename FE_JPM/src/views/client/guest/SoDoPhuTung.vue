@@ -138,8 +138,8 @@
                       style="overflow: hidden; cursor: grab; width: 100%; flex: 1; min-height: 320px; display: flex; align-items: center; justify-content: center; background: #ffffff; user-select: none;"
                     >
                       <div class="diagram-stage-container position-relative" :style="{ transform: `translate(${panX}px, ${panY}px) scale(${zoomLevel})`, transformOrigin: 'center center', transition: isPanning ? 'none' : 'transform 0.1s ease' }">
-                        <div v-if="activeDiagram?.hinh_anh" class="position-relative d-inline-block">
-                          <img :src="getImageUrl(activeDiagram.hinh_anh)" alt="Sơ đồ phân rã" style="max-width: 100%; max-height: 540px; object-fit: contain; display: block; pointer-events: none;" draggable="false">
+                        <div v-if="activeDiagram?.hinh_anh && !diagramImgFailed" class="position-relative d-inline-block">
+                          <img :key="activeDiagram.hinh_anh" :src="getImageUrl(activeDiagram.hinh_anh)" alt="Sơ đồ phân rã" style="max-width: 100%; max-height: 540px; object-fit: contain; display: block; pointer-events: none;" draggable="false" @error="handleDiagramImgError">
                           <!-- HOTSPOTS OVERLAY LAYER -->
                           <div v-if="hotspotParts.length > 0" class="hotspot-overlay-layer">
                             <div 
@@ -347,12 +347,14 @@
                 transition: modalIsPanning ? 'none' : 'transform 0.08s ease' 
               }"
             >
-              <div v-if="activeDiagram?.hinh_anh" class="position-relative d-inline-block">
+              <div v-if="activeDiagram?.hinh_anh && !diagramImgFailed" class="position-relative d-inline-block">
                 <img 
+                  :key="activeDiagram.hinh_anh"
                   :src="getImageUrl(activeDiagram.hinh_anh)" 
                   alt="Sơ đồ phân rã" 
                   class="modal-blueprint-img"
                   draggable="false"
+                  @error="handleDiagramImgError"
                 >
                 <!-- HOTSPOTS OVERLAY LAYER -->
                 <div v-if="hotspotParts.length > 0" class="hotspot-overlay-layer">
@@ -417,6 +419,7 @@ import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { createToaster } from '../../../utils/notify';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import { bumpCatalogSyncToken } from '../../../composables/useCatalogSync';
 
 const route = useRoute();
 const router = useRouter();
@@ -438,10 +441,13 @@ const modelCode = computed(() => {
   try { return decodeURIComponent(raw); } catch { return raw; }
 });
 
-const { data: diagramResponse, isLoading } = useQuery({
+const { data: diagramResponse, isLoading, refetch: refetchDiagrams } = useQuery({
   queryKey: computed(() => ['clientDiagrams', modelCode.value]),
   queryFn: () => axiosClient.get(`/public/so-do-model/${modelCode.value}`),
-  enabled: computed(() => !!modelCode.value)
+  enabled: computed(() => !!modelCode.value),
+  staleTime: 0,
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: true
 });
 
 // Tên Model ưu tiên lấy tên hiển thị đầy đủ (ten_model) từ dữ liệu model, fallback về ma_model hoặc param route
@@ -603,6 +609,32 @@ onUnmounted(() => {
 
 const activeDiagram = computed(() => {
   return diagramsList.value.find(d => d.id === activeComponentId.value) || null;
+});
+
+const diagramImgFailed = ref(false);
+let lastRetriedImagePath = '';
+
+const handleDiagramImgError = async () => {
+  const currentImg = activeDiagram.value?.hinh_anh || '';
+  if (currentImg && lastRetriedImagePath !== currentImg) {
+    lastRetriedImagePath = currentImg;
+    bumpCatalogSyncToken();
+    const result = await refetchDiagrams();
+    const freshDiagrams = result?.data?.data?.diagrams || [];
+    const freshDiagram = freshDiagrams.find(d => d.id === activeComponentId.value);
+    if (!freshDiagram?.hinh_anh || freshDiagram.hinh_anh === currentImg) {
+      diagramImgFailed.value = true;
+    }
+    return;
+  }
+  diagramImgFailed.value = true;
+};
+
+watch(() => activeDiagram.value?.hinh_anh, (newImg) => {
+  diagramImgFailed.value = false;
+  if (newImg && newImg !== lastRetriedImagePath) {
+    lastRetriedImagePath = '';
+  }
 });
 
 const activeComponentName = computed(() => {

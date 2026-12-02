@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getCatalogSyncToken, notifyCatalogUpdated } from "../composables/useCatalogSync";
 
 // Đặt tên instance dễ hiểu, gắn chặt với baseURL của Backend
 const axiosClient = axios.create({
@@ -18,6 +19,17 @@ axiosClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    // Phá triệt để HTTP disk cache cũ của trình duyệt trên các endpoint GET /public/*
+    const method = String(config.method || "get").toLowerCase();
+    const url = String(config.url || "");
+    if (method === "get" && url.includes("/public/")) {
+      config.params = {
+        ...(config.params || {}),
+        _cv: getCatalogSyncToken(),
+      };
+    }
+
     return config;
   },
   (error) => {
@@ -28,6 +40,11 @@ axiosClient.interceptors.request.use(
 // Interceptor: Sau khi nhận Response từ BE
 axiosClient.interceptors.response.use(
   (response) => {
+    const method = String(response.config?.method || 'get').toLowerCase();
+    const url = String(response.config?.url || '');
+    if (method !== 'get' && url.includes('/admin/') && !url.includes('/admin/cau-hinh')) {
+      notifyCatalogUpdated();
+    }
     // Trả về data (bỏ qua vỏ bọc rườm rà của Axios)
     return response.data;
   },

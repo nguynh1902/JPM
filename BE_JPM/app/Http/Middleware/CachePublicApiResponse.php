@@ -65,10 +65,9 @@ class CachePublicApiResponse
         $fullCleanUrl = count($cleanQuery) > 0 ? $url . '?' . http_build_query($cleanQuery) : $url;
         $cacheKey = 'api_response:v' . $version . ':' . sha1($fullCleanUrl);
 
-        $isDynamicSettings = str_contains($request->path(), 'cau-hinh');
-        $browserCacheControl = $isDynamicSettings
-            ? 'no-cache, must-revalidate'
-            : 'public, max-age=' . $ttl;
+        // Server cache vẫn giữ TTL theo catalog version; cấm trình duyệt lưu disk cache (no-store)
+        // để khi Admin cập nhật ảnh/giá và xóa file cũ, Client không bị giữ JSON cũ dẫn tới ảnh lỗi 404.
+        $browserCacheControl = 'no-store, no-cache, must-revalidate, max-age=0';
 
         try {
             $cached = Cache::get($cacheKey);

@@ -73,6 +73,10 @@ class SoDoPhuTungController extends Controller
                     2000
                 );
             }
+            if (!isset($data['thu_tu']) || $data['thu_tu'] === null || $data['thu_tu'] === '') {
+                $maxOrder = (int) SoDoPhuTung::where('may_thuy_model_id', $data['may_thuy_model_id'])->max('thu_tu');
+                $data['thu_tu'] = $maxOrder + 1;
+            }
             $soDo = SoDoPhuTung::create($data);
 
             if (!empty($data['chiTiet'])) {

@@ -176,3 +176,27 @@ it('matches part and product codes regardless of dashes, spaces, dots, underscor
         ->assertOk()
         ->assertJsonPath('data.exact_match.code', '6CE W0078 00');
 });
+
+it('serves fresh diagram image immediately with no-cache browser headers after catalog cache invalidation', function () {
+    $this->diagram->update(['hinh_anh' => 'uploads/so_dos/old.webp']);
+
+    $firstRes = $this->getJson('/api/public/so-do-model/' . $this->model300->ma_model . '?_cv=1001');
+    $firstRes->assertOk()
+        ->assertJsonPath('data.diagrams.0.hinh_anh', 'uploads/so_dos/old.webp');
+    expect($firstRes->headers->get('Cache-Control'))->toContain('no-cache');
+    expect($firstRes->headers->get('Cache-Control'))->toContain('no-store');
+
+    // _cv khác nhau trên cùng version vẫn HIT server cache (chống cache-key explosion)
+    $cachedRes = $this->getJson('/api/public/so-do-model/' . $this->model300->ma_model . '?_cv=1002');
+    $cachedRes->assertOk()
+        ->assertHeader('X-Cache', 'HIT');
+
+    // Mô phỏng cập nhật ảnh mới & bump catalog cache version
+    $this->diagram->update(['hinh_anh' => 'uploads/so_dos/new.webp']);
+    app(\App\Domain\MarineCatalog\Services\CatalogCacheService::class)->clearAllCatalogCache();
+
+    $secondRes = $this->getJson('/api/public/so-do-model/' . $this->model300->ma_model . '?_cv=1003');
+    $secondRes->assertOk()
+        ->assertHeader('X-Cache', 'MISS')
+        ->assertJsonPath('data.diagrams.0.hinh_anh', 'uploads/so_dos/new.webp');
+});
