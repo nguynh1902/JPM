@@ -354,6 +354,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { getImageUrl } from '../../../utils/imageUrl';
 import { createToaster } from '../../../utils/notify';
 
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
@@ -368,14 +369,8 @@ export default {
 
     const getBannerImageUrl = (path) => {
       if (!path) return '';
-      if (typeof path === 'string') {
-        if (path.startsWith('http') || path.startsWith('blob:') || path.startsWith('data:') || path.startsWith('/client/') || path.startsWith('/assets/')) {
-          return path;
-        }
-      }
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
-      const clean = path.startsWith('/') ? path : '/' + path;
-      return `${baseUrl}${clean}`;
+      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
+      return getImageUrl(path);
     };
 
     const currentNewsBannerImg = computed(() => {

@@ -420,6 +420,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { getImageUrl } from '../../../utils/imageUrl';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 
@@ -438,10 +439,8 @@ export default {
 
     const getBannerImageUrl = (path) => {
       if (!path) return '';
-      if (path.startsWith('http') || path.startsWith('/client/') || path.startsWith('/assets/')) return path;
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
-      const cleanPath = path.startsWith('/') ? path : '/' + path;
-      return `${baseUrl}${cleanPath}`;
+      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
+      return getImageUrl(path);
     };
 
     const currentLookupBannerImg = computed(() => {

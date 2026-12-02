@@ -124,6 +124,22 @@ class CauHinhService
         try {
             $shouldClearSmtpPassword = ((string) ($settings['smtp_clear_password'] ?? '0')) === '1';
 
+            // Nếu gửi company_branches nhưng thiếu company_address/company_map_embed, tự đồng bộ từ trụ sở chính
+            if (array_key_exists('company_branches', $settings)) {
+                $sanitizedBranchesJson = $this->sanitizeCompanyBranches($settings['company_branches']);
+                $decodedBranches = json_decode($sanitizedBranchesJson, true) ?: [];
+                $primaryBranch = collect($decodedBranches)->firstWhere('is_primary', true) ?? ($decodedBranches[0] ?? null);
+                if (is_array($primaryBranch)) {
+                    if (!array_key_exists('company_address', $settings) || trim((string) $settings['company_address']) === '') {
+                        $settings['company_address'] = (string) ($primaryBranch['address'] ?? '');
+                    }
+                    if (!array_key_exists('company_map_embed', $settings)) {
+                        $settings['company_map_embed'] = (string) ($primaryBranch['map_url'] ?? '');
+                    }
+                }
+                $settings['company_branches'] = $sanitizedBranchesJson;
+            }
+
             foreach ($settings as $key => $value) {
                 if (in_array($key, ['smtp_password_configured', 'smtp_clear_password'], true)) {
                     continue;

@@ -922,7 +922,7 @@ export default {
         Swal.fire({
           icon: 'success',
           title: 'Đã tiếp nhận thông báo cọc',
-          text: message || 'JPM Marine đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản Sacombank.'
+          text: message || `${this.settings?.company_name || 'JPM Marine'} đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản ${this.settings?.vietqr_bank_name || 'ngân hàng'}.`
         })
       } catch (err) {
         const msg = err.response?.data?.message || 'Không thể gửi thông báo chuyển khoản lúc này.'

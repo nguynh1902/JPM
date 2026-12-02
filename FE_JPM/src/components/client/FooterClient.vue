@@ -9,7 +9,7 @@
             Chưa tìm đúng <span class="text-danger">mã phụ tùng</span><br class="d-none d-sm-inline" /> cho đời máy của bạn?
           </h2>
           <p class="prefooter-banner-desc mb-3">
-            Gửi số máy (Serial), model động cơ hoặc ảnh linh kiện — kỹ thuật viên JPM đối chiếu sơ đồ rã máy và phản hồi báo giá minh bạch trong vòng 24 giờ.
+            Gửi số máy (Serial), model động cơ hoặc ảnh linh kiện — kỹ thuật viên {{ settings.company_name || 'JPM Marine' }} đối chiếu sơ đồ rã máy và phản hồi báo giá minh bạch trong vòng 24 giờ.
           </p>
 
           <div class="prefooter-actions d-flex flex-wrap align-items-center gap-2">
@@ -61,7 +61,14 @@
             <div class="footer-contact">
               <div class="footer-contact-item">
                 <i class="bi bi-geo-alt footer-contact-icon"></i>
-                <span class="footer-contact-value">{{ settings.company_address || '123 Đường Bạch Đằng, Q. Bình Thạnh, TP. Hồ Chí Minh' }}</span>
+                <div>
+                  <span class="footer-contact-value">{{ settings.company_address || '137/2 Đ.Phan Anh - Q.Bình Tân - TP.Hồ Chí Minh' }}</span>
+                  <div v-if="branches.length > 1" class="mt-1">
+                    <router-link :to="{ path: '/ho-tro', hash: '#map-section' }" @click="scrollToHash('#map-section')" class="text-white-50 text-decoration-underline" style="font-size: 0.78rem;">
+                      Xem tất cả {{ branches.length }} cơ sở →
+                    </router-link>
+                  </div>
+                </div>
               </div>
               <div class="footer-contact-item">
                 <i class="bi bi-telephone footer-contact-icon"></i>
@@ -92,7 +99,7 @@
             <h5 class="footer-heading mb-4">Về chúng tôi</h5>
             <ul class="list-unstyled">
               <li class="mb-3 p-0">
-                <router-link :to="{ path: '/', hash: '#about' }" @click="scrollToHash('#about')" class="footer-link">Giới thiệu JPM Marine</router-link>
+                <router-link :to="{ path: '/', hash: '#about' }" @click="scrollToHash('#about')" class="footer-link">Giới thiệu {{ settings.company_name || 'JPM Marine' }}</router-link>
               </li>
               <li class="mb-3 p-0">
                 <router-link to="/tin-tuc" class="footer-link">Tin tức & Sự kiện</router-link>
@@ -159,7 +166,7 @@
             © {{ currentYear }} {{ settings.company_name || 'JPM Marine' }}. Bảo lưu mọi quyền.
           </div>
           <div class="mt-1" style="font-size: 0.82rem; color: rgba(255, 255, 255, 0.45);">
-            Vận hành và phát triển bởi <span class="text-danger fw-semibold">JPM Marine Team</span>
+            Vận hành và phát triển bởi <span class="text-danger fw-semibold">{{ settings.company_name || 'JPM Marine' }} Team</span>
           </div>
         </div>
 
@@ -185,8 +192,10 @@
 </template>
 
 <script>
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSiteSettings } from '../../composables/useSiteSettings';
+import { parseCompanyBranches } from '../../utils/googleMaps';
 
 export default {
   name: "FooterClient",
@@ -194,6 +203,7 @@ export default {
     const route = useRoute();
     const { settings } = useSiteSettings();
     const currentYear = new Date().getFullYear();
+    const branches = computed(() => parseCompanyBranches(settings.value));
 
     const scrollToHash = (hash) => {
       if (hash) {
@@ -208,7 +218,7 @@ export default {
       }
     };
 
-    return { route, settings, currentYear, scrollToHash };
+    return { route, settings, branches, currentYear, scrollToHash };
   }
 };
 </script>

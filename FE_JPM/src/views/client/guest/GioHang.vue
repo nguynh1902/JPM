@@ -7,7 +7,7 @@
           <div>
             <span class="jpm-eyebrow">Giỏ hàng &amp; báo giá</span>
             <h1 class="jpm-page-title mb-1">Giỏ hàng <span class="text-danger">báo giá</span></h1>
-            <p class="jpm-page-subtitle">Kiểm tra phụ tùng và gửi yêu cầu để nhận báo giá minh bạch từ JPM Marine.</p>
+            <p class="jpm-page-subtitle">Kiểm tra phụ tùng và gửi yêu cầu để nhận báo giá minh bạch từ {{ siteSettings?.company_name || 'JPM Marine' }}.</p>
           </div>
           <router-link to="/san-pham" class="btn-back-diagram" title="Tiếp tục mua sắm">
             <i class="bi bi-arrow-left"></i>
@@ -403,7 +403,7 @@
             </div>
             <h4 id="luxConfirmTitle" class="lux-confirm-title">Đã tiếp nhận yêu cầu báo giá</h4>
             <p class="lux-confirm-sub">
-              Kỹ thuật viên JPM Marine sẽ kiểm tra mã phụ tùng, cước vận chuyển và gửi bảng báo giá chi tiết qua Zalo cho bạn.
+              Kỹ thuật viên {{ siteSettings?.company_name || 'JPM Marine' }} sẽ kiểm tra mã phụ tùng, cước vận chuyển và gửi bảng báo giá chi tiết qua Zalo cho bạn.
             </p>
           </div>
 
@@ -935,7 +935,8 @@ export default {
       }
     },
     openConfirmZalo() {
-      const chatMsg = `Chào JPM Marine, tôi vừa gửi yêu cầu báo giá #${this.orderConfirmModal.code}. Nhờ kỹ thuật viên kiểm tra và báo giá giúp tôi.`
+      const company = this.siteSettings?.company_name || 'JPM Marine'
+      const chatMsg = `Chào ${company}, tôi vừa gửi yêu cầu báo giá #${this.orderConfirmModal.code}. Nhờ kỹ thuật viên kiểm tra và báo giá giúp tôi.`
       window.open(this.buildZaloUrl(chatMsg), '_blank', 'noopener,noreferrer')
     },
     goToConfirmTarget() {

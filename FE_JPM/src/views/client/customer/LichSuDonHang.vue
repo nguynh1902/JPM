@@ -1439,7 +1439,7 @@ const submitDepositReport = async (file) => {
     ]);
 
     toaster.success(
-      res?.message || res?.data?.message || 'JPM Marine đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản Sacombank.'
+      res?.message || res?.data?.message || `${settings.value?.company_name || 'JPM Marine'} đã tiếp nhận thông báo chuyển khoản và đang kiểm tra tài khoản ${vietQrData.value?.bank_name || settings.value?.vietqr_bank_name || 'ngân hàng'}.`
     );
   } catch (err) {
     toaster.error(err?.response?.data?.message || 'Không thể gửi thông báo chuyển khoản lúc này.');

@@ -38,16 +38,26 @@
             <div class="col-lg-6">
               <h2>Giới Thiệu Chung</h2>
               <p>
-                JPM Marine tự hào là nhà phân phối thiết bị và phụ kiện hàng hải uy tín. Chúng tôi cam kết mang đến các sản phẩm chính hãng, bền bỉ và tối ưu hiệu suất từ những thương hiệu hàng đầu thế giới, đảm bảo sự an toàn tuyệt đối cho phương tiện của bạn.
+                {{ settings.company_name || 'JPM Marine' }} tự hào là nhà phân phối thiết bị và phụ kiện hàng hải uy tín. Chúng tôi cam kết mang đến các sản phẩm chính hãng, bền bỉ và tối ưu hiệu suất từ những thương hiệu hàng đầu thế giới, đảm bảo sự an toàn tuyệt đối cho phương tiện của bạn.
               </p>
             </div>
             <div class="col-lg-3">
               <h3>Trụ sở chính</h3>
-              <p>123 Đường Bạch Đằng,<br />Quận Bình Thạnh, TP.HCM</p>
+              <p>
+                {{ settings.company_address || '137/2 Đ.Phan Anh - Q.Bình Tân - TP.Hồ Chí Minh' }}
+                <router-link
+                  v-if="branches.length > 1"
+                  :to="{ path: '/ho-tro', hash: '#map-section' }"
+                  class="d-inline-block text-white-50 text-decoration-underline ms-1"
+                  style="font-size: 0.82em;"
+                >
+                  (+{{ branches.length - 1 }} cơ sở)
+                </router-link>
+              </p>
             </div>
             <div class="col-lg-3">
               <h3>Thời gian phục vụ</h3>
-              <p>Thứ Hai - Thứ Bảy<br />08:00 Sáng - 17:30 Chiều</p>
+              <p>{{ settings.business_hours || 'Thứ 2 - Thứ 7: 08:00 - 17:30 (Chủ nhật nghỉ)' }}</p>
             </div>
           </div>
         </div>
@@ -231,7 +241,7 @@
     <section class="products-section section home-section-slate">
       <div class="container section-title" data-aos="fade-up">
         <h2>Sản phẩm bán chạy</h2>
-        <p>Những linh kiện phụ tùng được khách hàng tin dùng nhiều nhất tại JPM Marine</p>
+        <p>Những linh kiện phụ tùng được khách hàng tin dùng nhiều nhất tại {{ settings.company_name || 'JPM Marine' }}</p>
       </div>
       <div class="container" data-aos="fade-up" data-aos-delay="100">
         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4 justify-content-center">
@@ -265,12 +275,12 @@
         <!-- Tầng trên: Trái thông tin + 4 chỉ số | Phải ảnh lớn mở rộng sang trái chuẩn 16:10 -->
         <div class="row align-items-center g-4" data-aos="fade-up">
           <div class="col-lg-5">
-            <span class="banner-eyebrow">Về JPM Marine</span>
+            <span class="banner-eyebrow">Về {{ settings.company_name || 'JPM Marine' }}</span>
             <h2 class="home-about-title mb-3">
-              Tại sao chọn <span class="banner-title-accent">JPM Marine</span>
+              Tại sao chọn <span class="banner-title-accent">{{ settings.company_name || 'JPM Marine' }}</span>
             </h2>
             <p class="home-about-desc mb-4">
-              JPM Marine là đơn vị chuyên cung ứng phụ tùng tàu thuyền Nhật Bản chính hãng OEM, đồng hành cùng xưởng sửa chữa, cảng tàu và chủ phương tiện trên toàn quốc.
+              {{ settings.company_name || 'JPM Marine' }} là đơn vị chuyên cung ứng phụ tùng tàu thuyền Nhật Bản chính hãng OEM, đồng hành cùng xưởng sửa chữa, cảng tàu và chủ phương tiện trên toàn quốc.
             </p>
 
             <!-- 4 Chỉ số nổi bật -->
@@ -558,6 +568,7 @@ import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { parseCompanyBranches } from '../../../utils/googleMaps';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 
@@ -580,6 +591,7 @@ export default {
       const videoId = settings.value?.homepage_youtube_id || '5CVzOqvqI38';
       return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&disablekb=1&fs=0&iv_load_policy=3`;
     });
+    const branches = computed(() => parseCompanyBranches(settings.value));
 
     // ===== 2. TRUY VẤN DỮ LIỆU TỪ BACKEND (VUE QUERY SWR CACHING) =====
     // Lấy danh sách thương hiệu động cơ (Tận dụng TanStack cache & Backend Response Cache)
@@ -739,6 +751,7 @@ export default {
       cartStore,
       settings,
       youtubeEmbedUrl,
+      branches,
     };
   },
   data() {

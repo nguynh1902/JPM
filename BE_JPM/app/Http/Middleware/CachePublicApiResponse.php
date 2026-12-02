@@ -65,6 +65,11 @@ class CachePublicApiResponse
         $fullCleanUrl = count($cleanQuery) > 0 ? $url . '?' . http_build_query($cleanQuery) : $url;
         $cacheKey = 'api_response:v' . $version . ':' . sha1($fullCleanUrl);
 
+        $isDynamicSettings = str_contains($request->path(), 'cau-hinh');
+        $browserCacheControl = $isDynamicSettings
+            ? 'no-cache, must-revalidate'
+            : 'public, max-age=' . $ttl;
+
         try {
             $cached = Cache::get($cacheKey);
             if ($cached !== null) {
@@ -74,7 +79,7 @@ class CachePublicApiResponse
                     [
                         'X-Cache' => 'HIT',
                         'X-Cache-Key' => substr($cacheKey, 0, 20),
-                        'Cache-Control' => 'public, max-age=' . $ttl,
+                        'Cache-Control' => $browserCacheControl,
                     ]
                 );
             }
@@ -90,7 +95,7 @@ class CachePublicApiResponse
             } catch (\Throwable $e) {
                 // Bỏ qua lỗi ghi cache
             }
-            $response->headers->set('Cache-Control', 'public, max-age=' . $ttl);
+            $response->headers->set('Cache-Control', $browserCacheControl);
         }
 
         $response->headers->set('X-Cache', 'MISS');

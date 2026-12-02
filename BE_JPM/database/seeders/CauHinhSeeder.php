@@ -67,9 +67,16 @@ class CauHinhSeeder extends Seeder
             ],
             [
                 'khoa_cau_hinh' => 'company_address',
-                'gia_tri'       => '123 Đường Bạch Đằng, Q. Bình Thạnh, TP. Hồ Chí Minh, Việt Nam',
+                'gia_tri'       => '137/2 Đ.Phan Anh - Q.Bình Tân - TP.Hồ Chí Minh',
                 'mo_ta'         => 'Địa chỉ trụ sở / Cửa hàng hiển thị tại Footer và trang Hỗ trợ',
                 'loai_gia_tri'  => 'text',
+                'trang_thai'    => 1,
+            ],
+            [
+                'khoa_cau_hinh' => 'company_map_embed',
+                'gia_tri'       => 'https://www.google.com/maps/place/Linh+Ki%E1%BB%87n+Cano-T%C3%A0u+Thu%E1%BB%B7+Nh%E1%BA%ADt+B%E1%BA%A3n/@10.7651704,106.6229355,17z/data=!4m14!1m7!3m6!1s0x31752d005a2f4c87:0xb03ab93b181af507!2zTGluaCBLaeG7h24gQ2Fuby1Uw6B1IFRodeG7tyBOaOG6rXQgQuG6o24!8m2!3d10.7651704!4d106.6229355!16s%2Fg%2F11wxsxlt_y!3m5!1s0x31752d005a2f4c87:0xb03ab93b181af507!8m2!3d10.7651704!4d106.6229355!16s%2Fg%2F11wxsxlt_y?entry=ttu',
+                'mo_ta'         => 'Đường dẫn ghim vị trí Google Maps trụ sở chính',
+                'loai_gia_tri'  => 'url',
                 'trang_thai'    => 1,
             ],
             [

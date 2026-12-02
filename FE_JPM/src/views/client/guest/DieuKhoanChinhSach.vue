@@ -316,6 +316,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useSiteSettings } from '../../../composables/useSiteSettings'
+import { getImageUrl } from '../../../utils/imageUrl'
 
 const { settings } = useSiteSettings()
 
@@ -333,20 +334,8 @@ const companyName = computed(() => settings.value?.company_name || 'JPM Marine')
 
 const getBannerImageUrl = (path) => {
   if (!path) return ''
-  if (typeof path === 'string') {
-    if (
-      path.startsWith('http') ||
-      path.startsWith('blob:') ||
-      path.startsWith('data:') ||
-      path.startsWith('/client/') ||
-      path.startsWith('/assets/')
-    ) {
-      return path
-    }
-  }
-  const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '')
-  const clean = path.startsWith('/') ? path : '/' + path
-  return `${baseUrl}${clean}`
+  if (typeof path === 'string' && path.startsWith('/assets/')) return path
+  return getImageUrl(path)
 }
 
 const currentBannerImg = computed(() => {

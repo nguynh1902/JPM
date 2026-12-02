@@ -108,7 +108,7 @@
             <div class="lux-callout-body flex-grow-1">
               <template v-if="result.data.da_bao_chuyen_khoan && Number(result.data.da_thu || 0) <= 0">
                 <strong>Đã báo chuyển khoản — Đang đối soát Sacombank</strong>
-                <p>JPM Marine đã tiếp nhận xác nhận chuyển khoản cọc và đang đối chiếu tài khoản để lên đơn chính thức.</p>
+                <p>{{ settings?.company_name || 'JPM Marine' }} đã tiếp nhận xác nhận chuyển khoản cọc và đang đối chiếu tài khoản để lên đơn chính thức.</p>
               </template>
               <template v-else-if="result.data.khach_da_chot && Number(result.data.tien_coc_yeu_cau || 0) > 0">
                 <strong>Bạn đã chốt đơn — Vui lòng chuyển khoản đặt cọc</strong>
@@ -157,7 +157,7 @@
             <div class="lux-callout-body">
               <strong>Đơn hàng từ báo giá này đã hoàn thành</strong>
               <p>
-                Cảm ơn quý khách đã tin dùng phụ tùng JPM Marine. Nếu cần hỗ trợ kỹ thuật hoặc bảo hành, vui lòng liên hệ Zalo CSKH bên dưới.
+                Cảm ơn quý khách đã tin dùng phụ tùng {{ settings?.company_name || 'JPM Marine' }}. Nếu cần hỗ trợ kỹ thuật hoặc bảo hành, vui lòng liên hệ Zalo CSKH bên dưới.
               </p>
             </div>
           </section>

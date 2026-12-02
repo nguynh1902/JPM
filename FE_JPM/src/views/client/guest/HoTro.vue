@@ -58,7 +58,7 @@
             <h2 class="contact-heading mb-3">Giữ kết nối</h2>
 
             <p class="contact-desc text-muted mb-4">
-              JPM luôn sẵn sàng lắng nghe và hỗ trợ bạn trong mọi vấn đề liên quan đến phụ tùng, dịch vụ kỹ thuật và chính sách bảo hành. Đừng ngần ngại liên hệ với chúng tôi.
+              {{ settings.company_name || 'JPM Marine' }} luôn sẵn sàng lắng nghe và hỗ trợ bạn trong mọi vấn đề liên quan đến phụ tùng, dịch vụ kỹ thuật và chính sách bảo hành. Đừng ngần ngại liên hệ với chúng tôi.
             </p>
 
             <!-- Lưới 2x2 thông tin liên hệ (Kết nối Fullstack với Cấu hình Hệ thống) -->
@@ -423,6 +423,7 @@ import { useRoute } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { getImageUrl } from '../../../utils/imageUrl';
 import {
   parseCompanyBranches,
   toGoogleMapsEmbedUrl,
@@ -440,14 +441,8 @@ export default {
 
     const getBannerImageUrl = (path) => {
       if (!path) return '';
-      if (typeof path === 'string') {
-        if (path.startsWith('http') || path.startsWith('blob:') || path.startsWith('data:') || path.startsWith('/client/') || path.startsWith('/assets/')) {
-          return path;
-        }
-      }
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
-      const clean = path.startsWith('/') ? path : '/' + path;
-      return `${baseUrl}${clean}`;
+      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
+      return getImageUrl(path);
     };
 
     const currentSupportBannerImg = computed(() => {

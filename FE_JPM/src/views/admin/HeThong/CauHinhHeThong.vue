@@ -423,10 +423,10 @@
                     type="email"
                     id="smtp_username"
                     class="form-control"
-                    :placeholder="formData.company_email || 'tauthuyennhatbanjpvn@gmail.com'"
+                    placeholder="VD: congty@gmail.com"
                     v-model="formData.smtp_username"
                   />
-                  <div class="form-text">Để trống sẽ tự dùng <strong>Email Liên Hệ</strong> ({{ formData.company_email || 'chưa nhập' }}).</div>
+                  <div class="form-text">Đồng bộ theo <strong>Email Liên Hệ</strong> ở trên (hoặc nhập Gmail khác nếu muốn gửi riêng).</div>
                 </div>
 
                 <div class="col-md-6">
@@ -457,7 +457,7 @@
                     </span>
                   </div>
                   <div class="form-text">
-                    Bật Xác minh 2 bước trên Gmail → tạo App Password 16 ký tự và dán vào đây (tự mã hóa AES-256).
+                    Đây là mã 16 ký tự tạo trong Google Tài khoản (không dùng mật khẩu đăng nhập Gmail thường). Cần bật Xác minh 2 bước trước khi lấy mã.
                   </div>
                 </div>
               </div>
@@ -875,6 +875,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import { compressImage } from '../../../utils/imageOptimizer';
+import { notifySiteSettingsUpdated } from '../../../composables/useSiteSettings';
+import { getImageUrl } from '../../../utils/imageUrl';
 import {
   extractGoogleMapsUrl,
   toGoogleMapsEmbedUrl,
@@ -1148,6 +1150,14 @@ export default {
       previewVideoId.value = extractYoutubeId(formData.homepage_youtube_url);
     };
 
+    watch(() => formData.company_email, (newEmail, oldEmail) => {
+      const currentSmtp = String(formData.smtp_username || '').trim();
+      const prevEmail = String(oldEmail || '').trim();
+      if (!currentSmtp || currentSmtp === prevEmail) {
+        formData.smtp_username = String(newEmail || '').trim();
+      }
+    });
+
     watch(serverConfigs, (newConfigs) => {
       if (Array.isArray(newConfigs) && newConfigs.length > 0) {
         newConfigs.forEach((item) => {
@@ -1160,6 +1170,9 @@ export default {
           }
         });
         formData.smtp_password = '';
+        if (!String(formData.smtp_username || '').trim() && String(formData.company_email || '').trim()) {
+          formData.smtp_username = String(formData.company_email).trim();
+        }
         if (!testEmailRecipient.value && formData.company_email) {
           testEmailRecipient.value = formData.company_email;
         }
@@ -1181,6 +1194,7 @@ export default {
         }
         queryClient.invalidateQueries({ queryKey: ['admin-site-settings'] });
         queryClient.invalidateQueries({ queryKey: ['public-site-settings-v2'] });
+        notifySiteSettingsUpdated();
         initialSnapshot.value = serializeState();
         toaster.success('Đã lưu cấu hình hệ thống và đồng bộ ra giao diện Client.');
       },
@@ -1319,8 +1333,9 @@ export default {
       currentUploadKey.value = key;
       try {
         const compressed = await compressImage(file, { maxWidth: 1920, maxHeight: 600, quality: 0.88 });
+        const uploadFile = compressed?.file || compressed;
         const uploadForm = new FormData();
-        uploadForm.append('file', compressed);
+        uploadForm.append('file', uploadFile);
 
         const res = await axiosClient.post('/admin/cau-hinh/upload-banner', uploadForm, {
           headers: { 'Content-Type': 'multipart/form-data' },
@@ -1347,12 +1362,8 @@ export default {
 
     const getPreviewUrl = (url) => {
       if (!url) return '';
-      if (url.startsWith('http') || url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('/client/') || url.startsWith('/assets/')) {
-        return url;
-      }
-      const clean = url.startsWith('/') ? url : '/' + url;
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
-      return `${baseUrl}${clean}`;
+      if (url.startsWith('/assets/')) return url;
+      return getImageUrl(url);
     };
 
     onMounted(() => {

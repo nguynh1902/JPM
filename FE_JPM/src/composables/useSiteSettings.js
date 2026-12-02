@@ -1,6 +1,7 @@
-import { computed } from 'vue';
-import { useQuery } from '@tanstack/vue-query';
+import { computed, onMounted, onUnmounted } from 'vue';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../api/axiosClient';
+import { parseCompanyBranches } from '../utils/googleMaps';
 
 // Bộ dữ liệu cấu hình dự phòng an toàn (Graceful Fallback)
 // Tuyệt đối đảm bảo giao diện không bao giờ bị lỗi nếu API tạm thời gián đoạn
@@ -37,16 +38,48 @@ export const DEFAULT_SETTINGS = {
   copyright_text: '© 2026 JPM Marine. Bảo lưu mọi quyền.'
 };
 
+export const SETTINGS_SYNC_STORAGE_KEY = 'jpm_settings_updated_at';
+export const SETTINGS_SYNC_EVENT = 'jpm:settings-updated';
+
+export function notifySiteSettingsUpdated() {
+  try {
+    localStorage.setItem(SETTINGS_SYNC_STORAGE_KEY, String(Date.now()));
+    window.dispatchEvent(new Event(SETTINGS_SYNC_EVENT));
+  } catch (_) {}
+}
+
 export function useSiteSettings() {
+  const queryClient = useQueryClient();
+
+  const handleSync = () => {
+    queryClient.invalidateQueries({ queryKey: ['public-site-settings-v2'] });
+  };
+
+  const handleStorageSync = (e) => {
+    if (e.key === SETTINGS_SYNC_STORAGE_KEY) {
+      handleSync();
+    }
+  };
+
+  onMounted(() => {
+    window.addEventListener(SETTINGS_SYNC_EVENT, handleSync);
+    window.addEventListener('storage', handleStorageSync);
+  });
+
+  onUnmounted(() => {
+    window.removeEventListener(SETTINGS_SYNC_EVENT, handleSync);
+    window.removeEventListener('storage', handleStorageSync);
+  });
+
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['public-site-settings-v2'],
     queryFn: async () => {
       const response = await axiosClient.get('/public/cau-hinh');
       return response.data?.data || response.data || {};
     },
-    staleTime: 1000 * 60 * 30, // 30 phút
-    gcTime: 1000 * 60 * 60,    // 60 phút
-    refetchOnWindowFocus: false,
+    staleTime: 1000 * 60 * 5, // 5 phút
+    gcTime: 1000 * 60 * 60,   // 60 phút
+    refetchOnWindowFocus: true,
     retry: 2
   });
 
@@ -54,8 +87,7 @@ export function useSiteSettings() {
     if (!data.value || Object.keys(data.value).length === 0) {
       return DEFAULT_SETTINGS;
     }
-    // Gộp dữ liệu API với Fallback để không bị thiếu bất kỳ trường nào
-    return {
+    const merged = {
       ...DEFAULT_SETTINGS,
       ...data.value,
       homepage_hero_subtitle:
@@ -68,6 +100,18 @@ export function useSiteSettings() {
       lookup_banner_image: data.value.lookup_banner_image || DEFAULT_SETTINGS.lookup_banner_image,
       support_banner_image: data.value.support_banner_image || DEFAULT_SETTINGS.support_banner_image
     };
+
+    // Đồng bộ địa chỉ trụ sở chính từ company_branches nếu đã cấu hình nhiều cơ sở
+    const branches = parseCompanyBranches(merged);
+    const primary = branches.find((b) => b.is_primary) || branches[0];
+    if (primary?.address) {
+      merged.company_address = primary.address;
+    }
+    if (primary?.map_url) {
+      merged.company_map_embed = primary.map_url;
+    }
+
+    return merged;
   });
 
   return {
