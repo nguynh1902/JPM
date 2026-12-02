@@ -61,7 +61,7 @@
                 Kết quả tra cứu <span class="text-danger">phụ tùng</span>
               </h2>
               <p class="text-muted">
-                Tìm thấy <strong class="text-danger">{{ pagination.total }}</strong> kết quả phù hợp cho tìm kiếm của bạn.
+                Tìm thấy <strong class="text-danger">{{ productsTotal }}</strong> phụ tùng và <strong class="text-dark">{{ diagramsTotal }}</strong> sơ đồ nhóm phù hợp.
               </p>
             </template>
           </div>
@@ -123,7 +123,7 @@
                   <JpmSelect
                     class="mb-2"
                     v-model="filters.thuong_hieu_id"
-                    :options="brands || []"
+                    :options="filteredBrands"
                     valueKey="id"
                     labelKey="name"
                     placeholder="Tất cả thương hiệu"
@@ -135,7 +135,7 @@
                   <JpmSelect
                     class="mb-2"
                     v-model="filters.loai_dong_co_id"
-                    :options="engineTypes || []"
+                    :options="filteredEngineTypes"
                     valueKey="id"
                     labelKey="ten_loai_dong_co"
                     placeholder="Tất cả loại động cơ"
@@ -147,7 +147,7 @@
                   <JpmSelect
                     class="mb-2"
                     v-model="filters.loai_nhip"
-                    :options="strokeOptions"
+                    :options="filteredStrokeOptions"
                     valueKey="value"
                     labelKey="label"
                     placeholder="Tất cả loại thì"
@@ -159,7 +159,7 @@
                   <JpmSelect
                     class="mb-2"
                     v-model="filters.nam_sx"
-                    :options="years || []"
+                    :options="filteredYears"
                     placeholder="Tất cả các năm"
                     allOptionLabel="Tất cả các năm"
                     @update:modelValue="onYearChange"
@@ -168,31 +168,31 @@
                   <!-- Model -->
                   <JpmSelect
                     v-model="filters.dong_co_model_id"
-                    :options="engineModels || []"
+                    :options="filteredEngineModels"
                     valueKey="id"
                     labelKey="ten_model"
                     placeholder="Tất cả model"
                     allOptionLabel="Tất cả model"
-                    @update:modelValue="() => filters.page = 1"
+                    @update:modelValue="onModelChange"
                   />
                 </div>
 
-                <!-- 4. NHÓM PHỤ TÙNG (ĐỒNG BỘ 100% CỬA HÀNG SANPHAM.VUE, KHÔNG CUỘN) -->
+                <!-- 4. NHÓM PHỤ TÙNG (Tự động dẫn theo từ khóa hoặc thông số động cơ) -->
                 <div class="sidebar-category-section">
                   <div class="sidebar-section-title mb-2">Nhóm Phụ Tùng</div>
 
-                  <!-- Khi chưa chọn thông số động cơ bên trên -->
-                  <div v-if="!hasEngineSelected" class="text-muted mt-1 small fst-italic">
-                    Vui lòng chọn thông số động cơ ở trên để tải danh sách nhóm phụ tùng.
+                  <!-- Khi chưa chọn thông số động cơ và không có từ khóa khớp nhóm -->
+                  <div v-if="!canLoadPartGroups" class="text-muted mt-1 small fst-italic">
+                    Vui lòng chọn thông số động cơ ở trên hoặc nhập mã để tải nhóm phụ tùng.
                   </div>
 
                   <!-- Đang tải danh sách nhóm -->
-                  <div v-else-if="isFetchingPartGroups" class="text-center py-3">
+                  <div v-else-if="isFetchingPartGroups && displayedPartGroups.length === 0" class="text-center py-3">
                     <div class="spinner-border spinner-border-sm text-danger"></div>
                   </div>
 
                   <!-- Danh sách nhóm phụ tùng (Không giới hạn chiều cao, không cuộn) -->
-                  <div v-else-if="partGroups && partGroups.length > 0" class="catalog-nav-list">
+                  <div v-else-if="displayedPartGroups.length > 0" class="catalog-nav-list">
                     <!-- Nút Tất Cả Nhóm Phụ Tùng -->
                     <button
                       type="button"
@@ -204,9 +204,9 @@
                       <i class="bi bi-chevron-right catalog-nav-arrow ms-auto"></i>
                     </button>
 
-                    <!-- Từng nhóm phụ tùng lấy từ API -->
+                    <!-- Từng nhóm phụ tùng lấy từ API / Facets -->
                     <button 
-                      v-for="cat in partGroups" 
+                      v-for="cat in displayedPartGroups" 
                       :key="cat.id"
                       type="button"
                       class="catalog-nav-btn"
@@ -231,11 +231,55 @@
           <!-- BÊN PHẢI: KẾT QUẢ TRA CỨU -->
           <div class="jpm-split-content pl-lg-4">
 
-            <!-- THANH TIÊU ĐỀ KẾT QUẢ TRA CỨU SƠ ĐỒ KỸ THUẬT EPC (ĐỒNG BỘ 100% CỬA HÀNG) -->
-            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
-              <h4 class="jpm-section-heading">
-                {{ activeTab === 'diagrams' ? 'Sơ đồ nhóm phụ tùng' : 'Danh sách phụ tùng' }}
-              </h4>
+            <!-- THANH CHUYỂN ĐỔI KẾT QUẢ EPC (TẤT CẢ / SẢN PHẨM PHỤ TÙNG / SƠ ĐỒ NHÓM) -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button
+                  type="button"
+                  class="tab-pill-btn"
+                  :class="{ active: activeTab === 'all' }"
+                  @click="activeTab = 'all'"
+                >
+                  <span>Tất cả</span>
+                  <span class="tab-pill-badge">{{ productsTotal + diagramsTotal }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-pill-btn"
+                  :class="{ active: activeTab === 'products' }"
+                  @click="activeTab = 'products'"
+                >
+                  <span>Sản phẩm phụ tùng</span>
+                  <span class="tab-pill-badge">{{ productsTotal }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="tab-pill-btn"
+                  :class="{ active: activeTab === 'diagrams' }"
+                  @click="activeTab = 'diagrams'"
+                >
+                  <span>Sơ đồ nhóm phụ tùng</span>
+                  <span class="tab-pill-badge">{{ diagramsTotal }}</span>
+                </button>
+              </div>
+
+              <!-- Dropdown sắp xếp giá khi có sản phẩm -->
+              <div v-if="productsTotal > 0 && activeTab !== 'diagrams'" class="custom-select-wrapper" :class="{ 'z-active': openDropdown === 'sort' }">
+                <div
+                  class="custom-select-box"
+                  :class="{ 'is-focused': openDropdown === 'sort' }"
+                  @click="toggleDropdown('sort')"
+                  style="min-width: 150px;"
+                >
+                  <span class="text-truncate">{{ sortLabel }}</span>
+                  <i class="bi bi-chevron-down select-arrow" :class="{ rotated: openDropdown === 'sort' }"></i>
+                </div>
+                <ul v-if="openDropdown === 'sort'" class="custom-dropdown-list align-right">
+                  <li :class="{ active: sortBy === 'newest' }" @click="selectSort('newest')">Mới nhất</li>
+                  <li :class="{ active: sortBy === 'price_asc' }" @click="selectSort('price_asc')">Giá thấp đến cao</li>
+                  <li :class="{ active: sortBy === 'price_desc' }" @click="selectSort('price_desc')">Giá cao đến thấp</li>
+                </ul>
+              </div>
             </div>
 
               <!-- DÒNG ACTIVE FILTERS TINH GỌN (KHÔNG BỌC CARD NỔI) -->
@@ -259,112 +303,149 @@
                 </div>
               </div>
 
-              <!-- TAB 1: SƠ ĐỒ BẢN VẼ -->
-              <div v-else-if="activeTab === 'diagrams'">
-                <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3" v-if="diagramsList.length > 0">
-                  <div class="col" v-for="diag in diagramsList" :key="diag.id">
-                    <div 
-                      class="card h-100 product-card jpm-card position-relative" 
-                      @click="goToDiagram(diag)" 
-                      @mouseenter="prefetchDiagram(diag)" 
-                      style="cursor: pointer;"
-                    >
-                      <!-- 1. Ảnh sơ đồ -->
-                      <div class="card-img-wrapper position-relative overflow-hidden bg-light d-flex align-items-center justify-content-center">
-                        <img 
-                          :src="getDiagramImage(diag.hinh_anh)" 
-                          class="card-img-top w-100 transition-transform card-img-product" 
-                          style="aspect-ratio: 4/3; object-fit: cover;" 
-                          :alt="diag.ten_so_do"
-                          @error="$event.target.src = 'https://placehold.co/400x300/f8f9fa/a1acb8?text=JPM+Marine'"
-                          loading="lazy"
+              <!-- KẾT QUẢ CHÍNH (HIỂN THỊ CARD SẢN PHẨM & SƠ ĐỒ THEO THỨ TỰ THÔNG MINH) -->
+              <div v-else class="d-flex flex-column gap-4">
+
+                <!-- KHỐI SẢN PHẨM PHỤ TÙNG (PRODUCT CARDS) -->
+                <div
+                  v-if="activeTab === 'products' || (activeTab === 'all' && products.length > 0)"
+                  :class="activeTab === 'all' ? (showProductsFirst ? 'order-1' : 'order-2') : ''"
+                >
+                  <div v-if="activeTab === 'all'" class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                    <h4 class="jpm-section-heading">Sản phẩm phụ tùng ({{ productsTotal }})</h4>
+                  </div>
+
+                  <!-- Khi tìm theo từ khóa hoặc đang lọc nhóm cụ thể: hiện thẳng lưới Card Sản Phẩm -->
+                  <div v-if="products.length > 0 && (filters.keyword || filters.nhom_phu_tung_id || activeTab === 'products')" class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
+                    <div class="col" v-for="prod in products" :key="prod.id">
+                      <ProductCard
+                        :product="prod"
+                        :detail-route="filters.dong_co_model_id && prod.ma_phu_tung ? `/chi-tiet-phu-tung/${prod.ma_phu_tung}?from_model_id=${filters.dong_co_model_id}` : ''"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Khi duyệt theo động cơ (không nhập từ khóa): nhóm theo nhóm phụ tùng -->
+                  <div v-else-if="groupedProducts.length > 0">
+                    <div v-for="group in groupedProducts" :key="group.id" class="mb-4">
+                      <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                        <h5 class="jpm-section-heading">{{ group.name }}</h5>
+                        <button
+                          type="button"
+                          class="jpm-more-link"
+                          v-if="group.id !== 'other'"
+                          @click="selectPartGroup(group.id)"
                         >
+                          Xem sơ đồ <i class="bi bi-arrow-right"></i>
+                        </button>
                       </div>
 
-                      <!-- 2. Thân Card thông tin -->
-                      <div class="card-body text-start p-3 d-flex flex-column bg-white">
-                        <!-- Tầng 1: Chữ xám bên trên là Thương hiệu -->
-                        <div class="product-category mb-1 text-truncate" :title="getDiagramBrandName(diag)">
-                          {{ getDiagramBrandName(diag) }}
-                        </div>
-
-                        <!-- Tầng 2: Chữ đen là Tên nhóm phụ tùng -->
-                        <h5 class="diagram-card-title mb-1">
-                          <span class="text-truncate-2" :title="getDiagramGroupName(diag)">
-                            {{ getDiagramGroupName(diag) }}
-                          </span>
-                        </h5>
-
-                        <!-- Tầng 3: Dưới là Model (Khóa cứng 1 dòng d-flex, đều tăm tắp) -->
-                        <div class="product-sku mb-3 d-flex align-items-center">
-                          <template v-if="diag.model">
-                            <span class="sku-label text-muted flex-shrink-0">MODEL:</span>
-                            <span class="sku-code text-truncate" :title="diag.model.ten_model || diag.model.ma_model">
-                              {{ diag.model.ten_model || diag.model.ma_model }}
-                            </span>
-                          </template>
-                          <template v-else>&nbsp;</template>
-                        </div>
-
-                        <!-- Tầng 4: Chân Card - Chữ Xem sơ đồ căn phải, bỏ button -->
-                        <div class="mt-auto pt-2 d-flex justify-content-end align-items-center">
-                          <span class="diagram-action-link">
-                            <span>Xem sơ đồ</span>
-                            <i class="bi bi-arrow-right"></i>
-                          </span>
+                      <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
+                        <div class="col" v-for="prod in group.items.slice(0, 8)" :key="prod.id">
+                          <ProductCard
+                            :product="prod"
+                            :detail-route="filters.dong_co_model_id && prod.ma_phu_tung ? `/chi-tiet-phu-tung/${prod.ma_phu_tung}?from_model_id=${filters.dong_co_model_id}` : ''"
+                          />
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <!-- Empty Sơ đồ -->
-                <div class="text-center py-5" v-else>
-                  <div class="empty-icon-circle mx-auto mb-3">
-                    <i class="bi bi-diagram-3 text-muted" style="font-size: 2rem;"></i>
+                  <!-- Empty riêng tab Sản phẩm -->
+                  <div class="py-5 text-center" v-else-if="activeTab === 'products'">
+                    <div class="empty-icon-circle mx-auto mb-3">
+                      <i class="bi bi-search text-muted" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Không tìm thấy phụ tùng phù hợp</h5>
+                    <p class="text-muted mb-0">Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác.</p>
                   </div>
-                  <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Chưa có sơ đồ nhóm phụ tùng cho model này</h5>
-                  <p class="text-muted mb-0">Hệ thống đang tiếp tục cập nhật bản vẽ kỹ thuật phân rã cho dòng động cơ này.</p>
                 </div>
-              </div>
 
-              <!-- TAB 2: PHỤ TÙNG CHI TIẾT (ĐỒNG BỘ 100% TRANG CHỦ & CỬA HÀNG) -->
-              <div v-else-if="activeTab === 'products'">
-                <div v-if="groupedProducts.length > 0">
-                  <div v-for="group in groupedProducts" :key="group.id" class="mb-5">
-                    <!-- HEADER NHÓM PHỤ TÙNG CHUẨN CỬA HÀNG -->
-                    <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
-                      <h4 class="jpm-section-heading">
-                        {{ group.name }}
-                      </h4>
-                      <button 
-                        type="button" 
-                        class="jpm-more-link"
-                        v-if="group.id !== 'other'"
-                        @click="selectPartGroup(group.id)"
+                <!-- KHỐI SƠ ĐỒ NHÓM PHỤ TÙNG (EXPLODED DIAGRAMS) -->
+                <div
+                  v-if="activeTab === 'diagrams' || (activeTab === 'all' && diagramsList.length > 0)"
+                  :class="activeTab === 'all' ? (showProductsFirst ? 'order-2' : 'order-1') : ''"
+                >
+                  <div v-if="activeTab === 'all'" class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                    <h4 class="jpm-section-heading">
+                      {{ showProductsFirst ? `Sơ đồ nhóm phụ tùng liên quan (${diagramsTotal})` : `Sơ đồ nhóm phụ tùng (${diagramsTotal})` }}
+                    </h4>
+                  </div>
+
+                  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3" v-if="diagramsList.length > 0">
+                    <div class="col" v-for="diag in diagramsList" :key="diag.id">
+                      <div 
+                        class="card h-100 product-card jpm-card position-relative" 
+                        @click="goToDiagram(diag)" 
+                        @mouseenter="prefetchDiagram(diag)" 
+                        style="cursor: pointer;"
                       >
-                        Xem sơ đồ <i class="bi bi-arrow-right"></i>
-                      </button>
-                    </div>
+                        <!-- 1. Ảnh sơ đồ -->
+                        <div class="card-img-wrapper position-relative overflow-hidden bg-light d-flex align-items-center justify-content-center">
+                          <img 
+                            :src="getDiagramImage(diag.hinh_anh)" 
+                            class="card-img-top w-100 transition-transform card-img-product" 
+                            style="aspect-ratio: 4/3; object-fit: cover;" 
+                            :alt="diag.ten_so_do"
+                            @error="$event.target.src = 'https://placehold.co/400x300/f8f9fa/a1acb8?text=JPM+Marine'"
+                            loading="lazy"
+                          >
+                        </div>
 
-                    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
-                      <div class="col" v-for="prod in (filters.nhom_phu_tung_id ? group.items : group.items.slice(0, 4))" :key="prod.id">
-                        <ProductCard
-                          :product="prod"
-                          :detail-route="hasEngineSelected && filters.dong_co_model_id && prod.ma_phu_tung ? `/chi-tiet-phu-tung/${prod.ma_phu_tung}?from_model_id=${filters.dong_co_model_id}` : ''"
-                        />
+                        <!-- 2. Thân Card thông tin -->
+                        <div class="card-body text-start p-3 d-flex flex-column bg-white">
+                          <!-- Tầng 1: Thương hiệu -->
+                          <div class="product-category mb-1 text-truncate" :title="getDiagramBrandName(diag)">
+                            {{ getDiagramBrandName(diag) }}
+                          </div>
+
+                          <!-- Tầng 2: Tên nhóm phụ tùng -->
+                          <h5 class="diagram-card-title mb-1">
+                            <span class="text-truncate-2" :title="getDiagramGroupName(diag)">
+                              {{ getDiagramGroupName(diag) }}
+                            </span>
+                          </h5>
+
+                          <!-- Tầng 3: Model -->
+                          <div class="product-sku mb-3 d-flex align-items-center">
+                            <template v-if="diag.model">
+                              <span class="sku-label text-muted flex-shrink-0">MODEL:</span>
+                              <span class="sku-code text-truncate" :title="diag.model.ten_model || diag.model.ma_model">
+                                {{ diag.model.ten_model || diag.model.ma_model }}
+                              </span>
+                            </template>
+                            <template v-else>&nbsp;</template>
+                          </div>
+
+                          <!-- Tầng 4: Chân Card -->
+                          <div class="mt-auto pt-2 d-flex justify-content-end align-items-center">
+                            <span class="diagram-action-link">
+                              <span>Xem sơ đồ</span>
+                              <i class="bi bi-arrow-right"></i>
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
+
+                  <!-- Empty riêng tab Sơ đồ -->
+                  <div class="text-center py-5" v-else-if="activeTab === 'diagrams'">
+                    <div class="empty-icon-circle mx-auto mb-3">
+                      <i class="bi bi-diagram-3 text-muted" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Chưa có sơ đồ nhóm phụ tùng phù hợp</h5>
+                    <p class="text-muted mb-0">Hệ thống đang tiếp tục cập nhật bản vẽ kỹ thuật phân rã cho dòng động cơ này.</p>
+                  </div>
                 </div>
 
-                <!-- Empty Phụ Tùng & Banner CSKH -->
-                <div class="py-5 text-center" v-else>
+                <!-- Empty chung khi cả Sản phẩm và Sơ đồ đều = 0 ở tab Tất cả -->
+                <div class="py-5 text-center" v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0">
                   <div class="empty-icon-circle mx-auto mb-3">
                     <i class="bi bi-search text-muted" style="font-size: 2rem;"></i>
                   </div>
-                  <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Không tìm thấy phụ tùng phù hợp</h5>
-                  <p class="text-muted mb-0">Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác.</p>
+                  <h5 class="fw-bold mb-2 text-navy" style="color: #0A1128;">Không tìm thấy phụ tùng hoặc sơ đồ phù hợp</h5>
+                  <p class="text-muted mb-0">Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.</p>
                   
                   <div class="border-top mt-4 pt-4 mx-auto" style="max-width: 560px;">
                     <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
@@ -384,9 +465,12 @@
               </div>
 
               <!-- Footer Phân Trang -->
-              <div class="d-flex justify-content-between align-items-center mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? products.length : diagramsList.length) > 0">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? products.length : (activeTab === 'diagrams' ? diagramsList.length : (products.length + diagramsList.length))) > 0">
                 <span class="text-muted small">
-                  <template v-if="pagination.last_page <= 1">
+                  <template v-if="activeTab === 'all'">
+                    Hiển thị <strong class="text-dark">{{ products.length }}/{{ productsTotal }}</strong> phụ tùng &middot; <strong class="text-dark">{{ diagramsList.length }}/{{ diagramsTotal }}</strong> sơ đồ
+                  </template>
+                  <template v-else-if="pagination.last_page <= 1">
                     Hiển thị tất cả <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng' : 'sơ đồ' }}
                   </template>
                   <template v-else>
@@ -461,14 +545,33 @@ export default {
       return {};
     });
 
+    const autoSynced = reactive({
+      thuong_hieu_id: false,
+      loai_dong_co_id: false,
+      loai_nhip: false,
+      nam_sx: false,
+      dong_co_model_id: false,
+    });
+
+    const clearAutoSyncedFilters = () => {
+      if (autoSynced.thuong_hieu_id) { filters.thuong_hieu_id = ''; autoSynced.thuong_hieu_id = false; }
+      if (autoSynced.loai_dong_co_id) { filters.loai_dong_co_id = ''; autoSynced.loai_dong_co_id = false; }
+      if (autoSynced.loai_nhip) { filters.loai_nhip = ''; autoSynced.loai_nhip = false; }
+      if (autoSynced.nam_sx) { filters.nam_sx = ''; autoSynced.nam_sx = false; }
+      if (autoSynced.dong_co_model_id) { filters.dong_co_model_id = ''; autoSynced.dong_co_model_id = false; }
+    };
+
     const localKeyword = ref(route.query.keyword || "");
     let searchTimeout = null;
     watch(localKeyword, (val) => {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(() => {
-        filters.keyword = val;
-        filters.page = 1;
-      }, 500);
+        if ((val || "") !== (filters.keyword || "")) {
+          clearAutoSyncedFilters();
+          filters.keyword = val;
+          filters.page = 1;
+        }
+      }, 450);
     });
 
     const filters = reactive({
@@ -485,15 +588,31 @@ export default {
 
     watch(() => route.query, (newQuery) => {
       if (newQuery.keyword !== undefined && newQuery.keyword !== filters.keyword) {
+        clearAutoSyncedFilters();
         localKeyword.value = newQuery.keyword || "";
         filters.keyword = newQuery.keyword || "";
       }
-      if (newQuery.brand !== undefined) filters.thuong_hieu_id = newQuery.brand ? Number(newQuery.brand) : '';
-      if (newQuery.engineType !== undefined) filters.loai_dong_co_id = newQuery.engineType ? Number(newQuery.engineType) : '';
-      if (newQuery.stroke !== undefined) filters.loai_nhip = newQuery.stroke || '';
+      if (newQuery.brand !== undefined && Number(newQuery.brand || 0) !== Number(filters.thuong_hieu_id || 0)) {
+        autoSynced.thuong_hieu_id = false;
+        filters.thuong_hieu_id = newQuery.brand ? Number(newQuery.brand) : '';
+      }
+      if (newQuery.engineType !== undefined && Number(newQuery.engineType || 0) !== Number(filters.loai_dong_co_id || 0)) {
+        autoSynced.loai_dong_co_id = false;
+        filters.loai_dong_co_id = newQuery.engineType ? Number(newQuery.engineType) : '';
+      }
+      if (newQuery.stroke !== undefined && (newQuery.stroke || '') !== (filters.loai_nhip || '')) {
+        autoSynced.loai_nhip = false;
+        filters.loai_nhip = newQuery.stroke || '';
+      }
       if (newQuery.part !== undefined) filters.nhom_phu_tung_id = newQuery.part ? Number(newQuery.part) : '';
-      if (newQuery.model !== undefined) filters.dong_co_model_id = newQuery.model ? Number(newQuery.model) : '';
-      if (newQuery.year !== undefined) filters.nam_sx = newQuery.year ? Number(newQuery.year) : '';
+      if (newQuery.model !== undefined && Number(newQuery.model || 0) !== Number(filters.dong_co_model_id || 0)) {
+        autoSynced.dong_co_model_id = false;
+        filters.dong_co_model_id = newQuery.model ? Number(newQuery.model) : '';
+      }
+      if (newQuery.year !== undefined && Number(newQuery.year || 0) !== Number(filters.nam_sx || 0)) {
+        autoSynced.nam_sx = false;
+        filters.nam_sx = newQuery.year ? Number(newQuery.year) : '';
+      }
       if (newQuery.page !== undefined) filters.page = newQuery.page ? parseInt(newQuery.page) : 1;
     }, { deep: true });
 
@@ -570,11 +689,112 @@ export default {
       keepPreviousData: true
     });
 
-    // Parts Search Query (danh sách chi tiết phụ tùng)
+    // Parts Search Query (danh sách chi tiết phụ tùng + facets đồng bộ bộ lọc)
     const { data: searchResult, isFetching } = useQuery({
       queryKey: computed(() => ['tra-cuu', { ...filters }]),
-      queryFn: () => axiosClient.get('/public/tra-cuu', { params: { ...filters, per_page: filters.nhom_phu_tung_id ? 12 : 60 } }).then(res => res.data || res),
+      queryFn: () => axiosClient.get('/public/tra-cuu', { params: { ...filters, per_page: filters.nhom_phu_tung_id ? 12 : 60 } }),
       keepPreviousData: true
+    });
+
+    const partsPayload = computed(() => searchResult.value?.data || searchResult.value || {});
+    const searchFacets = computed(() => searchResult.value?.facets || null);
+
+    // Dẫn bộ lọc sidebar theo kết quả tìm kiếm từ khóa
+    const filteredBrands = computed(() => {
+      const list = Array.isArray(brands.value) ? brands.value : [];
+      const facetIds = searchFacets.value?.thuong_hieu_ids;
+      if (!filters.keyword || !Array.isArray(facetIds) || facetIds.length === 0) return list;
+      const idSet = new Set(facetIds.map(Number));
+      if (filters.thuong_hieu_id) idSet.add(Number(filters.thuong_hieu_id));
+      const narrowed = list.filter(b => idSet.has(Number(b.id)));
+      return narrowed.length > 0 ? narrowed : list;
+    });
+
+    const filteredEngineTypes = computed(() => {
+      const list = Array.isArray(engineTypes.value) ? engineTypes.value : [];
+      const facetIds = searchFacets.value?.loai_dong_co_ids;
+      if (!filters.keyword || !Array.isArray(facetIds) || facetIds.length === 0) return list;
+      const idSet = new Set(facetIds.map(Number));
+      if (filters.loai_dong_co_id) idSet.add(Number(filters.loai_dong_co_id));
+      const narrowed = list.filter(e => idSet.has(Number(e.id)));
+      return narrowed.length > 0 ? narrowed : list;
+    });
+
+    const normalizeStrokeKey = (val) => {
+      const s = String(val ?? '').trim();
+      const num = s.replace(/[^0-9]/g, '');
+      return num || s.toLowerCase();
+    };
+
+    const filteredStrokeOptions = computed(() => {
+      const list = strokeOptions.value || [];
+      const facetStrokes = searchFacets.value?.loai_nhips;
+      if (!filters.keyword || !Array.isArray(facetStrokes) || facetStrokes.length === 0) return list;
+      const keySet = new Set(facetStrokes.map(normalizeStrokeKey));
+      if (filters.loai_nhip) keySet.add(normalizeStrokeKey(filters.loai_nhip));
+      const narrowed = list.filter(opt => keySet.has(normalizeStrokeKey(opt.value)));
+      return narrowed.length > 0 ? narrowed : list;
+    });
+
+    const filteredYears = computed(() => {
+      const list = Array.isArray(years.value) ? years.value : [];
+      const facetYears = searchFacets.value?.nam_sxs;
+      if (!filters.keyword || !Array.isArray(facetYears) || facetYears.length === 0) return list;
+      const yrSet = new Set(facetYears.map(Number));
+      if (filters.nam_sx) yrSet.add(Number(filters.nam_sx));
+      const narrowed = list.filter(y => yrSet.has(Number(y)));
+      return narrowed.length > 0 ? narrowed : list;
+    });
+
+    const filteredEngineModels = computed(() => {
+      const list = Array.isArray(engineModels.value) ? engineModels.value : [];
+      const facetIds = searchFacets.value?.dong_co_model_ids;
+      if (!filters.keyword || !Array.isArray(facetIds) || facetIds.length === 0) return list;
+      const idSet = new Set(facetIds.map(Number));
+      if (filters.dong_co_model_id) idSet.add(Number(filters.dong_co_model_id));
+      const narrowed = list.filter(m => idSet.has(Number(m.id)));
+      return narrowed.length > 0 ? narrowed : list;
+    });
+
+    const canLoadPartGroups = computed(() => {
+      return !!(hasEngineSelected.value || (filters.keyword && searchFacets.value?.nhom_phu_tung?.length > 0));
+    });
+
+    const displayedPartGroups = computed(() => {
+      const facetGroups = Array.isArray(searchFacets.value?.nhom_phu_tung) ? searchFacets.value.nhom_phu_tung : [];
+      if (filters.keyword && facetGroups.length > 0) {
+        return facetGroups;
+      }
+      return Array.isArray(partGroups.value) ? partGroups.value : [];
+    });
+
+    // Tự động điền thông số động cơ vào bộ lọc khi tìm từ khóa ra duy nhất 1 thông số tương thích
+    watch([searchFacets, isFetching, strokeOptions], ([facets, fetching]) => {
+      if (fetching || !facets || !filters.keyword) return;
+
+      if (!filters.thuong_hieu_id && Array.isArray(facets.thuong_hieu_ids) && facets.thuong_hieu_ids.length === 1) {
+        filters.thuong_hieu_id = Number(facets.thuong_hieu_ids[0]);
+        autoSynced.thuong_hieu_id = true;
+      }
+      if (!filters.loai_dong_co_id && Array.isArray(facets.loai_dong_co_ids) && facets.loai_dong_co_ids.length === 1) {
+        filters.loai_dong_co_id = Number(facets.loai_dong_co_ids[0]);
+        autoSynced.loai_dong_co_id = true;
+      }
+      if (!filters.loai_nhip && Array.isArray(facets.loai_nhips) && facets.loai_nhips.length === 1) {
+        const rawStroke = String(facets.loai_nhips[0]);
+        const targetKey = normalizeStrokeKey(rawStroke);
+        const matchedOpt = (strokeOptions.value || []).find(opt => normalizeStrokeKey(opt.value) === targetKey);
+        filters.loai_nhip = matchedOpt ? matchedOpt.value : rawStroke;
+        autoSynced.loai_nhip = true;
+      }
+      if (!filters.nam_sx && Array.isArray(facets.nam_sxs) && facets.nam_sxs.length === 1) {
+        filters.nam_sx = Number(facets.nam_sxs[0]);
+        autoSynced.nam_sx = true;
+      }
+      if (!filters.dong_co_model_id && Array.isArray(facets.dong_co_model_ids) && facets.dong_co_model_ids.length === 1) {
+        filters.dong_co_model_id = Number(facets.dong_co_model_ids[0]);
+        autoSynced.dong_co_model_id = true;
+      }
     });
 
     const sortBy = ref('newest');
@@ -585,9 +805,10 @@ export default {
     });
 
     const filteredProducts = computed(() => {
-      const list = Array.isArray(searchResult.value?.data)
-        ? [...searchResult.value.data]
-        : (Array.isArray(searchResult.value) ? [...searchResult.value] : []);
+      const payload = partsPayload.value;
+      const list = Array.isArray(payload?.data)
+        ? [...payload.data]
+        : (Array.isArray(payload) ? [...payload] : []);
       if (sortBy.value === 'price_asc') {
         return list.sort((a, b) => Number(a.gia_ban || 0) - Number(b.gia_ban || 0));
       }
@@ -604,6 +825,9 @@ export default {
     });
     const isFetchingGlobal = computed(() => isFetching.value || isFetchingDiagrams.value);
 
+    const productsTotal = computed(() => partsPayload.value?.total ?? (products.value?.length || 0));
+    const diagramsTotal = computed(() => searchDiagrams.value?.total ?? (diagramsList.value?.length || 0));
+
     // Nhóm sản phẩm theo Nhóm Phụ Tùng (chuẩn Luxury Minimalism đồng bộ Cửa Hàng)
     const groupedProducts = computed(() => {
       if (!products.value || products.value.length === 0) return [];
@@ -612,7 +836,7 @@ export default {
       products.value.forEach(prod => {
         const groupId = prod.nhom_phu_tung?.id || prod.nhom_phu_tung_id || 'other';
         const groupName = prod.nhom_phu_tung?.ten_nhom 
-          || (partGroups.value?.find(g => g.id === prod.nhom_phu_tung_id)?.ten_nhom)
+          || (displayedPartGroups.value?.find(g => g.id === prod.nhom_phu_tung_id)?.ten_nhom)
           || (groupId === 'other' ? 'Phụ Tùng Khác' : `Nhóm #${groupId}`);
           
         if (!groupsMap.has(groupId)) {
@@ -643,35 +867,29 @@ export default {
 
     const selectPartGroup = handleGroupClick;
 
-    const activeTab = ref('diagrams');
+    const activeTab = ref('all');
 
-    // 1. Khi chọn Model động cơ -> Mặc định mở lưới Card Nhóm Phụ Tùng ('diagrams')
-    watch(() => filters.dong_co_model_id, (newModelId) => {
-      if (newModelId) {
-        activeTab.value = 'diagrams';
-        filters.nhom_phu_tung_id = '';
-      }
+    // Khi tìm mã/tên phụ tùng hoặc chọn nhóm -> Hiển thị Card Sản phẩm phụ tùng lên đầu;
+    // Khi duyệt theo model máy -> Hiển thị Sơ đồ nhóm phụ tùng lên đầu, kèm Sản phẩm phụ tùng ở dưới
+    const showProductsFirst = computed(() => {
+      if (products.value.length === 0) return false;
+      if (filters.nhom_phu_tung_id) return true;
+      if (diagramsList.value.length === 0) return true;
+      return searchFacets.value?.keyword_intent === 'part';
     });
 
-    // 2. Ưu tiên hàng đầu hiển thị sơ đồ nhóm phụ tùng khi có dữ liệu
-    watch([products, diagramsList], ([newProds, newDiags]) => {
-      if (newDiags.length > 0) {
-        activeTab.value = 'diagrams';
-      } else if (newDiags.length === 0 && newProds.length > 0) {
-        activeTab.value = 'products';
-      }
-    }, { immediate: true });
-
     const pagination = computed(() => {
-      if (activeTab.value === 'products') {
-        const total = searchResult.value?.total ?? (products.value?.length || 0);
-        const perPage = searchResult.value?.per_page || 12;
-        const curPage = searchResult.value?.current_page || 1;
-        const from = searchResult.value?.from ?? (products.value?.length > 0 ? (curPage - 1) * perPage + 1 : 0);
-        const to = searchResult.value?.to ?? Math.min(from + (products.value?.length || 0) - 1, total);
+      const showProdPag = activeTab.value === 'products' || (activeTab.value === 'all' && showProductsFirst.value);
+      if (showProdPag) {
+        const payload = partsPayload.value;
+        const total = payload?.total ?? (products.value?.length || 0);
+        const perPage = payload?.per_page || 12;
+        const curPage = payload?.current_page || 1;
+        const from = payload?.from ?? (products.value?.length > 0 ? (curPage - 1) * perPage + 1 : 0);
+        const to = payload?.to ?? Math.min(from + (products.value?.length || 0) - 1, total);
         return {
           current_page: curPage,
-          last_page: searchResult.value?.last_page || 1,
+          last_page: payload?.last_page || 1,
           total,
           from,
           to,
@@ -715,7 +933,8 @@ export default {
         active.push({ type: 'year', label: filters.nam_sx, value: filters.nam_sx });
       }
       if (filters.nhom_phu_tung_id) {
-        const cat = partGroups.value?.find(x => x.id === filters.nhom_phu_tung_id);
+        const cat = displayedPartGroups.value?.find(x => x.id === filters.nhom_phu_tung_id)
+          || partGroups.value?.find(x => x.id === filters.nhom_phu_tung_id);
         active.push({ type: 'part', label: cat ? cat.ten_nhom : `Nhóm #${filters.nhom_phu_tung_id}`, value: filters.nhom_phu_tung_id });
       }
       return active;
@@ -725,30 +944,78 @@ export default {
     const toggleDropdown = (name) => { openDropdown.value = openDropdown.value === name ? null : name; };
 
     const onBrandChange = (val) => {
+      autoSynced.thuong_hieu_id = false;
+      autoSynced.loai_dong_co_id = false;
+      autoSynced.loai_nhip = false;
+      autoSynced.nam_sx = false;
+      autoSynced.dong_co_model_id = false;
       filters.thuong_hieu_id = val ? Number(val) : '';
       filters.loai_dong_co_id = '';
       filters.loai_nhip = '';
       filters.dong_co_model_id = '';
       filters.nam_sx = '';
+      filters.nhom_phu_tung_id = '';
       filters.page = 1;
     };
 
     const onEngineTypeChange = (val) => {
+      autoSynced.loai_dong_co_id = false;
+      autoSynced.loai_nhip = false;
+      autoSynced.dong_co_model_id = false;
       filters.loai_dong_co_id = val ? Number(val) : '';
       filters.loai_nhip = '';
       filters.dong_co_model_id = '';
+      filters.nhom_phu_tung_id = '';
       filters.page = 1;
     };
 
     const onStrokeChange = (val) => {
+      autoSynced.loai_nhip = false;
+      autoSynced.dong_co_model_id = false;
       filters.loai_nhip = val || '';
       filters.dong_co_model_id = '';
+      filters.nhom_phu_tung_id = '';
       filters.page = 1;
     };
 
     const onYearChange = () => {
+      autoSynced.nam_sx = false;
+      autoSynced.dong_co_model_id = false;
       filters.dong_co_model_id = '';
+      filters.nhom_phu_tung_id = '';
       filters.page = 1;
+    };
+
+    const onModelChange = (val) => {
+      autoSynced.dong_co_model_id = false;
+      const modelId = val ? Number(val) : '';
+      filters.dong_co_model_id = modelId;
+      filters.nhom_phu_tung_id = '';
+      filters.page = 1;
+
+      if (modelId && Array.isArray(engineModels.value)) {
+        const matchedModel = engineModels.value.find(m => Number(m.id) === modelId);
+        if (matchedModel) {
+          if (matchedModel.thuong_hieu_id) {
+            filters.thuong_hieu_id = Number(matchedModel.thuong_hieu_id);
+            autoSynced.thuong_hieu_id = false;
+          }
+          if (matchedModel.loai_dong_co_id) {
+            filters.loai_dong_co_id = Number(matchedModel.loai_dong_co_id);
+            autoSynced.loai_dong_co_id = false;
+          }
+          if (matchedModel.loai_nhip) {
+            const targetKey = normalizeStrokeKey(matchedModel.loai_nhip);
+            const matchedOpt = (strokeOptions.value || []).find(opt => normalizeStrokeKey(opt.value) === targetKey);
+            filters.loai_nhip = matchedOpt ? matchedOpt.value : String(matchedModel.loai_nhip);
+            autoSynced.loai_nhip = false;
+          }
+          if (matchedModel.nam_san_xuat) {
+            filters.nam_sx = Number(matchedModel.nam_san_xuat);
+            autoSynced.nam_sx = false;
+          }
+        }
+      }
     };
 
     const selectOption = (dropdown, value) => {
@@ -771,33 +1038,29 @@ export default {
     const toggleCategory = (id) => {
       if (!id || filters.nhom_phu_tung_id === id) {
         filters.nhom_phu_tung_id = '';
-        activeTab.value = 'diagrams';
         filters.page = 1;
         return;
       }
-
-      // Phương án 1: Bấm vào một nhóm phụ tùng cụ thể -> Dẫn thẳng sang trang Sơ đồ rã máy của nhóm đó
-      const targetDiag = diagramsList.value.find(d => d.nhom_phu_tung_id === id);
-      if (targetDiag) {
-        goToDiagram(targetDiag);
-      } else {
-        filters.nhom_phu_tung_id = id;
-        filters.page = 1;
-        activeTab.value = 'products';
-      }
+      filters.nhom_phu_tung_id = id;
+      filters.page = 1;
     };
 
     const removeFilter = (type) => {
-      if (type === 'keyword') { filters.keyword = ''; localKeyword.value = ''; }
-      else if (type === 'brand') { filters.thuong_hieu_id = ''; filters.loai_dong_co_id = ''; filters.loai_nhip = ''; filters.dong_co_model_id = ''; filters.nam_sx = ''; }
-      else if (type === 'engineType') { filters.loai_dong_co_id = ''; filters.loai_nhip = ''; filters.dong_co_model_id = ''; }
-      else if (type === 'stroke') { filters.loai_nhip = ''; filters.dong_co_model_id = ''; }
-      else if (type === 'model') filters.dong_co_model_id = '';
-      else if (type === 'year') filters.nam_sx = '';
+      if (type === 'keyword') {
+        clearAutoSyncedFilters();
+        filters.keyword = '';
+        localKeyword.value = '';
+      }
+      else if (type === 'brand') { autoSynced.thuong_hieu_id = false; autoSynced.loai_dong_co_id = false; autoSynced.loai_nhip = false; autoSynced.dong_co_model_id = false; autoSynced.nam_sx = false; filters.thuong_hieu_id = ''; filters.loai_dong_co_id = ''; filters.loai_nhip = ''; filters.dong_co_model_id = ''; filters.nam_sx = ''; }
+      else if (type === 'engineType') { autoSynced.loai_dong_co_id = false; autoSynced.loai_nhip = false; autoSynced.dong_co_model_id = false; filters.loai_dong_co_id = ''; filters.loai_nhip = ''; filters.dong_co_model_id = ''; }
+      else if (type === 'stroke') { autoSynced.loai_nhip = false; autoSynced.dong_co_model_id = false; filters.loai_nhip = ''; filters.dong_co_model_id = ''; }
+      else if (type === 'model') { autoSynced.dong_co_model_id = false; filters.dong_co_model_id = ''; }
+      else if (type === 'year') { autoSynced.nam_sx = false; filters.nam_sx = ''; }
       else if (type === 'part') filters.nhom_phu_tung_id = '';
     };
 
     const resetFilters = () => {
+      Object.keys(autoSynced).forEach(k => { autoSynced[k] = false; });
       localKeyword.value = ""; filters.keyword = ""; filters.thuong_hieu_id = ""; filters.loai_dong_co_id = "";
       filters.loai_nhip = ""; filters.nhom_phu_tung_id = ''; filters.dong_co_model_id = ""; filters.nam_sx = ""; filters.page = 1;
       router.replace({ path: route.path, query: {} });
@@ -960,12 +1223,17 @@ export default {
       currentLookupBannerImg,
       lookupBannerStyle,
       localKeyword,
-      filters, brands, partGroups, engineTypes, strokeOptions, engineModels, products, filteredProducts, diagramsList, pagination, isFetchingGlobal,
+      filters, brands, partGroups, engineTypes, strokeOptions, engineModels,
+      filteredBrands, filteredEngineTypes, filteredStrokeOptions, filteredYears, filteredEngineModels,
+      displayedPartGroups, canLoadPartGroups,
+      products, filteredProducts, diagramsList, pagination, isFetchingGlobal,
+      productsTotal, diagramsTotal, showProductsFirst,
       groupedProducts, selectPartGroup,
       activeTab, searchResult, searchDiagrams,
       sortBy, sortLabel, selectSort, cartStore,
       goToDiagram, prefetchDiagram, getDiagramImage, getDiagramGroupName, getDiagramBrandName,
-      resetFilters, changePage, openDropdown, toggleDropdown, selectOption, onBrandChange, onEngineTypeChange, onStrokeChange, onYearChange,
+      resetFilters, changePage, openDropdown, toggleDropdown, selectOption,
+      onBrandChange, onEngineTypeChange, onStrokeChange, onYearChange, onModelChange,
       brandLabel, engineTypeLabel, modelLabel, yearLabel, years, activeFilters, removeFilter, toggleCategory, isFilterEmpty,
       hasEngineSelected, isFetchingPartGroups
     };

@@ -265,6 +265,49 @@ export default {
   display: inline-block;
   animation: phone-shake 3s infinite ease-in-out;
 }
+
+@media (max-width: 991.98px) {
+  .floating-contact-actions {
+    right: 12px;
+    bottom: 54px;
+    gap: 8px;
+  }
+  .contact-btn,
+  .contact-btn-wrap.phone-wrap::before,
+  .contact-btn-wrap.phone-wrap::after {
+    width: 34px;
+    height: 34px;
+  }
+  .contact-btn {
+    font-size: 16px;
+  }
+  .contact-btn svg {
+    transform: scale(0.88);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .floating-contact-actions {
+    right: 10px;
+    bottom: 48px;
+    gap: 7px;
+  }
+  .contact-btn,
+  .contact-btn-wrap.phone-wrap::before,
+  .contact-btn-wrap.phone-wrap::after {
+    width: 32px;
+    height: 32px;
+  }
+  .contact-btn {
+    font-size: 15px;
+  }
+  .contact-btn svg {
+    transform: scale(0.8);
+  }
+  .contact-btn-tooltip {
+    display: none !important;
+  }
+}
 </style>
 
 <style scoped>

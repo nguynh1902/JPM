@@ -891,4 +891,44 @@ const filteredModels = computed(() => {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+@media (max-width: 991.98px) {
+  .th-stt {
+    width: 48px;
+    padding-left: 14px !important;
+    padding-right: 8px !important;
+  }
+  .th-action {
+    width: 186px;
+    padding-right: 14px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .th-stt {
+    width: 40px;
+    padding-left: 10px !important;
+    padding-right: 6px !important;
+  }
+  .th-hp,
+  .th-stroke,
+  .th-year {
+    width: auto;
+  }
+  .th-action {
+    width: auto;
+    padding-right: 10px !important;
+    padding-left: 8px !important;
+  }
+  .btn-garage-toggle {
+    height: 28px;
+    min-width: 74px;
+    padding: 0 8px;
+  }
+  .btn-view-diagram {
+    height: 28px;
+    min-width: 76px;
+    padding: 0 10px;
+  }
+}
 </style>

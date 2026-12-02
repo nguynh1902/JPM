@@ -348,32 +348,41 @@ class DashboardController extends Controller
             ->all();
 
         // 8. TOP MẶT HÀNG / PHỤ TÙNG BÁN CHẠY TRONG KỲ
-        $topSelling = \App\Domain\Sales\Models\ChiTietDonHang::query()
+        $soldRows = \App\Domain\Sales\Models\ChiTietDonHang::query()
             ->join('don_hangs', 'chi_tiet_don_hangs.id_don_hang', '=', 'don_hangs.id')
             ->whereNull('don_hangs.deleted_at')
             ->where('don_hangs.trang_thai', '!=', 4)
             ->whereBetween('don_hangs.created_at', [$startDate, $endDate])
-            ->selectRaw("
-                COALESCE(NULLIF(chi_tiet_don_hangs.ma_phu_tung, ''), CONCAT('SP-', chi_tiet_don_hangs.id_san_pham)) as code,
-                COALESCE(NULLIF(chi_tiet_don_hangs.ten_phu_tung, ''), 'Phụ tùng') as name,
-                MAX(chi_tiet_don_hangs.model_may) as model_may,
-                SUM(chi_tiet_don_hangs.so_luong) as qty_sold,
-                SUM(chi_tiet_don_hangs.thanh_tien) as revenue
-            ")
-            ->groupBy('code', 'name')
-            ->orderByDesc('qty_sold')
-            ->limit(5)
-            ->get()
-            ->map(function ($row) {
+            ->get([
+                'chi_tiet_don_hangs.id_san_pham',
+                'chi_tiet_don_hangs.ma_phu_tung',
+                'chi_tiet_don_hangs.ten_phu_tung',
+                'chi_tiet_don_hangs.model_may',
+                'chi_tiet_don_hangs.so_luong',
+                'chi_tiet_don_hangs.thanh_tien',
+            ]);
+
+        $topSelling = $soldRows
+            ->groupBy(function ($row) {
+                $code = trim((string) ($row->ma_phu_tung ?? ''));
+                $name = trim((string) ($row->ten_phu_tung ?? ''));
+                return ($code !== '' ? $code : ('SP-' . ($row->id_san_pham ?? 0))) . '|' . ($name !== '' ? $name : 'Phụ tùng');
+            })
+            ->map(function ($group) {
+                $first = $group->first();
+                $code = trim((string) ($first->ma_phu_tung ?? ''));
+                $name = trim((string) ($first->ten_phu_tung ?? ''));
                 return [
-                    'code' => (string) $row->code,
-                    'name' => (string) $row->name,
-                    'model_may' => (string) ($row->model_may ?? ''),
-                    'qty_sold' => (int) ($row->qty_sold ?? 0),
-                    'revenue' => (float) ($row->revenue ?? 0),
+                    'code' => $code !== '' ? $code : ('SP-' . ($first->id_san_pham ?? 0)),
+                    'name' => $name !== '' ? $name : 'Phụ tùng',
+                    'model_may' => (string) ($first->model_may ?? ''),
+                    'qty_sold' => (int) $group->sum('so_luong'),
+                    'revenue' => (float) $group->sum('thanh_tien'),
                 ];
             })
+            ->sortByDesc('qty_sold')
             ->values()
+            ->take(5)
             ->all();
 
         return [

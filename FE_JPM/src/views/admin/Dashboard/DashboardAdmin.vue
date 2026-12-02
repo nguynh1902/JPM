@@ -22,29 +22,30 @@
           />
         </div>
 
-        <!-- Hai ô chọn ngày gọn chỉ hiện khi chọn "Tùy chọn thời gian" -->
-        <template v-if="selectedPeriod === 'custom'">
+        <!-- Hai ô chọn ngày chuẩn form-control đồng bộ chiều cao với v-select và button -->
+        <div v-if="selectedPeriod === 'custom'" class="d-flex align-items-center gap-2 flex-shrink-0">
           <input
             type="date"
             v-model="customStartDate"
-            class="form-control form-control-sm bg-white"
-            style="width: 145px; height: 38px;"
+            :max="customEndDate || undefined"
+            class="form-control text-muted px-2"
+            style="width: 140px;"
             title="Từ ngày"
           />
-          <span class="text-muted small">→</span>
+          <span class="text-muted fw-medium text-nowrap">-</span>
           <input
             type="date"
             v-model="customEndDate"
-            class="form-control form-control-sm bg-white"
-            style="width: 145px; height: 38px;"
+            :min="customStartDate || undefined"
+            class="form-control text-muted px-2"
+            style="width: 140px;"
             title="Đến ngày"
           />
-        </template>
+        </div>
 
         <button
           type="button"
-          class="btn btn-outline-secondary bg-white d-inline-flex align-items-center gap-1"
-          style="height: 38px;"
+          class="btn btn-secondary px-3 text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-1"
           :disabled="isFetching"
           @click="refetch"
           title="Làm mới số liệu"

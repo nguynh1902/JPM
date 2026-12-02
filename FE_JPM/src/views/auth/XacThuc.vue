@@ -787,6 +787,23 @@ input.minimal-input:focus::placeholder,
   transform: translateY(0) !important;
   box-shadow: none !important;
 }
+
+@media (max-width: 767.98px) {
+  .auth-panel {
+    max-width: 100%;
+    border-left: none;
+    box-shadow: none;
+    padding: 24px 18px !important;
+  }
+  .auth-heading {
+    font-size: 22px;
+  }
+  .auth-submit-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+  }
+}
 </style>
 
 

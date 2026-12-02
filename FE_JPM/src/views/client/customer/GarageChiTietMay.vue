@@ -429,4 +429,13 @@ const addOneToCart = (item) => {
   color: var(--jpm-color-red-marine, #F82249) !important;
   transform: translateX(-3px);
 }
+
+@media (max-width: 575.98px) {
+  .part-img-wrap {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+  }
+}
 </style>

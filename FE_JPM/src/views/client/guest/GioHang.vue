@@ -1908,9 +1908,39 @@ export default {
   }
 }
 
+@media (max-width: 767.98px) {
+  .th-check {
+    width: 38px;
+    padding-left: 10px !important;
+    padding-right: 6px !important;
+  }
+  .th-thumb {
+    width: 68px;
+    min-width: 68px;
+  }
+  .th-price {
+    width: auto;
+  }
+  .th-qty {
+    width: 104px;
+  }
+  .th-action {
+    width: 48px;
+    padding-right: 10px !important;
+    padding-left: 6px !important;
+  }
+  .cart-qty-stepper {
+    width: 88px;
+  }
+  .lux-confirm-card {
+    max-width: calc(100vw - 24px);
+    padding: 20px 16px 18px;
+  }
+}
+
 @media (max-width: 520px) {
   .lux-confirm-card {
-    padding: 24px 20px 20px;
+    padding: 18px 14px 16px;
   }
 
   .lux-confirm-actions {

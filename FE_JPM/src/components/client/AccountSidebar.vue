@@ -2,15 +2,17 @@
   <div class="col-lg-3">
     <div class="card border-0 account-sidebar-card overflow-hidden">
       <!-- Profile Header Area -->
-      <div class="card-body text-center p-4 border-bottom">
-        <div class="position-relative d-inline-block mb-3" style="width: 108px; height: 108px;">
+      <div class="card-body account-profile-header text-center p-4 border-bottom">
+        <div class="account-avatar-wrap position-relative d-inline-block mb-3">
           <img :src="userAvatar" alt="Avatar" class="rounded-circle w-100 h-100 account-avatar-img">
           <button v-if="showCamera" @click="$emit('change-avatar')" class="btn btn-light position-absolute rounded-circle d-flex align-items-center justify-content-center account-camera-btn" title="Đổi ảnh đại diện">
             <i class="bi bi-camera-fill" style="font-size: 14px;"></i>
           </button>
         </div>
-        <h5 class="account-user-name mb-1">{{ userName }}</h5>
-        <p class="account-user-role mb-0">{{ userRoleLabel }}</p>
+        <div class="account-profile-meta">
+          <h5 class="account-user-name mb-1">{{ userName }}</h5>
+          <p class="account-user-role mb-0">{{ userRoleLabel }}</p>
+        </div>
       </div>
 
       <!-- Modern Floating Pill Navigation (Đồng bộ chuẩn .catalog-nav-btn từ SanPham.vue) -->
@@ -119,6 +121,11 @@ const logout = async () => {
 </script>
 
 <style scoped>
+.account-avatar-wrap {
+  width: 108px;
+  height: 108px;
+}
+
 .account-avatar-img {
   object-fit: cover;
   border: 3px solid #ffffff;
@@ -187,5 +194,58 @@ const logout = async () => {
 
 .account-logout-link:hover i:first-child {
   color: var(--jpm-color-red-marine, #F82249) !important;
+}
+
+@media (max-width: 991.98px) {
+  .account-profile-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left !important;
+    padding: 14px 16px !important;
+  }
+  .account-avatar-wrap {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0 !important;
+    flex-shrink: 0;
+  }
+  .account-camera-btn {
+    width: 24px;
+    height: 24px;
+    bottom: -2px;
+    right: -2px;
+  }
+  .account-camera-btn i {
+    font-size: 11px !important;
+  }
+  .account-nav-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 10px 12px;
+    scrollbar-width: none;
+  }
+  .account-nav-list::-webkit-scrollbar {
+    display: none;
+  }
+  .account-nav-list .border-top {
+    display: none;
+  }
+  .account-nav-list .account-pill-link {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 12px !important;
+    gap: 6px;
+  }
+  .account-nav-list .account-pill-link:hover,
+  .account-nav-list .account-pill-link.active-pill-link:hover {
+    transform: none;
+  }
+  .account-nav-list .catalog-nav-arrow {
+    display: none;
+  }
 }
 </style>

@@ -273,4 +273,13 @@ const addToQuote = (sanPham) => {
 .vt-price-box {
   /* Giá tiền nằm ngay bên trái dưới dòng mã + tên */
 }
+
+@media (max-width: 575.98px) {
+  .vt-img-wrap {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+  }
+}
 </style>

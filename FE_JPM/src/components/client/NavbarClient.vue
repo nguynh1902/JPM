@@ -7,15 +7,15 @@
     <div class="container header-container position-relative d-flex align-items-center w-100 h-100">
       <!-- Vùng 1 (Trái): Logo JPM -->
       <router-link to="/" class="logo d-flex flex-column align-items-center justify-content-center me-auto me-xl-0 h-100 text-decoration-none">
-        <svg width="34" height="21" viewBox="0 0 32 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 2px;">
+        <svg class="logo-svg" width="34" height="21" viewBox="0 0 32 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-bottom: 2px;">
           <path d="M14.5 1 L14.5 19 L2 19 Z" fill="white" />
           <path d="M17.5 1 L30 19 L17.5 19 Z" fill="white" />
         </svg>
-        <span style="font-size: 12px; font-weight: 700; letter-spacing: 3.5px; color: white; line-height: 1; margin-left: 4px;">JPM</span>
+        <span class="logo-text" style="font-size: 12px; font-weight: 700; letter-spacing: 3.5px; color: white; line-height: 1; margin-left: 4px;">JPM</span>
       </router-link>
 
       <!-- Vùng 2 (Giữa): Menu điều hướng chính -->
-      <nav id="navmenu" class="navmenu">
+      <nav id="navmenu" class="navmenu" ref="navmenuRef">
         <ul>
           <li>
             <router-link to="/" exact-active-class="active">Trang chủ</router-link>
@@ -238,6 +238,10 @@ export default {
       if (this.userMenuOpen && el && !el.contains(e.target)) {
         this.userMenuOpen = false;
       }
+      const navEl = this.$refs.navmenuRef;
+      if (this.mobileNavOpen && navEl && !navEl.contains(e.target)) {
+        this.closeMobileNav();
+      }
     },
     async logout() {
       this.userMenuOpen = false;
@@ -424,6 +428,54 @@ export default {
   height: 1px;
   background-color: #f1f5f9;
   margin: 4px 6px;
+}
+
+@media (max-width: 991.98px) {
+  .header-actions {
+    gap: 14px;
+  }
+  .user-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .logo-svg {
+    width: 30px;
+    height: 18px;
+  }
+  .logo-text {
+    font-size: 11px !important;
+    letter-spacing: 3px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .header-actions {
+    gap: 12px;
+  }
+  .header-icon-btn i {
+    font-size: 1.15rem !important;
+  }
+  .user-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .logo-svg {
+    width: 26px;
+    height: 16px;
+  }
+  .logo-text {
+    font-size: 10px !important;
+    letter-spacing: 2.5px !important;
+    margin-left: 2px !important;
+  }
+  .user-popover {
+    min-width: 190px;
+    max-width: calc(100vw - 24px);
+  }
+  .um-item {
+    padding: 7px 10px;
+    font-size: 0.92rem;
+  }
 }
 </style>
 

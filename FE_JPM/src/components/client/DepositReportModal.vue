@@ -7,7 +7,7 @@
       style="z-index: 1065;"
       @click.self="handleClose"
     >
-      <div class="modal-dialog" style="max-width: 470px; margin: clamp(44px, 9vh, 96px) auto 1.5rem;">
+      <div class="modal-dialog deposit-modal-dialog">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
           <div class="modal-header bg-white border-bottom px-4 py-3">
             <div>
@@ -217,5 +217,23 @@ const submitReport = () => {
   border-style: solid !important;
   border-color: #e2e8f0 !important;
   cursor: default;
+}
+
+.deposit-modal-dialog {
+  max-width: 470px;
+  margin: clamp(44px, 9vh, 96px) auto 1.5rem;
+}
+
+@media (max-width: 575.98px) {
+  .deposit-modal-dialog {
+    max-width: calc(100vw - 20px);
+    margin: 24px auto;
+  }
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
 }
 </style>

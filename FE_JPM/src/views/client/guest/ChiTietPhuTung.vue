@@ -1644,6 +1644,43 @@ watch(compatibleModels, (models) => {
   transform: translateY(0) !important;
   box-shadow: none !important;
 }
+
+@media (max-width: 767.98px) {
+  .product-price-val {
+    font-size: 1.5rem;
+  }
+  .product-sku-info .sku-code {
+    font-size: 1.08rem !important;
+  }
+  .product-qty-stepper {
+    height: 38px;
+    width: 112px;
+  }
+  .qty-btn {
+    width: 32px;
+  }
+  .qty-input {
+    width: calc(100% - 64px);
+  }
+  .btn-product-cart {
+    height: 38px;
+    padding: 0 14px;
+  }
+  .btn-product-garage {
+    height: 38px;
+    min-width: 100px;
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .main-image-container {
+    height: 255px !important;
+  }
+  .product-price-val {
+    font-size: 1.38rem;
+  }
+}
 </style>
 
 

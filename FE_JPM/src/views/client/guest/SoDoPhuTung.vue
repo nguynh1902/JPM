@@ -1365,6 +1365,20 @@ const startSidebarDrag = () => {
   }
 }
 
+@media (max-width: 575.98px) {
+  .diagram-pane .diagram-panel-card {
+    height: 300px !important;
+  }
+  .parts-pane .diagram-panel-card {
+    min-height: 340px;
+  }
+  .hotspot-pin-btn {
+    width: 20px;
+    height: 20px;
+    font-size: 0.68rem;
+  }
+}
+
 /* HOTSPOTS INTERACTIVE LAYER (DEC-02) */
 .hotspot-overlay-layer {
   position: absolute;

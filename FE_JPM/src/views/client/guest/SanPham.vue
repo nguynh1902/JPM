@@ -899,6 +899,33 @@ const scrollToProducts = () => {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+@media (max-width: 991.98px) {
+  .catalog-sidebar-card {
+    max-height: 360px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .catalog-sidebar-card {
+    max-height: 300px;
+  }
+  .jpm-pagination-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .custom-select-box.shop-sort-box {
+    min-width: 125px;
+    padding: 0 10px;
+  }
+  .jpm-pagination-btn {
+    width: 31px;
+    height: 31px;
+  }
+}
 </style>
 
 <style>

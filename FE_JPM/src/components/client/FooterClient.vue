@@ -95,16 +95,16 @@
           </div>
 
           <!-- Cột 2: Liên kết -->
-          <div class="col-lg-2 col-md-6 footer-links mb-0">
-            <h5 class="footer-heading mb-4">Về chúng tôi</h5>
+          <div class="col-6 col-lg-2 col-md-4 footer-links mb-0">
+            <h5 class="footer-heading mb-3 mb-lg-4">Về chúng tôi</h5>
             <ul class="list-unstyled">
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link :to="{ path: '/', hash: '#about' }" @click="scrollToHash('#about')" class="footer-link">Giới thiệu {{ settings.company_name || 'JPM Marine' }}</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link to="/tin-tuc" class="footer-link">Tin tức & Sự kiện</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link :to="{ path: '/ho-tro', hash: '#map-section' }" @click="scrollToHash('#map-section')" class="footer-link">Hệ thống đại lý</router-link>
               </li>
               <li class="mb-0 p-0">
@@ -114,16 +114,16 @@
           </div>
 
           <!-- Cột 3: Danh mục -->
-          <div class="col-lg-3 col-md-6 footer-links mb-0">
-            <h5 class="footer-heading mb-4">Sản phẩm chính</h5>
+          <div class="col-6 col-lg-3 col-md-4 footer-links mb-0">
+            <h5 class="footer-heading mb-3 mb-lg-4">Sản phẩm chính</h5>
             <ul class="list-unstyled">
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link to="/thuong-hieu/yam" class="footer-link">Phụ tùng chính hãng Yamaha</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link to="/thuong-hieu/hon" class="footer-link">Phụ tùng chính hãng Honda</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link to="/thuong-hieu/suz" class="footer-link">Phụ tùng chính hãng Suzuki</router-link>
               </li>
               <li class="mb-0 p-0">
@@ -133,19 +133,19 @@
           </div>
 
           <!-- Cột 4: Hỗ trợ -->
-          <div class="col-lg-3 col-md-6 footer-links mb-0">
-            <h5 class="footer-heading mb-4">Hỗ trợ khách hàng</h5>
+          <div class="col-12 col-lg-3 col-md-4 footer-links mb-0">
+            <h5 class="footer-heading mb-3 mb-lg-4">Hỗ trợ khách hàng</h5>
             <ul class="list-unstyled">
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link :to="{ path: '/ho-tro', query: { faq: 'mua-hang' }, hash: '#faq-section' }" @click="scrollToHash('#faq-section')" class="footer-link">Hướng dẫn mua hàng & Thanh toán</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link to="/tra-cuu" class="footer-link">Hướng dẫn tra mã phụ tùng</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link :to="{ path: '/ho-tro', query: { faq: 'bao-hanh' }, hash: '#faq-section' }" @click="scrollToHash('#faq-section')" class="footer-link">Chính sách bảo hành & Đổi trả</router-link>
               </li>
-              <li class="mb-3 p-0">
+              <li class="mb-2 mb-lg-3 p-0">
                 <router-link :to="{ path: '/ho-tro', query: { faq: 'van-chuyen' }, hash: '#faq-section' }" @click="scrollToHash('#faq-section')" class="footer-link">Vận chuyển & Giao nhận</router-link>
               </li>
               <li class="mb-0 p-0">

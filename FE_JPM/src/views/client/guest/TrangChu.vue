@@ -704,20 +704,42 @@ export default {
       }
     });
 
-    // ===== 4. THEO DÕI THAY ĐỔI ĐỂ TỰ ĐỘNG RESET BỘ LỌC LIÊN ĐỚI (WATCHERS) =====
-    watch(selectedBrand, () => { 
+    // ===== 4. THEO DÕI THAY ĐỔI ĐỂ TỰ ĐỘNG RESET & ĐỒNG BỘ BỘ LỌC LIÊN ĐỚI =====
+    let isSyncingFromModel = false;
+
+    watch(selectedBrand, () => {
+      if (isSyncingFromModel) return;
       selectedEngineType.value = ""; 
       selectedYear.value = ""; 
       selectedModel.value = ""; 
     });
 
     watch(selectedEngineType, () => {
+      if (isSyncingFromModel) return;
       selectedYear.value = "";
       selectedModel.value = "";
     });
     
     watch(selectedYear, () => {
+      if (isSyncingFromModel) return;
       selectedModel.value = "";
+    });
+
+    watch(selectedModel, (newModelId) => {
+      if (!newModelId || !Array.isArray(engineModels.value)) return;
+      const m = engineModels.value.find(item => String(item.id) === String(newModelId));
+      if (!m) return;
+      isSyncingFromModel = true;
+      if (m.thuong_hieu_id && String(selectedBrand.value) !== String(m.thuong_hieu_id)) {
+        selectedBrand.value = m.thuong_hieu_id;
+      }
+      if (m.loai_dong_co_id && String(selectedEngineType.value) !== String(m.loai_dong_co_id)) {
+        selectedEngineType.value = m.loai_dong_co_id;
+      }
+      if (m.nam_san_xuat && String(selectedYear.value) !== String(m.nam_san_xuat)) {
+        selectedYear.value = m.nam_san_xuat;
+      }
+      setTimeout(() => { isSyncingFromModel = false; }, 0);
     });
 
     const isPageLoading = computed(() => isLoadingBrands.value || isLoadingHotProducts.value || isLoadingNews.value);
@@ -1330,16 +1352,43 @@ export default {
 
 @media (max-width: 991.98px) {
   .home-about-section {
-    padding: 40px 0;
+    padding: 36px 0;
   }
   .about-media-card {
-    min-height: 210px;
+    min-height: 200px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .filter-console-card {
+    padding: 16px 14px;
+  }
+  .home-about-section {
+    padding: 28px 0;
+  }
+  .about-metrics-grid {
+    gap: 10px 12px;
+    padding: 14px 0;
+  }
+  .about-metric-val {
+    font-size: 1.42rem;
+  }
+  .about-step-num {
+    width: 26px;
+    height: 26px;
   }
 }
 
 @media (max-width: 575.98px) {
   .about-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about-media-card {
+    min-height: 170px;
+    border-radius: 10px;
+  }
+  .btn-about-primary {
+    padding: 0 16px;
   }
 }
 </style>

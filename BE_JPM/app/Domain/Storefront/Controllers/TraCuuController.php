@@ -16,6 +16,332 @@ use App\Domain\MarineCatalog\Services\CatalogCacheService;
 
 class TraCuuController extends Controller
 {
+    private const SEARCH_SYNONYMS = [
+        'canh quat' => 'propeller', 'cánh quạt' => 'propeller',
+        'chan vit' => 'propeller', 'chân vịt' => 'propeller',
+        'bugi' => 'spark plug', 'loc dau' => 'oil filter', 'lọc dầu' => 'oil filter',
+        'bom nhien lieu' => 'fuel pump', 'bơm nhiên liệu' => 'fuel pump',
+        'may phat' => 'alternator', 'máy phát' => 'alternator',
+        'nap may' => 'cowling', 'nắp máy' => 'cowling',
+        'vo may' => 'cowling', 'vỏ máy' => 'cowling',
+        'ron' => 'gasket', 'gioang' => 'gasket', 'gioăng' => 'gasket',
+        'bu long' => 'bolt', 'bù lông' => 'bolt',
+        'oc vit' => 'screw', 'ốc vít' => 'screw',
+        'vong bi' => 'bearing', 'vòng bi' => 'bearing',
+        'bac dan' => 'bearing', 'bạc đạn' => 'bearing',
+        'puly' => 'pulley', 'day curoa' => 'belt', 'dây curoa' => 'belt',
+    ];
+
+    private function translateKeyword(?string $keyword): ?string
+    {
+        if ($keyword === null) {
+            return null;
+        }
+        $lowerKw = mb_strtolower(trim($keyword));
+        return self::SEARCH_SYNONYMS[$lowerKw] ?? null;
+    }
+
+    /**
+     * Tách từ khóa thành các token có nghĩa (>= 2 ký tự) để tìm gần đúng model/phụ tùng.
+     */
+    private function extractSearchTokens(string $kw): array
+    {
+        $parts = preg_split('/[\s\-_.,\/&+()]+/u', trim($kw), -1, PREG_SPLIT_NO_EMPTY);
+        $tokens = [];
+        $seen = [];
+        foreach ($parts ?: [] as $part) {
+            $t = trim($part);
+            if (mb_strlen($t) < 2) {
+                continue;
+            }
+            $lower = mb_strtolower($t);
+            if (!isset($seen[$lower])) {
+                $seen[$lower] = true;
+                $tokens[] = $t;
+            }
+            if (count($tokens) >= 8) {
+                break;
+            }
+        }
+        return $tokens;
+    }
+
+    private function applyDiagramTokenFilter($q, string $token, ?string $translated = null): void
+    {
+        $clean = str_replace([' ', '-', '_', '.'], '', $token);
+        $q->where('ten_so_do', 'like', "%{$token}%")
+          ->orWhereHas('model', function ($mQ) use ($token, $clean) {
+              $mQ->where('ma_model', 'like', "%{$token}%")
+                 ->orWhere('ten_model', 'like', "%{$token}%");
+              if ($clean !== '') {
+                  $mQ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
+                     ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+              }
+          })
+          ->orWhereHas('model.thuongHieu', function ($bQ) use ($token) {
+              $bQ->where('name', 'like', "%{$token}%")
+                 ->orWhere('code', 'like', "%{$token}%");
+          })
+          ->orWhereHas('nhomPhuTung', function ($nQ) use ($token, $translated) {
+              $nQ->where('ten_nhom', 'like', "%{$token}%")
+                 ->orWhere('ma_nhom', 'like', "%{$token}%");
+              if ($translated) {
+                  $nQ->orWhere('ten_nhom', 'like', "%{$translated}%");
+              }
+          })
+          ->orWhereHas('chiTiets.phuTung', function ($pQ) use ($token, $clean, $translated) {
+              $pQ->where('ma_phu_tung', 'like', "%{$token}%")
+                 ->orWhere('ten_phu_tung', 'like', "%{$token}%");
+              if ($clean !== '') {
+                  $pQ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+              }
+              if ($translated) {
+                  $pQ->orWhere('ten_phu_tung', 'like', "%{$translated}%");
+              }
+          });
+
+        if ($translated) {
+            $q->orWhere('ten_so_do', 'like', "%{$translated}%");
+        }
+    }
+
+    private function applyPartTokenFilter($q, string $token, ?string $translated = null): void
+    {
+        $clean = str_replace([' ', '-', '_', '.'], '', $token);
+        $q->where('ma_phu_tung', 'like', "%{$token}%")
+          ->orWhere('ten_phu_tung', 'like', "%{$token}%")
+          ->orWhere('mo_ta', 'like', "%{$token}%")
+          ->orWhere('thong_so_ky_thuat', 'like', "%{$token}%")
+          ->orWhereHas('thuongHieu', function ($b) use ($token) {
+              $b->where('name', 'like', "%{$token}%")
+                ->orWhere('code', 'like', "%{$token}%");
+          })
+          ->orWhereHas('nhomPhuTung', function ($n) use ($token, $translated) {
+              $n->where('ten_nhom', 'like', "%{$token}%")
+                ->orWhere('ma_nhom', 'like', "%{$token}%");
+              if ($translated) {
+                  $n->orWhere('ten_nhom', 'like', "%{$translated}%");
+              }
+          })
+          ->orWhereHas('dongCoModels', function ($m) use ($token, $clean) {
+              $m->where('ten_model', 'like', "%{$token}%")
+                ->orWhere('ma_model', 'like', "%{$token}%");
+              if ($clean !== '') {
+                  $m->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
+                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+              }
+          })
+          ->orWhereHas('soDoPhuTungs.model', function ($m) use ($token, $clean) {
+              $m->where('ten_model', 'like', "%{$token}%")
+                ->orWhere('ma_model', 'like', "%{$token}%");
+              if ($clean !== '') {
+                  $m->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
+                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+              }
+          })
+          ->orWhereHas('soDoPhuTungs', function ($sd) use ($token, $translated) {
+              $sd->where('ten_so_do', 'like', "%{$token}%");
+              if ($translated) {
+                  $sd->orWhere('ten_so_do', 'like', "%{$translated}%");
+              }
+          })
+          ->orWhereHas('maThayThes.phuTungMoi', function ($sub) use ($token) {
+              $sub->where('ma_phu_tung', 'like', "%{$token}%");
+          })
+          ->orWhereHas('thayTheChos.phuTungCu', function ($sub) use ($token) {
+              $sub->where('ma_phu_tung', 'like', "%{$token}%");
+          });
+
+        if ($clean !== '') {
+            $q->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+        }
+
+        if ($translated) {
+            $q->orWhere('ten_phu_tung', 'like', "%{$translated}%")
+              ->orWhere('mo_ta', 'like', "%{$translated}%")
+              ->orWhere('thong_so_ky_thuat', 'like', "%{$translated}%");
+        }
+    }
+
+    /**
+     * Áp dụng lọc từ khóa: khớp nguyên cụm HOẶC khớp đồng thời các token có nghĩa.
+     */
+    private function applyStrictKeywordCondition($query, string $kw, callable $tokenApplier): void
+    {
+        $translated = $this->translateKeyword($kw);
+        $tokens = $this->extractSearchTokens($kw);
+
+        $query->where(function ($subQ) use ($kw, $translated, $tokens, $tokenApplier) {
+            $tokenApplier($subQ, $kw, $translated);
+
+            if (count($tokens) >= 2) {
+                $subQ->orWhere(function ($allTokensQ) use ($tokens, $tokenApplier) {
+                    foreach ($tokens as $tok) {
+                        $tokTranslated = $this->translateKeyword($tok);
+                        $allTokensQ->where(function ($singleQ) use ($tok, $tokTranslated, $tokenApplier) {
+                            $tokenApplier($singleQ, $tok, $tokTranslated);
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Fallback khi từ khóa dài (>= 3 token) có 1 từ thừa/lệch nhẹ mà query strict ra 0 kết quả.
+     */
+    private function findRelaxedMatchedIds($baseQuery, string $kw, callable $tokenApplier, callable $textExtractor): array
+    {
+        $tokens = $this->extractSearchTokens($kw);
+        if (count($tokens) < 3) {
+            return [];
+        }
+
+        // Sắp xếp token dài nhất trước để lấy tập ứng viên nhỏ mà chính xác (VD: 2B529482, 300HP)
+        $sortedTokens = $tokens;
+        usort($sortedTokens, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+        $anchorTokens = array_slice($sortedTokens, 0, 2);
+
+        $candidateQuery = clone $baseQuery;
+        $candidateQuery->where(function ($q) use ($anchorTokens, $tokenApplier) {
+            foreach ($anchorTokens as $tok) {
+                $tokTranslated = $this->translateKeyword($tok);
+                $q->orWhere(function ($sq) use ($tok, $tokTranslated, $tokenApplier) {
+                    $tokenApplier($sq, $tok, $tokTranslated);
+                });
+            }
+        });
+
+        $candidates = $candidateQuery->limit(250)->get();
+        $minRequired = max(2, (int) ceil(count($tokens) * 0.6));
+        $matchedIds = [];
+
+        foreach ($candidates as $item) {
+            $haystack = mb_strtolower($textExtractor($item));
+            $cleanHaystack = str_replace([' ', '-', '_', '.'], '', $haystack);
+            $hits = 0;
+            foreach ($tokens as $tok) {
+                $lowerTok = mb_strtolower($tok);
+                $cleanTok = str_replace([' ', '-', '_', '.'], '', $lowerTok);
+                if (str_contains($haystack, $lowerTok) || ($cleanTok !== '' && str_contains($cleanHaystack, $cleanTok))) {
+                    $hits++;
+                }
+            }
+            if ($hits >= $minRequired) {
+                $matchedIds[] = $item->id;
+            }
+        }
+
+        return $matchedIds;
+    }
+
+    private function applyDiagramRequestFilters($query, Request $request): void
+    {
+        $query->whereHas('model', function ($q) use ($request) {
+            if ($request->filled('thuong_hieu_id')) {
+                $q->where('thuong_hieu_id', $request->thuong_hieu_id);
+            }
+            if ($request->filled('loai_dong_co_id')) {
+                $q->where('loai_dong_co_id', $request->loai_dong_co_id);
+            }
+            if ($request->filled('loai_nhip')) {
+                $this->applyLoaiNhipFilter($q, $request->loai_nhip);
+            }
+            if ($request->filled('nam_sx')) {
+                $q->where('nam_san_xuat', $request->nam_sx);
+            }
+            if ($request->filled('dong_co_model_id')) {
+                $q->where('id', $request->dong_co_model_id);
+            }
+        });
+
+        if ($request->filled('nhom_phu_tung_id')) {
+            $query->where('nhom_phu_tung_id', $request->nhom_phu_tung_id);
+        }
+    }
+
+    private function applyPartRequestFilters($query, Request $request): void
+    {
+        if ($request->filled('thuong_hieu_id')) {
+            $query->where('thuong_hieu_id', $request->thuong_hieu_id);
+        }
+
+        if ($request->filled('nhom_phu_tung_id')) {
+            $nhomPhuTungId = $request->nhom_phu_tung_id;
+            $query->where(function ($q) use ($nhomPhuTungId) {
+                if (is_array($nhomPhuTungId)) {
+                    $q->whereIn('nhom_phu_tung_id', $nhomPhuTungId);
+                } else {
+                    $q->where('nhom_phu_tung_id', $nhomPhuTungId);
+                }
+                $q->orWhereHas('soDoPhuTungs', function ($q2) use ($nhomPhuTungId) {
+                    if (is_array($nhomPhuTungId)) {
+                        $q2->whereIn('nhom_phu_tung_id', $nhomPhuTungId);
+                    } else {
+                        $q2->where('nhom_phu_tung_id', $nhomPhuTungId);
+                    }
+                });
+            });
+        }
+
+        if ($request->filled('dong_co_model_id')) {
+            $dongCoModelId = $request->dong_co_model_id;
+            $query->where(function ($q) use ($dongCoModelId) {
+                $q->whereHas('dongCoModels', function ($q2) use ($dongCoModelId) {
+                    $q2->where('dong_co_models.id', $dongCoModelId);
+                })->orWhereHas('soDoPhuTungs', function ($q3) use ($dongCoModelId) {
+                    $q3->where('may_thuy_model_id', $dongCoModelId)->where('trang_thai', 1);
+                });
+            });
+        }
+
+        if ($request->filled('nam_sx')) {
+            $namSx = $request->nam_sx;
+            $query->where(function ($q) use ($namSx) {
+                $q->whereHas('dongCoModels', function ($q2) use ($namSx) {
+                    $q2->where('nam_san_xuat', $namSx);
+                })->orWhereHas('soDoPhuTungs', function ($q3) use ($namSx) {
+                    $q3->whereHas('model', function ($q4) use ($namSx) {
+                        $q4->where('nam_san_xuat', $namSx);
+                    });
+                });
+            });
+        }
+
+        if ($request->filled('loai_dong_co_id')) {
+            $loaiDongCoId = $request->loai_dong_co_id;
+            $query->where(function ($q) use ($loaiDongCoId) {
+                $q->whereHas('dongCoModels', function ($q2) use ($loaiDongCoId) {
+                    $q2->where('loai_dong_co_id', $loaiDongCoId);
+                })->orWhereHas('soDoPhuTungs', function ($q3) use ($loaiDongCoId) {
+                    $q3->whereHas('model', function ($q4) use ($loaiDongCoId) {
+                        $q4->where('loai_dong_co_id', $loaiDongCoId);
+                    });
+                });
+            });
+        }
+
+        if ($request->filled('loai_nhip')) {
+            $loaiNhip = trim((string) $request->loai_nhip);
+            $query->where(function ($q) use ($loaiNhip) {
+                $q->whereHas('dongCoModels', function ($q2) use ($loaiNhip) {
+                    $this->applyLoaiNhipFilter($q2, $loaiNhip);
+                })->orWhereHas('soDoPhuTungs', function ($q3) use ($loaiNhip) {
+                    $q3->whereHas('model', function ($q4) use ($loaiNhip) {
+                        $this->applyLoaiNhipFilter($q4, $loaiNhip);
+                    });
+                });
+            });
+        }
+
+        if ($request->filled('min_price')) {
+            $query->where('gia_ban', '>=', (float) $request->min_price);
+        }
+        if ($request->filled('max_price')) {
+            $query->where('gia_ban', '<=', (float) $request->max_price);
+        }
+    }
+
     private function applyLoaiNhipFilter($query, $loaiNhip): void
     {
         if ($loaiNhip === null || trim((string) $loaiNhip) === '') {
@@ -233,32 +559,32 @@ class TraCuuController extends Controller
             $query = NhomPhuTung::where('trang_thai', 1);
 
             if ($thuongHieuId || $loaiDongCoId || $dongCoModelId || $namSx || $loaiNhip) {
-                $query->whereHas('phuTungs', function($q) use ($thuongHieuId, $loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
-                    $q->where('trang_thai', 1);
-                    if ($thuongHieuId) {
-                        $q->where('thuong_hieu_id', $thuongHieuId);
-                    }
-                    if ($loaiDongCoId || $dongCoModelId || $namSx || $loaiNhip) {
-                        $q->where(function($q3) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
-                            $q3->whereHas('dongCoModels', function($q2) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
-                                if ($dongCoModelId) {
-                                    $q2->where('dong_co_models.id', $dongCoModelId);
-                                } else {
-                                    if ($loaiDongCoId) {
-                                        $q2->where('dong_co_models.loai_dong_co_id', $loaiDongCoId);
+                $query->where(function ($outer) use ($thuongHieuId, $loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                    $outer->whereHas('phuTungs', function ($q) use ($thuongHieuId, $loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                        $q->where('trang_thai', 1);
+                        if ($thuongHieuId) {
+                            $q->where('thuong_hieu_id', $thuongHieuId);
+                        }
+                        if ($loaiDongCoId || $dongCoModelId || $namSx || $loaiNhip) {
+                            $q->where(function ($q3) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                                $q3->whereHas('dongCoModels', function ($q2) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                                    if ($dongCoModelId) {
+                                        $q2->where('dong_co_models.id', $dongCoModelId);
+                                    } else {
+                                        if ($loaiDongCoId) {
+                                            $q2->where('dong_co_models.loai_dong_co_id', $loaiDongCoId);
+                                        }
+                                        if ($loaiNhip) {
+                                            $this->applyLoaiNhipFilter($q2, $loaiNhip);
+                                        }
                                     }
-                                    if ($loaiNhip) {
-                                        $this->applyLoaiNhipFilter($q2, $loaiNhip);
+                                    if ($namSx) {
+                                        $q2->where('nam_san_xuat', $namSx);
                                     }
-                                }
-                                if ($namSx) {
-                                    $q2->where('nam_san_xuat', $namSx);
-                                }
-                            });
+                                });
 
-                            if ($loaiDongCoId || $dongCoModelId || $namSx || $loaiNhip) {
-                                $q3->orWhereHas('soDoPhuTungs', function($q4) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
-                                    $q4->whereHas('model', function($q5) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                                $q3->orWhereHas('soDoPhuTungs', function ($q4) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                                    $q4->where('trang_thai', 1)->whereHas('model', function ($q5) use ($loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
                                         if ($dongCoModelId) {
                                             $q5->where('id', $dongCoModelId);
                                         } else {
@@ -274,9 +600,28 @@ class TraCuuController extends Controller
                                         }
                                     });
                                 });
+                            });
+                        }
+                    })->orWhereHas('soDoPhuTungs', function ($sdQ) use ($thuongHieuId, $loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                        $sdQ->where('trang_thai', 1)->whereHas('model', function ($mQ) use ($thuongHieuId, $loaiDongCoId, $dongCoModelId, $namSx, $loaiNhip) {
+                            if ($thuongHieuId) {
+                                $mQ->where('thuong_hieu_id', $thuongHieuId);
+                            }
+                            if ($dongCoModelId) {
+                                $mQ->where('id', $dongCoModelId);
+                            } else {
+                                if ($loaiDongCoId) {
+                                    $mQ->where('loai_dong_co_id', $loaiDongCoId);
+                                }
+                                if ($loaiNhip) {
+                                    $this->applyLoaiNhipFilter($mQ, $loaiNhip);
+                                }
+                            }
+                            if ($namSx) {
+                                $mQ->where('nam_san_xuat', $namSx);
                             }
                         });
-                    }
+                    });
                 });
             }
             return $query->get();
@@ -399,91 +744,52 @@ class TraCuuController extends Controller
         ]);
     }
 
-    // Tra cứu phụ tùng chính
-        public function traCuuSoDo(Request $request)
+    // Tra cứu sơ đồ nhóm phụ tùng
+    public function traCuuSoDo(Request $request)
     {
-        $query = \App\Domain\PIM\Models\SoDoPhuTung::with(['nhomPhuTung', 'model.thuongHieu'])
+        $baseQuery = SoDoPhuTung::with(['nhomPhuTung', 'model.thuongHieu'])
             ->where('trang_thai', 1);
+        $this->applyDiagramRequestFilters($baseQuery, $request);
 
-        $query->whereHas('model', function($q) use ($request) {
-            if ($request->has('thuong_hieu_id') && $request->thuong_hieu_id != '') {
-                $q->where('thuong_hieu_id', $request->thuong_hieu_id);
-            }
-            if ($request->has('loai_dong_co_id') && $request->loai_dong_co_id != '') {
-                $q->where('loai_dong_co_id', $request->loai_dong_co_id);
-            }
-            if ($request->has('loai_nhip') && $request->loai_nhip != '') {
-                $this->applyLoaiNhipFilter($q, $request->loai_nhip);
-            }
-            if ($request->has('nam_sx') && $request->nam_sx != '') {
-                $q->where('nam_san_xuat', $request->nam_sx);
-            }
-            if ($request->has('dong_co_model_id') && $request->dong_co_model_id != '') {
-                $q->where('id', $request->dong_co_model_id);
-            }
-        });
-
-        if ($request->has('nhom_phu_tung_id') && $request->nhom_phu_tung_id != '') {
-            $query->where('nhom_phu_tung_id', $request->nhom_phu_tung_id);
-        }
-
-        if ($request->has('keyword') && trim($request->keyword) != '') {
-            $kw = trim($request->keyword);
-            $cleanKw = str_replace([' ', '-', '_', '.'], '', $kw);
-            $lowerKw = mb_strtolower($kw);
-            
-            $synonyms = [
-                'canh quat' => 'propeller', 'cánh quạt' => 'propeller',
-                'chan vit' => 'propeller', 'chân vịt' => 'propeller',
-                'bugi' => 'spark plug', 'loc dau' => 'oil filter', 'lọc dầu' => 'oil filter',
-                'bom nhien lieu' => 'fuel pump', 'bơm nhiên liệu' => 'fuel pump',
-                'may phat' => 'alternator', 'máy phát' => 'alternator',
-                'nap may' => 'cowling', 'nắp máy' => 'cowling',
-                'vo may' => 'cowling', 'vỏ máy' => 'cowling',
-                'ron' => 'gasket', 'gioang' => 'gasket', 'gioăng' => 'gasket',
-                'bu long' => 'bolt', 'bù lông' => 'bolt',
-                'oc vit' => 'screw', 'ốc vít' => 'screw',
-                'vong bi' => 'bearing', 'vòng bi' => 'bearing',
-                'bac dan' => 'bearing', 'bạc đạn' => 'bearing',
-                'puly' => 'pulley', 'day curoa' => 'belt', 'dây curoa' => 'belt',
-            ];
-            $translatedKw = $synonyms[$lowerKw] ?? null;
-
-            $query->where(function($subQ) use ($kw, $cleanKw, $translatedKw) {
-                $subQ->where('ten_so_do', 'like', '%' . $kw . '%')
-                     ->orWhereHas('model', function($mQ) use ($kw, $cleanKw) {
-                         $mQ->where('ma_model', 'like', '%' . $kw . '%')
-                            ->orWhere('ten_model', 'like', '%' . $kw . '%')
-                            ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"]);
-                     })
-                     ->orWhereHas('model.thuongHieu', function($bQ) use ($kw) {
-                         $bQ->where('name', 'like', '%' . $kw . '%')
-                            ->orWhere('code', 'like', '%' . $kw . '%');
-                     })
-                     ->orWhereHas('nhomPhuTung', function($nQ) use ($kw) {
-                         $nQ->where('ten_nhom', 'like', '%' . $kw . '%')
-                            ->orWhere('ma_nhom', 'like', '%' . $kw . '%');
-                     })
-                     ->orWhereHas('chiTiets.phuTung', function($pQ) use ($kw, $cleanKw, $translatedKw) {
-                         $pQ->where('ma_phu_tung', 'like', '%' . $kw . '%')
-                            ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"])
-                            ->orWhere('ten_phu_tung', 'like', '%' . $kw . '%');
-                         if ($translatedKw) {
-                             $pQ->orWhere('ten_phu_tung', 'like', '%' . $translatedKw . '%');
-                         }
-                     });
-
-                if ($translatedKw) {
-                    $subQ->orWhere('ten_so_do', 'like', '%' . $translatedKw . '%')
-                         ->orWhereHas('nhomPhuTung', function($nQ) use ($translatedKw) {
-                             $nQ->where('ten_nhom', 'like', '%' . $translatedKw . '%');
-                         });
-                }
-            });
-        }
-
+        $kw = trim((string) ($request->keyword ?? ''));
         $perPage = min(max((int) ($request->per_page ?? 24), 1), 100);
-        $diagrams = $query->orderBy('may_thuy_model_id')->orderBy('thu_tu')->paginate($perPage);
+
+        $query = clone $baseQuery;
+        if ($kw !== '') {
+            $this->applyStrictKeywordCondition($query, $kw, fn ($q, $tok, $tr) => $this->applyDiagramTokenFilter($q, $tok, $tr));
+        }
+
+        $diagrams = (clone $query)->orderBy('may_thuy_model_id')->orderBy('thu_tu')->paginate($perPage);
+
+        // Nếu từ khóa dài có sai khác nhẹ (VD: "300HP R V8 2B529482 & Up" vs "300HP V8 2B529482 & Up")
+        if ($kw !== '' && $diagrams->total() === 0) {
+            $relaxedBase = (clone $baseQuery)->with(['nhomPhuTung', 'model.thuongHieu', 'chiTiets.phuTung']);
+            $matchedIds = $this->findRelaxedMatchedIds(
+                $relaxedBase,
+                $kw,
+                fn ($q, $tok, $tr) => $this->applyDiagramTokenFilter($q, $tok, $tr),
+                function ($diag) {
+                    $partsText = $diag->chiTiets->map(fn ($ct) => ($ct->phuTung?->ma_phu_tung ?? '') . ' ' . ($ct->phuTung?->ten_phu_tung ?? ''))->implode(' ');
+                    return implode(' ', array_filter([
+                        $diag->ten_so_do,
+                        $diag->nhomPhuTung?->ten_nhom,
+                        $diag->nhomPhuTung?->ma_nhom,
+                        $diag->model?->ma_model,
+                        $diag->model?->ten_model,
+                        $diag->model?->thuongHieu?->name,
+                        $diag->model?->thuongHieu?->code,
+                        $partsText,
+                    ]));
+                }
+            );
+            $fallbackQuery = clone $baseQuery;
+            if (!empty($matchedIds)) {
+                $fallbackQuery->whereIn('id', $matchedIds);
+            } else {
+                $fallbackQuery->whereRaw('1 = 0');
+            }
+            $diagrams = $fallbackQuery->orderBy('may_thuy_model_id')->orderBy('thu_tu')->paginate($perPage);
+        }
 
         return response()->json([
             'success' => true,
@@ -491,160 +797,222 @@ class TraCuuController extends Controller
         ]);
     }
 
-        public function traCuu(Request $request)
+    private function buildSearchFacets(Request $request, $partBaseQuery, string $keyword, array $matchedPartIds = []): array
+    {
+        $brandIds = [];
+        $engineTypeIds = [];
+        $strokes = [];
+        $years = [];
+        $modelsMap = [];
+        $groupsMap = [];
+
+        // 1. Lấy model & nhóm phụ tùng từ các phụ tùng khớp
+        $partsForFacetsQuery = (clone $partBaseQuery)->with([
+            'nhomPhuTung:id,ten_nhom',
+            'dongCoModels:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+            'soDoPhuTungs:id,may_thuy_model_id,nhom_phu_tung_id',
+            'soDoPhuTungs.nhomPhuTung:id,ten_nhom',
+            'soDoPhuTungs.model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+        ]);
+        if (!empty($matchedPartIds)) {
+            $partsForFacetsQuery->whereIn('id', $matchedPartIds);
+        } elseif ($keyword !== '') {
+            $this->applyStrictKeywordCondition($partsForFacetsQuery, $keyword, fn ($q, $tok, $tr) => $this->applyPartTokenFilter($q, $tok, $tr));
+        }
+        $sampleParts = $partsForFacetsQuery->limit(120)->get();
+
+        foreach ($sampleParts as $p) {
+            if ($p->thuong_hieu_id) {
+                $brandIds[(int) $p->thuong_hieu_id] = (int) $p->thuong_hieu_id;
+            }
+            if ($p->nhomPhuTung) {
+                $groupsMap[(int) $p->nhomPhuTung->id] = [
+                    'id' => (int) $p->nhomPhuTung->id,
+                    'ten_nhom' => $p->nhomPhuTung->ten_nhom,
+                ];
+            }
+            foreach ($p->dongCoModels as $m) {
+                $modelsMap[(int) $m->id] = $m;
+            }
+            foreach ($p->soDoPhuTungs as $sd) {
+                if ($sd->nhomPhuTung) {
+                    $groupsMap[(int) $sd->nhomPhuTung->id] = [
+                        'id' => (int) $sd->nhomPhuTung->id,
+                        'ten_nhom' => $sd->nhomPhuTung->ten_nhom,
+                    ];
+                }
+                if ($sd->model) {
+                    $modelsMap[(int) $sd->model->id] = $sd->model;
+                }
+            }
+        }
+
+        // 2. Bổ sung từ sơ đồ khớp (kể cả khi user tìm model hoặc nhóm chưa có nhiều phụ tùng)
+        $diagQuery = SoDoPhuTung::with([
+            'nhomPhuTung:id,ten_nhom',
+            'model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+            'model.thuongHieu:id,name,code',
+        ])->where('trang_thai', 1);
+        $this->applyDiagramRequestFilters($diagQuery, $request);
+
+        $diagramsMatched = collect();
+        if ($keyword !== '') {
+            $strictDiagQ = (clone $diagQuery);
+            $this->applyStrictKeywordCondition($strictDiagQ, $keyword, fn ($q, $tok, $tr) => $this->applyDiagramTokenFilter($q, $tok, $tr));
+            $diagramsMatched = $strictDiagQ->limit(120)->get();
+
+            if ($diagramsMatched->isEmpty()) {
+                $relaxedDiagIds = $this->findRelaxedMatchedIds(
+                    (clone $diagQuery)->with(['nhomPhuTung', 'model.thuongHieu', 'chiTiets.phuTung']),
+                    $keyword,
+                    fn ($q, $tok, $tr) => $this->applyDiagramTokenFilter($q, $tok, $tr),
+                    function ($diag) {
+                        $partsText = $diag->chiTiets->map(fn ($ct) => ($ct->phuTung?->ma_phu_tung ?? '') . ' ' . ($ct->phuTung?->ten_phu_tung ?? ''))->implode(' ');
+                        return implode(' ', array_filter([
+                            $diag->ten_so_do,
+                            $diag->nhomPhuTung?->ten_nhom,
+                            $diag->model?->ma_model,
+                            $diag->model?->ten_model,
+                            $diag->model?->thuongHieu?->name,
+                            $partsText,
+                        ]));
+                    }
+                );
+                if (!empty($relaxedDiagIds)) {
+                    $diagramsMatched = (clone $diagQuery)->whereIn('id', $relaxedDiagIds)->limit(120)->get();
+                }
+            }
+        } else {
+            $diagramsMatched = $diagQuery->limit(120)->get();
+        }
+
+        foreach ($diagramsMatched as $d) {
+            if ($d->nhomPhuTung) {
+                $groupsMap[(int) $d->nhomPhuTung->id] = [
+                    'id' => (int) $d->nhomPhuTung->id,
+                    'ten_nhom' => $d->nhomPhuTung->ten_nhom,
+                ];
+            }
+            if ($d->model) {
+                $modelsMap[(int) $d->model->id] = $d->model;
+            }
+        }
+
+        // 3. Nếu đang lọc/tìm model nhưng bảng chi tiết/sơ đồ chưa phủ hết, đối chiếu thêm trực tiếp DongCoModel
+        if ($keyword !== '' && empty($modelsMap)) {
+            $modelBase = DongCoModel::with('thuongHieu')->where('trang_thai', 1);
+            if ($request->filled('thuong_hieu_id')) {
+                $modelBase->where('thuong_hieu_id', $request->thuong_hieu_id);
+            }
+            if ($request->filled('loai_dong_co_id')) {
+                $modelBase->where('loai_dong_co_id', $request->loai_dong_co_id);
+            }
+            if ($request->filled('loai_nhip')) {
+                $this->applyLoaiNhipFilter($modelBase, $request->loai_nhip);
+            }
+            if ($request->filled('nam_sx')) {
+                $modelBase->where('nam_san_xuat', $request->nam_sx);
+            }
+            if ($request->filled('dong_co_model_id')) {
+                $modelBase->where('id', $request->dong_co_model_id);
+            }
+
+            $tokens = $this->extractSearchTokens($keyword);
+            $directModels = (clone $modelBase)->where(function ($mq) use ($keyword, $tokens) {
+                $clean = str_replace([' ', '-', '_', '.'], '', $keyword);
+                $mq->where('ma_model', 'like', "%{$keyword}%")
+                   ->orWhere('ten_model', 'like', "%{$keyword}%");
+                if ($clean !== '') {
+                    $mq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
+                       ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
+                }
+                if (count($tokens) >= 2) {
+                    $mq->orWhere(function ($all) use ($tokens) {
+                        foreach ($tokens as $tok) {
+                            $cleanTok = str_replace([' ', '-', '_', '.'], '', $tok);
+                            $all->where(function ($sq) use ($tok, $cleanTok) {
+                                $sq->where('ma_model', 'like', "%{$tok}%")
+                                   ->orWhere('ten_model', 'like', "%{$tok}%")
+                                   ->orWhereHas('thuongHieu', fn ($b) => $b->where('name', 'like', "%{$tok}%")->orWhere('code', 'like', "%{$tok}%"));
+                                if ($cleanTok !== '') {
+                                    $sq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanTok}%"]);
+                                }
+                            });
+                        }
+                    });
+                }
+            })->limit(50)->get();
+
+            foreach ($directModels as $dm) {
+                $modelsMap[(int) $dm->id] = $dm;
+            }
+        }
+
+        // Chuẩn hóa danh sách từ modelsMap
+        foreach ($modelsMap as $m) {
+            if ($m->thuong_hieu_id) {
+                $brandIds[(int) $m->thuong_hieu_id] = (int) $m->thuong_hieu_id;
+            }
+            if ($m->loai_dong_co_id) {
+                $engineTypeIds[(int) $m->loai_dong_co_id] = (int) $m->loai_dong_co_id;
+            }
+            if ($m->loai_nhip !== null && trim((string) $m->loai_nhip) !== '') {
+                $strokes[trim((string) $m->loai_nhip)] = trim((string) $m->loai_nhip);
+            }
+            if ($m->nam_san_xuat) {
+                $years[(int) $m->nam_san_xuat] = (int) $m->nam_san_xuat;
+            }
+        }
+
+        // Xác định ý định từ khóa (tìm phụ tùng cụ thể hay tìm model)
+        $keywordIntent = 'mixed';
+        if ($keyword !== '') {
+            $cleanKw = str_replace([' ', '-', '_', '.'], '', $keyword);
+            $directPartMatch = PhuTung::where('trang_thai', 1)
+                ->where(function ($pq) use ($keyword, $cleanKw) {
+                    $pq->where('ma_phu_tung', 'like', "%{$keyword}%")
+                       ->orWhere('ten_phu_tung', 'like', "%{$keyword}%");
+                    if ($cleanKw !== '') {
+                        $pq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"]);
+                    }
+                    $translated = $this->translateKeyword($keyword);
+                    if ($translated) {
+                        $pq->orWhere('ten_phu_tung', 'like', "%{$translated}%");
+                    }
+                })->exists();
+
+            if ($directPartMatch) {
+                $keywordIntent = 'part';
+            } elseif (!empty($modelsMap)) {
+                $keywordIntent = 'model';
+            }
+        }
+
+        $yearValues = array_values($years);
+        rsort($yearValues);
+
+        return [
+            'keyword_intent' => $keywordIntent,
+            'thuong_hieu_ids' => array_values($brandIds),
+            'loai_dong_co_ids' => array_values($engineTypeIds),
+            'loai_nhips' => array_values($strokes),
+            'nam_sxs' => $yearValues,
+            'dong_co_model_ids' => array_keys($modelsMap),
+            'nhom_phu_tung' => array_values($groupsMap),
+        ];
+    }
+
+    public function traCuu(Request $request)
     {
         $keyword = trim($request->keyword ?? '');
-        $thuongHieuId = $request->thuong_hieu_id;
-        $loaiDongCoId = $request->loai_dong_co_id;
-        $loaiNhip = trim($request->loai_nhip ?? '');
-        $dongCoModelId = $request->dong_co_model_id;
-        $namSx = $request->nam_sx;
-        $nhomPhuTungId = $request->nhom_phu_tung_id;
 
-        $query = PhuTung::with(['thuongHieu', 'nhomPhuTung'])
+        $baseQuery = PhuTung::with(['thuongHieu', 'nhomPhuTung'])
             ->where('trang_thai', 1);
+        $this->applyPartRequestFilters($baseQuery, $request);
 
-        if (!empty($keyword)) {
-            $cleanKw = str_replace([' ', '-', '_', '.'], '', $keyword);
-            $lowerKw = mb_strtolower($keyword);
-            
-            $synonyms = [
-                'canh quat' => 'propeller', 'cánh quạt' => 'propeller',
-                'chan vit' => 'propeller', 'chân vịt' => 'propeller',
-                'bugi' => 'spark plug', 'loc dau' => 'oil filter', 'lọc dầu' => 'oil filter',
-                'bom nhien lieu' => 'fuel pump', 'bơm nhiên liệu' => 'fuel pump',
-                'may phat' => 'alternator', 'máy phát' => 'alternator',
-                'nap may' => 'cowling', 'nắp máy' => 'cowling',
-                'vo may' => 'cowling', 'vỏ máy' => 'cowling',
-                'ron' => 'gasket', 'gioang' => 'gasket', 'gioăng' => 'gasket',
-                'bu long' => 'bolt', 'bù lông' => 'bolt',
-                'oc vit' => 'screw', 'ốc vít' => 'screw',
-                'vong bi' => 'bearing', 'vòng bi' => 'bearing',
-                'bac dan' => 'bearing', 'bạc đạn' => 'bearing',
-                'puly' => 'pulley', 'day curoa' => 'belt', 'dây curoa' => 'belt',
-            ];
-            $translatedKw = $synonyms[$lowerKw] ?? null;
-
-            $query->where(function($q) use ($keyword, $cleanKw, $translatedKw) {
-                $q->where('ma_phu_tung', 'like', "%{$keyword}%")
-                  ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"])
-                  ->orWhere('ten_phu_tung', 'like', "%{$keyword}%")
-                  ->orWhere('mo_ta', 'like', "%{$keyword}%")
-                  ->orWhere('thong_so_ky_thuat', 'like', "%{$keyword}%")
-                  ->orWhereHas('thuongHieu', function($b) use ($keyword) {
-                      $b->where('name', 'like', "%{$keyword}%")
-                        ->orWhere('code', 'like', "%{$keyword}%");
-                  })
-                  ->orWhereHas('nhomPhuTung', function($n) use ($keyword, $translatedKw) {
-                      $n->where('ten_nhom', 'like', "%{$keyword}%")
-                        ->orWhere('ma_nhom', 'like', "%{$keyword}%");
-                      if ($translatedKw) {
-                          $n->orWhere('ten_nhom', 'like', "%{$translatedKw}%");
-                      }
-                  })
-                  ->orWhereHas('dongCoModels', function($m) use ($keyword, $cleanKw) {
-                      $m->where('ten_model', 'like', "%{$keyword}%")
-                        ->orWhere('ma_model', 'like', "%{$keyword}%")
-                        ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"]);
-                  })
-                  ->orWhereHas('soDoPhuTungs.model', function($m) use ($keyword, $cleanKw) {
-                      $m->where('ten_model', 'like', "%{$keyword}%")
-                        ->orWhere('ma_model', 'like', "%{$keyword}%")
-                        ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"]);
-                  })
-                  ->orWhereHas('soDoPhuTungs', function($sd) use ($keyword, $translatedKw) {
-                      $sd->where('ten_so_do', 'like', "%{$keyword}%");
-                      if ($translatedKw) {
-                          $sd->orWhere('ten_so_do', 'like', "%{$translatedKw}%");
-                      }
-                  })
-                  ->orWhereHas('maThayThes.phuTungMoi', function($sub) use ($keyword) {
-                      $sub->where('ma_phu_tung', 'like', "%{$keyword}%");
-                  })
-                  ->orWhereHas('thayTheChos.phuTungCu', function($sub) use ($keyword) {
-                      $sub->where('ma_phu_tung', 'like', "%{$keyword}%");
-                  });
-
-                if ($translatedKw) {
-                    $q->orWhere('ten_phu_tung', 'like', "%{$translatedKw}%")
-                      ->orWhere('mo_ta', 'like', "%{$translatedKw}%")
-                      ->orWhere('thong_so_ky_thuat', 'like', "%{$translatedKw}%");
-                }
-            });
-        }
-
-        if (!empty($thuongHieuId)) {
-            $query->where('thuong_hieu_id', $thuongHieuId);
-        }
-
-        if (!empty($nhomPhuTungId)) {
-            $query->where(function($q) use ($nhomPhuTungId) {
-                if (is_array($nhomPhuTungId)) {
-                    $q->whereIn('nhom_phu_tung_id', $nhomPhuTungId);
-                } else {
-                    $q->where('nhom_phu_tung_id', $nhomPhuTungId);
-                }
-                $q->orWhereHas('soDoPhuTungs', function($q2) use ($nhomPhuTungId) {
-                    if (is_array($nhomPhuTungId)) {
-                        $q2->whereIn('nhom_phu_tung_id', $nhomPhuTungId);
-                    } else {
-                        $q2->where('nhom_phu_tung_id', $nhomPhuTungId);
-                    }
-                });
-            });
-        }
-
-        if (!empty($dongCoModelId)) {
-            $query->where(function($q) use ($dongCoModelId) {
-                $q->whereHas('dongCoModels', function($q2) use ($dongCoModelId) {
-                    $q2->where('dong_co_models.id', $dongCoModelId);
-                })->orWhereHas('soDoPhuTungs', function($q3) use ($dongCoModelId) {
-                    $q3->where('may_thuy_model_id', $dongCoModelId)->where('trang_thai', 1);
-                });
-            });
-        }
-
-        if (!empty($namSx)) {
-            $query->where(function($q) use ($namSx) {
-                $q->whereHas('dongCoModels', function($q2) use ($namSx) {
-                    $q2->where('nam_san_xuat', $namSx);
-                })->orWhereHas('soDoPhuTungs', function($q3) use ($namSx) {
-                    $q3->whereHas('model', function($q4) use ($namSx) {
-                        $q4->where('nam_san_xuat', $namSx);
-                    });
-                });
-            });
-        }
-
-        if (!empty($loaiDongCoId)) {
-            $query->where(function($q) use ($loaiDongCoId) {
-                $q->whereHas('dongCoModels', function($q2) use ($loaiDongCoId) {
-                    $q2->where('loai_dong_co_id', $loaiDongCoId);
-                })->orWhereHas('soDoPhuTungs', function($q3) use ($loaiDongCoId) {
-                    $q3->whereHas('model', function($q4) use ($loaiDongCoId) {
-                        $q4->where('loai_dong_co_id', $loaiDongCoId);
-                    });
-                });
-            });
-        }
-
-        if (!empty($loaiNhip)) {
-            $query->where(function($q) use ($loaiNhip) {
-                $q->whereHas('dongCoModels', function($q2) use ($loaiNhip) {
-                    $this->applyLoaiNhipFilter($q2, $loaiNhip);
-                })->orWhereHas('soDoPhuTungs', function($q3) use ($loaiNhip) {
-                    $q3->whereHas('model', function($q4) use ($loaiNhip) {
-                        $this->applyLoaiNhipFilter($q4, $loaiNhip);
-                    });
-                });
-            });
-        }
-
-        if ($request->has('min_price') && $request->min_price != '') {
-            $query->where('gia_ban', '>=', (float)$request->min_price);
-        }
-        if ($request->has('max_price') && $request->max_price != '') {
-            $query->where('gia_ban', '<=', (float)$request->max_price);
+        $query = clone $baseQuery;
+        if ($keyword !== '') {
+            $this->applyStrictKeywordCondition($query, $keyword, fn ($q, $tok, $tr) => $this->applyPartTokenFilter($q, $tok, $tr));
         }
 
         $sort = $request->get('sort_by', 'newest');
@@ -657,11 +1025,60 @@ class TraCuuController extends Controller
         }
 
         $perPage = min(max((int) ($request->has('per_page') ? $request->per_page : 12), 1), 100);
-        $phuTungs = $query->paginate($perPage);
+        $phuTungs = (clone $query)->paginate($perPage);
+        $matchedPartIds = [];
+
+        // Fallback khi từ khóa dài có 1 từ lệch nhẹ (VD: model "300HP R V8 2B529482 & Up")
+        if ($keyword !== '' && $phuTungs->total() === 0) {
+            $relaxedBase = (clone $baseQuery)->with([
+                'thuongHieu',
+                'nhomPhuTung',
+                'dongCoModels',
+                'soDoPhuTungs.model',
+            ]);
+            $matchedPartIds = $this->findRelaxedMatchedIds(
+                $relaxedBase,
+                $keyword,
+                fn ($q, $tok, $tr) => $this->applyPartTokenFilter($q, $tok, $tr),
+                function ($p) {
+                    $modelsText = $p->dongCoModels->map(fn ($m) => $m->ma_model . ' ' . $m->ten_model)->implode(' ');
+                    $diagText = $p->soDoPhuTungs->map(fn ($d) => $d->ten_so_do . ' ' . ($d->model?->ma_model ?? '') . ' ' . ($d->model?->ten_model ?? ''))->implode(' ');
+                    return implode(' ', array_filter([
+                        $p->ma_phu_tung,
+                        $p->ten_phu_tung,
+                        $p->mo_ta,
+                        $p->thong_so_ky_thuat,
+                        $p->thuongHieu?->name,
+                        $p->thuongHieu?->code,
+                        $p->nhomPhuTung?->ten_nhom,
+                        $modelsText,
+                        $diagText,
+                    ]));
+                }
+            );
+
+            $fallbackQuery = clone $baseQuery;
+            if (!empty($matchedPartIds)) {
+                $fallbackQuery->whereIn('id', $matchedPartIds);
+            } else {
+                $fallbackQuery->whereRaw('1 = 0');
+            }
+            if ($sort === 'price_asc') {
+                $fallbackQuery->orderBy('gia_ban', 'asc');
+            } elseif ($sort === 'price_desc') {
+                $fallbackQuery->orderBy('gia_ban', 'desc');
+            } else {
+                $fallbackQuery->orderBy('id', 'desc');
+            }
+            $phuTungs = $fallbackQuery->paginate($perPage);
+        }
+
+        $facets = $this->buildSearchFacets($request, $baseQuery, $keyword, $matchedPartIds);
 
         return response()->json([
             'success' => true,
-            'data' => $phuTungs
+            'data' => $phuTungs,
+            'facets' => $facets,
         ]);
     }
 
