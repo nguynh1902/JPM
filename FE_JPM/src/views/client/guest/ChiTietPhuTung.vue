@@ -688,12 +688,12 @@ const diagramGroups = computed(() => {
         groups[name].models[modelName] = { name: modelName.trim(), years: new Set() };
       }
       
-      if (model.nam_san_xuat) {
-        groups[name].models[modelName].years.add(model.nam_san_xuat);
-      } else if (model.nam_bat_dau) {
-        const start = parseInt(model.nam_bat_dau);
-        const end = model.nam_ket_thuc ? parseInt(model.nam_ket_thuc) : new Date().getFullYear();
-        for (let y = start; y <= end; y++) {
+      const startRaw = model.nam_bat_dau ?? model.nam_san_xuat;
+      if (startRaw) {
+        const start = parseInt(startRaw);
+        const end = model.nam_ket_thuc ? parseInt(model.nam_ket_thuc) : start;
+        const safeEnd = end >= start ? Math.min(end, start + 80) : start;
+        for (let y = start; y <= safeEnd; y++) {
           groups[name].models[modelName].years.add(y);
         }
       } else {
@@ -884,11 +884,13 @@ const compatibleModels = computed(() => {
     if (sodo.model) {
       const m = sodo.model;
       if (!modelMap.has(m.id)) {
+        const start = m.nam_bat_dau ?? m.nam_san_xuat;
+        const end = m.nam_ket_thuc;
         modelMap.set(m.id, {
           id: m.id,
           name: m.ten_model || m.ma_model,
           brand: m.thuong_hieu?.name || 'Chưa rõ',
-          years: m.nam_san_xuat ? String(m.nam_san_xuat) : (m.nam_bat_dau ? `${m.nam_bat_dau} - ${m.nam_ket_thuc || 'Nay'}` : 'Tất cả năm')
+          years: start ? (end && Number(end) > Number(start) ? `${start} - ${end}` : String(start)) : 'Tất cả năm'
         });
       }
     }

@@ -74,10 +74,15 @@
                     </span>
 
                     <!-- Năm sản xuất -->
-                    <template v-if="may.dong_co_model?.nam_san_xuat || may.dong_co_model?.nam_bat_dau">
+                    <template v-if="may.dong_co_model?.nam_bat_dau || may.dong_co_model?.nam_san_xuat">
                       <span v-if="may.dong_co_model?.ma_luc" class="spec-divider">|</span>
                       <span class="spec-item">
-                        Năm {{ may.dong_co_model?.nam_san_xuat || may.dong_co_model?.nam_bat_dau }}
+                        Năm {{
+                          (may.dong_co_model?.nam_bat_dau || may.dong_co_model?.nam_san_xuat)
+                          + (may.dong_co_model?.nam_ket_thuc && Number(may.dong_co_model.nam_ket_thuc) > Number(may.dong_co_model?.nam_bat_dau || may.dong_co_model?.nam_san_xuat)
+                              ? ` - ${may.dong_co_model.nam_ket_thuc}`
+                              : '')
+                        }}
                       </span>
                     </template>
 
@@ -157,7 +162,9 @@ const goToDiagramLookup = (may) => {
   if (may?.dong_co_model?.thuong_hieu_id) query.brand = may.dong_co_model.thuong_hieu_id;
   if (may?.dong_co_model?.loai_dong_co_id) query.engineType = may.dong_co_model.loai_dong_co_id;
   if (may?.dong_co_model_id) query.model = may.dong_co_model_id;
-  if (may?.dong_co_model?.nam_san_xuat) query.year = may.dong_co_model.nam_san_xuat;
+  if (may?.dong_co_model?.nam_bat_dau || may?.dong_co_model?.nam_san_xuat) {
+    query.year = may.dong_co_model.nam_bat_dau || may.dong_co_model.nam_san_xuat;
+  }
   router.push({ path: "/tra-cuu", query });
 };
 

@@ -736,8 +736,16 @@ export default {
       if (m.loai_dong_co_id && String(selectedEngineType.value) !== String(m.loai_dong_co_id)) {
         selectedEngineType.value = m.loai_dong_co_id;
       }
-      if (m.nam_san_xuat && String(selectedYear.value) !== String(m.nam_san_xuat)) {
-        selectedYear.value = m.nam_san_xuat;
+      const startY = Number(m.nam_bat_dau ?? m.nam_san_xuat ?? 0);
+      const endY = m.nam_ket_thuc ? Number(m.nam_ket_thuc) : startY;
+      if (startY > 0) {
+        const curY = Number(selectedYear.value || 0);
+        const curInsideRange = curY >= startY && curY <= endY;
+        if (!curInsideRange && !m.nam_ket_thuc) {
+          selectedYear.value = startY;
+        } else if (selectedYear.value && !curInsideRange) {
+          selectedYear.value = startY;
+        }
       }
       setTimeout(() => { isSyncingFromModel = false; }, 0);
     });

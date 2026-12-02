@@ -41,6 +41,7 @@ it('returns clean operational dashboard metrics for marine parts workflow', func
                     'new_support_count',
                 ],
                 'revenue_chart' => ['categories', 'series'],
+                'distribution_chart' => ['series', 'labels', 'percentages', 'counts'],
                 'recent_activities',
                 'top_selling',
             ],
@@ -159,4 +160,11 @@ it('calculates grand total with shipping fee, deduplicates graduated quotes, mat
     $freshRes->assertOk();
     expect($freshRes->json('data.kpis.total_orders'))->toBe(4);
     expect((float) $freshRes->json('data.kpis.total_sales'))->toBe(3831750.0);
+
+    // Biểu đồ tròn khử trùng báo giá đã lên đơn (chỉ đếm YCBG mở YCBG-261202-NEW1 = 1)
+    expect($freshRes->json('data.distribution_chart.counts'))->toBe([
+        'completed' => 2,
+        'processing' => 2,
+        'quote' => 1,
+    ]);
 });

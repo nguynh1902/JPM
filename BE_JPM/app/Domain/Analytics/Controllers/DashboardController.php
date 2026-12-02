@@ -310,7 +310,7 @@ class DashboardController extends Controller
             $collectedData[] = round($cVal / 1000000, 2);
         }
 
-        // 6. PHÂN BỔ LUỒNG GIAO DỊCH (1 query groupBy cho DonHang)
+        // 6. PHÂN BỔ LUỒNG GIAO DỊCH (Khử trùng YCBG đã chuyển thành đơn hàng)
         $orderDist = DonHang::whereBetween('created_at', [$startDate, $endDate])
             ->where('trang_thai', '!=', 4)
             ->selectRaw('trang_thai, COUNT(*) as cnt')
@@ -319,7 +319,10 @@ class DashboardController extends Controller
 
         $completedOrderCount = (int) ($orderDist[3] ?? 0);
         $processingOrderCount = (int) (($orderDist[0] ?? 0) + ($orderDist[1] ?? 0) + ($orderDist[2] ?? 0));
-        $quoteCount = $totalQuotes;
+        $quoteCount = (int) $excludeGraduatedQuotes(
+            YeuCauBaoGia::whereBetween('created_at', [$startDate, $endDate])
+                ->where('trang_thai', '!=', 3)
+        )->count();
 
         $totalDist = $completedOrderCount + $processingOrderCount + $quoteCount;
         $distPercentages = [
@@ -421,6 +424,7 @@ class DashboardController extends Controller
                 'chi_tiet_don_hangs.ten_phu_tung',
                 'chi_tiet_don_hangs.model_may',
                 'chi_tiet_don_hangs.so_luong',
+                'chi_tiet_don_hangs.don_gia',
                 'chi_tiet_don_hangs.thanh_tien',
             ]);
 
@@ -434,12 +438,16 @@ class DashboardController extends Controller
                 $first = $group->first();
                 $code = trim((string) ($first->ma_phu_tung ?? ''));
                 $name = trim((string) ($first->ten_phu_tung ?? ''));
+                $revenue = $group->sum(function ($row) {
+                    $line = (float) ($row->thanh_tien ?? 0);
+                    return $line > 0 ? $line : ((int) ($row->so_luong ?? 0) * (float) ($row->don_gia ?? 0));
+                });
                 return [
                     'code' => $code !== '' ? $code : ('SP-' . ($first->id_san_pham ?? 0)),
                     'name' => $name !== '' ? $name : 'Phụ tùng',
                     'model_may' => (string) ($first->model_may ?? ''),
                     'qty_sold' => (int) $group->sum('so_luong'),
-                    'revenue' => (float) $group->sum('thanh_tien'),
+                    'revenue' => (float) $revenue,
                 ];
             })
             ->sortByDesc('qty_sold')

@@ -95,12 +95,7 @@
                 </div>
               </td>
               <td>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="fw-bold text-dark" style="font-size: 0.95rem;">{{ item.ma_san_pham || '---' }}</span>
-                  <span class="badge bg-label-secondary" style="font-size: 0.7rem;">
-                    {{ item.loai_san_pham === 'san_pham' ? 'Sản phẩm' : 'Phụ tùng' }}
-                  </span>
-                </div>
+                <span class="fw-bold text-dark d-block" style="font-size: 0.95rem;">{{ item.ma_san_pham || '---' }}</span>
                 <span class="text-primary fw-medium d-block text-wrap" style="font-size: 0.85rem; max-width: 360px;">
                   {{ item.ten_san_pham || '---' }}
                 </span>
@@ -461,6 +456,13 @@ export default {
   mounted() {
     this.ensureModalInstance();
   },
+  beforeUnmount() {
+    if (this.modalInstance) {
+      this.modalInstance.hide();
+      this.modalInstance.dispose?.();
+      this.modalInstance = null;
+    }
+  },
   methods: {
     ensureModalInstance() {
       if (!this.modalInstance && this.$refs.formModal && window.bootstrap?.Modal) {
@@ -526,6 +528,11 @@ export default {
     async saveData() {
       if (!this.formData.warehouse_id || (!this.isEditMode && !this.formData.product_key)) {
         this.toaster.error("Vui lòng chọn đầy đủ sản phẩm và kho chứa!");
+        return;
+      }
+
+      if (this.formData.so_luong_ton === '' || this.formData.so_luong_ton === null || this.formData.so_luong_ton === undefined) {
+        this.toaster.error("Vui lòng nhập số lượng tồn kho!");
         return;
       }
 

@@ -168,9 +168,9 @@
       </div>
     </div>
 
-    <!-- TẦNG 2: BIỂU ĐỒ DOANH THU & VIỆC CẦN LÀM NGAY -->
+    <!-- TẦNG 2: 2 BIỂU ĐỒ (1 CỘT DOANH THU + 1 TRÒN CƠ CẤU GIAO DỊCH) -->
     <div class="row g-3 mb-4">
-      <!-- Biểu đồ Doanh thu vs Tiền đã thu -->
+      <!-- Biểu đồ Cột: Doanh thu vs Tiền đã thu -->
       <div class="col-12 col-lg-8">
         <div class="card h-100">
           <div class="card-header border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -199,6 +199,126 @@
               :options="revenueChartOptions"
               :series="revenueSeries"
             />
+          </div>
+        </div>
+      </div>
+
+      <!-- Biểu đồ Tròn (Donut): Cơ cấu giao dịch trong kỳ -->
+      <div class="col-12 col-lg-4">
+        <div class="card h-100">
+          <div class="card-header border-bottom py-3">
+            <h5 class="mb-0 fw-bold text-dark">Cơ Cấu Giao Dịch ({{ activePeriodLabel }})</h5>
+            <small class="text-muted">Tỷ lệ đơn hoàn tất, đang xử lý &amp; báo giá chờ chốt</small>
+          </div>
+          <div class="card-body d-flex flex-column justify-content-between pt-3">
+            <div v-if="isPending" class="d-flex justify-content-center align-items-center my-auto" style="height: 220px;">
+              <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Đang tải...</span>
+              </div>
+            </div>
+            <div v-else-if="hasDonutData" class="my-auto text-center">
+              <apexchart
+                type="donut"
+                height="225"
+                :options="donutChartOptions"
+                :series="distributionChart.series"
+              />
+            </div>
+            <div v-else class="text-center py-4 my-auto text-muted">
+              <i class="bx bx-pie-chart-alt-2 fs-1 text-secondary d-block mb-2"></i>
+              <span class="small">Chưa có giao dịch phát sinh trong kỳ này.</span>
+            </div>
+
+            <div class="border-top pt-3 mt-2">
+              <div class="d-flex justify-content-between align-items-center mb-2 small">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="donut-legend-dot" style="background-color: #17a2b8;"></span>
+                  <span class="text-dark fw-medium">Đơn Hoàn Tất</span>
+                </div>
+                <div class="fw-bold text-dark">
+                  {{ distributionChart.counts?.completed || 0 }} đơn
+                  <span class="text-muted fw-normal">({{ distributionChart.percentages?.completed || 0 }}%)</span>
+                </div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-2 small">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="donut-legend-dot" style="background-color: #6fd3e4;"></span>
+                  <span class="text-dark fw-medium">Đơn Đang Xử Lý</span>
+                </div>
+                <div class="fw-bold text-dark">
+                  {{ distributionChart.counts?.processing || 0 }} đơn
+                  <span class="text-muted fw-normal">({{ distributionChart.percentages?.processing || 0 }}%)</span>
+                </div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center small">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="donut-legend-dot" style="background-color: #ffbe42;"></span>
+                  <span class="text-dark fw-medium">Yêu Cầu Báo Giá</span>
+                </div>
+                <div class="fw-bold text-dark">
+                  {{ distributionChart.counts?.quote || 0 }} phiếu
+                  <span class="text-muted fw-normal">({{ distributionChart.percentages?.quote || 0 }}%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TẦNG 3: GIAO DỊCH GẦN ĐÂY & CẦN XỬ LÝ NGAY -->
+    <div class="row g-3 mb-4">
+      <!-- Bảng 1: Báo giá & Đơn hàng gần đây -->
+      <div class="col-12 col-lg-8">
+        <div class="card h-100">
+          <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center">
+            <div>
+              <h5 class="mb-0 fw-bold text-dark">Báo Giá &amp; Đơn Hàng Gần Đây</h5>
+              <small class="text-muted">6 giao dịch mới nhất toàn hệ thống</small>
+            </div>
+            <router-link v-if="canViewOrders" to="/portal/don-hang" class="small fw-semibold text-primary text-decoration-none">
+              Xem tất cả <i class="bx bx-right-arrow-alt"></i>
+            </router-link>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Mã / Loại</th>
+                  <th>Khách hàng</th>
+                  <th class="text-end">Giá trị</th>
+                  <th class="text-end">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="!recentActivities.length">
+                  <td colspan="4" class="text-center py-4 text-muted">Chưa có giao dịch gần đây.</td>
+                </tr>
+                <tr
+                  v-for="item in recentActivities"
+                  :key="`${item.type}-${item.id}`"
+                  :class="{ 'cursor-pointer': canViewOrders }"
+                  @click="canViewOrders && goToOrders(item.tab_target || 'all')"
+                >
+                  <td>
+                    <div class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">{{ item.code }}</div>
+                    <span class="small fw-semibold" :class="item.type === 'quote' ? 'text-info' : 'text-warning'">
+                      {{ item.type_label }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="fw-medium text-dark text-truncate" style="max-width: 220px;">{{ item.customer_name }}</div>
+                    <div class="small text-muted">{{ item.customer_phone }} · {{ item.time_ago }}</div>
+                  </td>
+                  <td class="text-end fw-semibold text-dark text-nowrap">
+                    {{ item.amount > 0 ? formatCurrency(item.amount) : 'Chờ báo giá' }}
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <span class="badge" :class="item.status_class">{{ item.status_label }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -243,63 +363,10 @@
       </div>
     </div>
 
-    <!-- TẦNG 3: GIAO DỊCH GẦN ĐÂY & MẶT HÀNG BÁN CHẠY -->
+    <!-- TẦNG 4: PHỤ TÙNG BÁN CHẠY TRONG KỲ -->
     <div class="row g-3">
-      <!-- Bảng 1: Báo giá & Đơn hàng gần đây -->
-      <div class="col-12 col-lg-7">
-        <div class="card h-100">
-          <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 fw-bold text-dark">Báo Giá &amp; Đơn Hàng Gần Đây</h5>
-            <router-link v-if="canViewOrders" to="/portal/don-hang" class="small fw-semibold text-primary text-decoration-none">
-              Xem tất cả <i class="bx bx-right-arrow-alt"></i>
-            </router-link>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Mã / Loại</th>
-                  <th>Khách hàng</th>
-                  <th class="text-end">Giá trị</th>
-                  <th class="text-end">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="!recentActivities.length">
-                  <td colspan="4" class="text-center py-4 text-muted">Chưa có giao dịch gần đây.</td>
-                </tr>
-                <tr
-                  v-for="item in recentActivities"
-                  :key="`${item.type}-${item.id}`"
-                  :class="{ 'cursor-pointer': canViewOrders }"
-                  @click="canViewOrders && goToOrders(item.tab_target || 'all')"
-                >
-                  <td>
-                    <div class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">{{ item.code }}</div>
-                    <span class="small fw-semibold" :class="item.type === 'quote' ? 'text-info' : 'text-warning'">
-                      {{ item.type_label }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="fw-medium text-dark text-truncate" style="max-width: 190px;">{{ item.customer_name }}</div>
-                    <div class="small text-muted">{{ item.customer_phone }} · {{ item.time_ago }}</div>
-                  </td>
-                  <td class="text-end fw-semibold text-dark text-nowrap">
-                    {{ item.amount > 0 ? formatCurrency(item.amount) : 'Chờ báo giá' }}
-                  </td>
-                  <td class="text-end text-nowrap">
-                    <span class="badge" :class="item.status_class">{{ item.status_label }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bảng 2: Mặt hàng bán chạy trong kỳ -->
-      <div class="col-12 col-lg-5">
-        <div class="card h-100">
+      <div class="col-12">
+        <div class="card">
           <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold text-dark">Phụ Tùng Bán Chạy ({{ activePeriodLabel }})</h5>
             <router-link v-if="canViewParts" to="/portal/phu-tung" class="small fw-semibold text-primary text-decoration-none">
@@ -311,13 +378,14 @@
               <thead class="table-light">
                 <tr>
                   <th>Mã &amp; Tên mặt hàng</th>
+                  <th>Model máy</th>
                   <th class="text-center">SL bán</th>
                   <th class="text-end">Doanh số</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="!topSelling.length">
-                  <td colspan="3" class="text-center py-4 text-muted">
+                  <td colspan="4" class="text-center py-4 text-muted">
                     Chưa có đơn hàng phát sinh trong kỳ này.
                   </td>
                 </tr>
@@ -326,9 +394,11 @@
                   :key="`${item.code}-${idx}`"
                 >
                   <td>
-                    <div class="fw-bold text-primary font-monospace" style="font-size: 0.82rem;">{{ item.code }}</div>
-                    <div class="fw-medium text-dark text-truncate" style="max-width: 210px;" :title="item.name">{{ item.name }}</div>
-                    <div v-if="item.model_may" class="small text-muted text-truncate" style="max-width: 210px;">{{ item.model_may }}</div>
+                    <span class="fw-bold text-primary font-monospace me-2" style="font-size: 0.85rem;">{{ item.code }}</span>
+                    <span class="fw-medium text-dark">{{ item.name }}</span>
+                  </td>
+                  <td class="text-muted small">
+                    {{ item.model_may || '—' }}
                   </td>
                   <td class="text-center">
                     <span class="fw-bold text-primary">{{ item.qty_sold }}</span>
@@ -376,7 +446,7 @@ export default {
     const todayIso = new Date().toISOString().slice(0, 10);
     const monthStartIso = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
-    const selectedPeriod = ref('month');
+    const selectedPeriod = ref('last_30_days');
     const customStartDate = ref(monthStartIso);
     const customEndDate = ref(todayIso);
     let forceFreshNextFetch = false;
@@ -443,6 +513,16 @@ export default {
     const kpis = computed(() => data.value?.kpis || {});
     const recentActivities = computed(() => data.value?.recent_activities || []);
     const topSelling = computed(() => data.value?.top_selling || []);
+    const distributionChart = computed(() => data.value?.distribution_chart || {
+      series: [0, 0, 0],
+      labels: ['Đơn Hoàn Tất', 'Đơn Đang Xử Lý', 'Yêu Cầu Báo Giá'],
+      percentages: { completed: 0, processing: 0, quote: 0 },
+      counts: { completed: 0, processing: 0, quote: 0 },
+    });
+    const hasDonutData = computed(() => {
+      const s = distributionChart.value?.series;
+      return Array.isArray(s) && s.some((v) => Number(v) > 0);
+    });
 
     const collectionRate = computed(() => {
       const sales = Number(kpis.value.total_sales || 0);
@@ -491,6 +571,46 @@ export default {
       legend: { position: 'top', horizontalAlign: 'left' },
       tooltip: {
         y: { formatter: (val) => `${Number(val || 0).toLocaleString('vi-VN')} triệu đ` },
+      },
+    }));
+
+    const donutChartOptions = computed(() => ({
+      chart: {
+        type: 'donut',
+        fontFamily: 'inherit',
+      },
+      labels: distributionChart.value.labels || ['Đơn Hoàn Tất', 'Đơn Đang Xử Lý', 'Yêu Cầu Báo Giá'],
+      colors: ['#17a2b8', '#6fd3e4', '#ffbe42'],
+      legend: { show: false },
+      dataLabels: { enabled: false },
+      stroke: { width: 2, colors: ['#ffffff'] },
+      plotOptions: {
+        pie: {
+          donut: {
+            size: '70%',
+            labels: {
+              show: true,
+              name: { show: true, fontSize: '12px', color: '#64748b' },
+              value: {
+                show: true,
+                fontSize: '18px',
+                fontWeight: 700,
+                color: '#0f172a',
+                formatter: (val) => String(val || 0),
+              },
+              total: {
+                show: true,
+                label: 'Tổng GD',
+                fontSize: '12px',
+                color: '#64748b',
+                formatter: () => {
+                  const s = distributionChart.value?.series || [];
+                  return String(s.reduce((a, b) => a + Number(b || 0), 0));
+                },
+              },
+            },
+          },
+        },
       },
     }));
 
@@ -588,6 +708,9 @@ export default {
       collectionRate,
       recentActivities,
       topSelling,
+      distributionChart,
+      hasDonutData,
+      donutChartOptions,
       revenueSeries,
       revenueChartOptions,
       actionQueue,
@@ -617,6 +740,14 @@ export default {
   width: 9px;
   height: 9px;
   border-radius: 50%;
+}
+
+.donut-legend-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
 }
 
 .cursor-pointer {

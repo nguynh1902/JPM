@@ -33,10 +33,15 @@
               </template>
 
               <!-- Năm sản xuất -->
-              <template v-if="garageData.dong_co_model?.nam_san_xuat || garageData.dong_co_model?.nam_bat_dau">
+              <template v-if="garageData.dong_co_model?.nam_bat_dau || garageData.dong_co_model?.nam_san_xuat">
                 <span class="spec-divider">|</span>
                 <span class="spec-item">
-                  Năm {{ garageData.dong_co_model?.nam_san_xuat || garageData.dong_co_model?.nam_bat_dau || '' }}
+                  Năm {{
+                    (garageData.dong_co_model?.nam_bat_dau || garageData.dong_co_model?.nam_san_xuat)
+                    + (garageData.dong_co_model?.nam_ket_thuc && Number(garageData.dong_co_model.nam_ket_thuc) > Number(garageData.dong_co_model?.nam_bat_dau || garageData.dong_co_model?.nam_san_xuat)
+                        ? ` - ${garageData.dong_co_model.nam_ket_thuc}`
+                        : '')
+                  }}
                 </span>
               </template>
 
@@ -233,7 +238,7 @@ const lookupRoute = computed(() => {
   if (m?.thuong_hieu_id) query.brand = m.thuong_hieu_id;
   if (m?.loai_dong_co_id) query.engineType = m.loai_dong_co_id;
   if (garageData.value?.dong_co_model_id) query.model = garageData.value.dong_co_model_id;
-  if (m?.nam_san_xuat) query.year = m.nam_san_xuat;
+  if (m?.nam_bat_dau || m?.nam_san_xuat) query.year = m.nam_bat_dau || m.nam_san_xuat;
   return { path: '/tra-cuu', query };
 });
 

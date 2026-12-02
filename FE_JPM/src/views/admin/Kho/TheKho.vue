@@ -4,113 +4,122 @@
       <span class="text-muted fw-light">Quản Lý Kho /</span> Xuất / Nhập / Tồn
     </h4>
 
-    <div class="card">
-      <div class="card-header border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <ul class="nav nav-pills card-header-pills" role="tablist">
-          <li class="nav-item">
-            <button
-              type="button"
-              class="nav-link"
-              :class="{ active: activeTab === 'xnt' }"
-              @click="switchTab('xnt')"
-            >
-              <i class="bx bx-bar-chart-alt-2 me-1"></i> Tổng Hợp Xuất / Nhập / Tồn
-            </button>
-          </li>
-          <li class="nav-item">
-            <button
-              type="button"
-              class="nav-link"
-              :class="{ active: activeTab === 'ledger' }"
-              @click="switchTab('ledger')"
-            >
-              <i class="bx bx-history me-1"></i> Chi Tiết Thẻ Kho (Giao Dịch)
-            </button>
-          </li>
-        </ul>
+    <div class="nav-align-top mb-4">
+      <!-- SNEAT ADMIN STANDARD NAV PILLS (Đặt ngoài Card, đồng bộ DonHang.vue & CauHinhHeThong.vue) -->
+      <ul class="nav nav-pills mb-3 gap-2 flex-wrap pt-2" style="column-gap: 0.75rem !important;" role="tablist">
+        <li class="nav-item">
+          <button
+            type="button"
+            class="nav-link d-flex align-items-center"
+            :class="{ active: activeTab === 'xnt' }"
+            @click="switchTab('xnt')"
+            role="tab"
+          >
+            <span>Tổng Hợp Xuất / Nhập / Tồn</span>
+          </button>
+        </li>
+        <li class="nav-item">
+          <button
+            type="button"
+            class="nav-link d-flex align-items-center"
+            :class="{ active: activeTab === 'ledger' }"
+            @click="switchTab('ledger')"
+            role="tab"
+          >
+            <span>Chi Tiết Thẻ Kho (Giao Dịch)</span>
+          </button>
+        </li>
+      </ul>
 
-        <button class="btn btn-primary text-nowrap shadow-sm" :disabled="isLoading || isLoadingXnt" @click="exportExcel">
-          <i class="bx bx-export me-1"></i> Xuất Excel (CSV)
-        </button>
-      </div>
-
-      <!-- Bộ lọc dùng chung, truy vấn trực tiếp từ Server -->
-      <div class="card-body pt-3 pb-3 border-bottom">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <div class="flex-grow-1" style="min-width: 220px;">
-            <input
-              type="text"
-              class="form-control"
-              :placeholder="activeTab === 'xnt' ? 'Tìm mã hoặc tên sản phẩm / phụ tùng...' : 'Tìm mã SP, tên SP, mã tham chiếu (DH/PO/DC), ghi chú...'"
-              v-model="filters.keyword"
-            />
-          </div>
-          <div style="width: 190px; flex-shrink: 0;">
-            <v-select
-              v-model="filters.warehouse_id"
-              :options="[{ value: null, label: 'Tất cả Kho chứa' }, ...warehouseOptions]"
-              placeholder="Kho chứa"
-              :searchable="true"
-              :can-clear="false"
-            />
-          </div>
-          <div v-if="activeTab === 'ledger'" style="width: 185px; flex-shrink: 0;">
-            <v-select
-              v-model="filters.loai_giao_dich"
-              :options="[
-                { value: '', label: 'Tất cả loại giao dịch' },
-                { value: 'NHAP_KHO', label: 'Nhập Kho' },
-                { value: 'XUAT_KHO', label: 'Xuất Kho' },
-                { value: 'DIEU_CHINH', label: 'Điều Chỉnh' }
-              ]"
-              placeholder="Loại Giao Dịch"
-              :can-clear="false"
-            />
-          </div>
-          <div class="d-flex align-items-center gap-1 flex-shrink-0">
-            <input
-              type="date"
-              class="form-control px-2"
-              v-model="filters.tu_ngay"
-              title="Từ ngày"
-              style="width: 138px; font-size: 0.85rem;"
-            />
-            <span class="text-muted">-</span>
-            <input
-              type="date"
-              class="form-control px-2"
-              v-model="filters.den_ngay"
-              title="Đến ngày"
-              style="width: 138px; font-size: 0.85rem;"
-            />
-          </div>
-          <button class="btn btn-secondary text-nowrap flex-shrink-0" @click="resetFilters">
-            Đặt lại
+      <div class="card">
+        <div class="card-header border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h5 class="mb-0 fw-bold text-dark">
+            {{ activeTab === 'xnt' ? 'Báo Cáo Tổng Hợp Xuất / Nhập / Tồn' : 'Chi Tiết Thẻ Kho (Giao Dịch)' }}
+          </h5>
+          <button class="btn btn-primary text-nowrap shadow-sm" :disabled="isLoading || isLoadingXnt" @click="exportExcel">
+            <i class="bx bx-export me-1"></i> Xuất Excel (CSV)
           </button>
         </div>
 
-        <!-- Thanh tổng hợp nhanh của kỳ đang chọn -->
-        <div v-if="activeTab === 'xnt'" class="d-flex flex-wrap gap-2 mt-3">
-          <span class="badge bg-label-secondary px-3 py-2">
-            Tồn đầu kỳ: <strong>{{ xntTotals.ton_dau_ky.toLocaleString('vi-VN') }}</strong>
-          </span>
-          <span class="badge bg-label-success px-3 py-2">
-            Tổng nhập: <strong>+{{ xntTotals.nhap_trong_ky.toLocaleString('vi-VN') }}</strong>
-          </span>
-          <span class="badge bg-label-danger px-3 py-2">
-            Tổng xuất: <strong>-{{ xntTotals.xuat_trong_ky.toLocaleString('vi-VN') }}</strong>
-          </span>
-          <span v-if="xntTotals.dieu_chinh_trong_ky !== 0" class="badge bg-label-warning px-3 py-2">
-            Điều chỉnh: <strong>{{ formatSignedNumber(xntTotals.dieu_chinh_trong_ky) }}</strong>
-          </span>
-          <span class="badge bg-label-primary px-3 py-2">
-            Tồn cuối kỳ: <strong>{{ xntTotals.ton_cuoi_ky.toLocaleString('vi-VN') }}</strong>
-          </span>
-          <span v-if="xntTotals.so_luong_dang_giu > 0" class="badge bg-label-info px-3 py-2">
-            Đang giữ (Chờ PO): <strong>{{ xntTotals.so_luong_dang_giu.toLocaleString('vi-VN') }}</strong>
-          </span>
+        <!-- Bộ lọc dùng chung, truy vấn trực tiếp từ Server -->
+        <div class="card-body pt-3 pb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="flex-grow-1" style="min-width: 220px;">
+              <input
+                type="text"
+                class="form-control"
+                :placeholder="activeTab === 'xnt' ? 'Tìm mã hoặc tên sản phẩm / phụ tùng...' : 'Tìm mã SP, tên SP, mã tham chiếu (DH/PO/DC), ghi chú...'"
+                v-model="filters.keyword"
+              />
+            </div>
+            <div style="width: 190px; flex-shrink: 0;">
+              <v-select
+                v-model="filters.warehouse_id"
+                :options="[{ value: null, label: 'Tất cả Kho chứa' }, ...warehouseOptions]"
+                placeholder="Kho chứa"
+                :searchable="true"
+                :can-clear="false"
+              />
+            </div>
+            <div v-if="activeTab === 'ledger'" style="width: 185px; flex-shrink: 0;">
+              <v-select
+                v-model="filters.loai_giao_dich"
+                :options="[
+                  { value: '', label: 'Tất cả loại giao dịch' },
+                  { value: 'NHAP_KHO', label: 'Nhập Kho' },
+                  { value: 'XUAT_KHO', label: 'Xuất Kho' },
+                  { value: 'DIEU_CHINH', label: 'Điều Chỉnh' }
+                ]"
+                placeholder="Loại Giao Dịch"
+                :can-clear="false"
+              />
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+              <input
+                type="date"
+                class="form-control px-2"
+                v-model="filters.tu_ngay"
+                :max="filters.den_ngay || undefined"
+                title="Từ ngày"
+                style="width: 138px; font-size: 0.85rem;"
+              />
+              <span class="text-muted">-</span>
+              <input
+                type="date"
+                class="form-control px-2"
+                v-model="filters.den_ngay"
+                :min="filters.tu_ngay || undefined"
+                title="Đến ngày"
+                style="width: 138px; font-size: 0.85rem;"
+              />
+            </div>
+            <button class="btn btn-secondary text-nowrap flex-shrink-0" @click="resetFilters">
+              Đặt lại
+            </button>
+          </div>
+
+          <!-- Thanh tổng hợp nhanh của kỳ đang chọn -->
+          <div v-if="activeTab === 'xnt'" class="d-flex flex-wrap gap-2 mt-3">
+            <span class="badge bg-label-secondary px-3 py-2">
+              Tồn đầu kỳ: <strong>{{ xntTotals.ton_dau_ky.toLocaleString('vi-VN') }}</strong>
+            </span>
+            <span class="badge bg-label-success px-3 py-2">
+              Tổng nhập: <strong>+{{ xntTotals.nhap_trong_ky.toLocaleString('vi-VN') }}</strong>
+            </span>
+            <span class="badge bg-label-danger px-3 py-2">
+              Tổng xuất: <strong>-{{ xntTotals.xuat_trong_ky.toLocaleString('vi-VN') }}</strong>
+            </span>
+            <span v-if="xntTotals.dieu_chinh_trong_ky !== 0" class="badge bg-label-warning px-3 py-2">
+              Điều chỉnh: <strong>{{ formatSignedNumber(xntTotals.dieu_chinh_trong_ky) }}</strong>
+            </span>
+            <span class="badge bg-label-primary px-3 py-2">
+              Tồn cuối kỳ: <strong>{{ xntTotals.ton_cuoi_ky.toLocaleString('vi-VN') }}</strong>
+            </span>
+            <span v-if="xntTotals.so_luong_dang_giu > 0" class="badge bg-label-info px-3 py-2">
+              Đang giữ (Chờ PO): <strong>{{ xntTotals.so_luong_dang_giu.toLocaleString('vi-VN') }}</strong>
+            </span>
+          </div>
         </div>
-      </div>
 
       <!-- TAB 1: TỔNG HỢP XUẤT - NHẬP - TỒN THEO KỲ -->
       <div v-if="activeTab === 'xnt'">
@@ -147,12 +156,7 @@
               <tr v-for="(row, index) in xntRows" :key="row.key" v-else>
                 <td class="text-center"><strong>{{ index + 1 }}</strong></td>
                 <td>
-                  <div class="d-flex align-items-center gap-2">
-                    <span class="fw-bold text-dark" style="font-size: 0.92rem;">{{ row.ma_san_pham }}</span>
-                    <span class="badge bg-label-secondary" style="font-size: 0.68rem;">
-                      {{ row.loai_san_pham === 'san_pham' ? 'SP' : 'PT' }}
-                    </span>
-                  </div>
+                  <span class="fw-bold text-dark d-block" style="font-size: 0.92rem;">{{ row.ma_san_pham }}</span>
                   <span class="text-primary fw-medium d-block text-wrap" style="font-size: 0.84rem; max-width: 320px;">
                     {{ row.ten_san_pham }}
                   </span>
@@ -323,6 +327,7 @@
           </div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 </template>

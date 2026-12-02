@@ -983,9 +983,15 @@ export default {
             filters.loai_nhip = matchedOpt ? matchedOpt.value : String(matchedModel.loai_nhip);
             autoSynced.loai_nhip = false;
           }
-          if (matchedModel.nam_san_xuat) {
-            filters.nam_sx = Number(matchedModel.nam_san_xuat);
-            autoSynced.nam_sx = false;
+          const startY = Number(matchedModel.nam_bat_dau ?? matchedModel.nam_san_xuat ?? 0);
+          const endY = matchedModel.nam_ket_thuc ? Number(matchedModel.nam_ket_thuc) : startY;
+          if (startY > 0) {
+            const curY = Number(filters.nam_sx || 0);
+            const isInsideRange = curY >= startY && curY <= endY;
+            if ((!filters.nam_sx && !matchedModel.nam_ket_thuc) || (filters.nam_sx && !isInsideRange)) {
+              filters.nam_sx = startY;
+              autoSynced.nam_sx = false;
+            }
           }
         }
       }
@@ -1093,7 +1099,7 @@ export default {
     const goToDiagram = (diag) => {
       const diagBrandId = diag.model?.thuong_hieu_id || filters.thuong_hieu_id;
       const diagLoaiId = diag.model?.loai_dong_co_id || filters.loai_dong_co_id;
-      const diagNam = diag.model?.nam_san_xuat || filters.nam_sx;
+      const diagNam = diag.model?.nam_bat_dau || diag.model?.nam_san_xuat || filters.nam_sx;
 
       const brand = brands.value?.find(b => b.id === diagBrandId);
       const engineType = engineTypes.value?.find(e => e.id === diagLoaiId);

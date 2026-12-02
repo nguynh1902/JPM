@@ -235,7 +235,7 @@ class TraCuuController extends Controller
                 $this->applyLoaiNhipFilter($q, $request->loai_nhip);
             }
             if ($request->filled('nam_sx')) {
-                $q->where('nam_san_xuat', $request->nam_sx);
+                $q->whereYearMatches((int) $request->nam_sx);
             }
             if ($request->filled('dong_co_model_id')) {
                 $q->where('id', $request->dong_co_model_id);
@@ -283,13 +283,13 @@ class TraCuuController extends Controller
         }
 
         if ($request->filled('nam_sx')) {
-            $namSx = $request->nam_sx;
+            $namSx = (int) $request->nam_sx;
             $query->where(function ($q) use ($namSx) {
                 $q->whereHas('dongCoModels', function ($q2) use ($namSx) {
-                    $q2->where('nam_san_xuat', $namSx);
+                    $q2->whereYearMatches($namSx);
                 })->orWhereHas('soDoPhuTungs', function ($q3) use ($namSx) {
                     $q3->whereHas('model', function ($q4) use ($namSx) {
-                        $q4->where('nam_san_xuat', $namSx);
+                        $q4->whereYearMatches($namSx);
                     });
                 });
             });
@@ -519,15 +519,17 @@ class TraCuuController extends Controller
         // Bóc tách danh sách Loại động cơ duy nhất từ các models này
         $loaiDongCos = $models->pluck('loaiDongCo')->unique('id')->filter()->values();
         
-        // Tính khoảng năm
-        $years = $models->pluck('nam_san_xuat')->filter()->unique()->sortDesc()->values()->toArray();
+        // Tính khoảng năm (bao phủ cả model đơn năm lẫn dải Từ năm - Đến năm)
+        $years = $models->flatMap(fn ($m) => $m->covered_years)->unique()->sortDesc()->values()->toArray();
 
         // Tạo mảng models tối giản để trả về Frontend
         $mappedModels = $models->map(function($m) {
             return [
                 'id' => $m->id,
                 'hp' => $m->ma_luc,
-                'year' => $m->nam_san_xuat,
+                'year' => $m->year_label,
+                'nam_bat_dau' => $m->nam_bat_dau ?? $m->nam_san_xuat,
+                'nam_ket_thuc' => $m->nam_ket_thuc,
                 'code' => $m->ma_model,
                 'name' => $m->ten_model,
                 'stroke' => $m->loai_nhip,
@@ -599,7 +601,7 @@ class TraCuuController extends Controller
                                         }
                                     }
                                     if ($namSx) {
-                                        $q2->where('nam_san_xuat', $namSx);
+                                        $q2->whereYearMatches((int) $namSx);
                                     }
                                 });
 
@@ -616,7 +618,7 @@ class TraCuuController extends Controller
                                             }
                                         }
                                         if ($namSx) {
-                                            $q5->where('nam_san_xuat', $namSx);
+                                            $q5->whereYearMatches((int) $namSx);
                                         }
                                     });
                                 });
@@ -638,7 +640,7 @@ class TraCuuController extends Controller
                                 }
                             }
                             if ($namSx) {
-                                $mQ->where('nam_san_xuat', $namSx);
+                                $mQ->whereYearMatches((int) $namSx);
                             }
                         });
                     });
@@ -697,7 +699,7 @@ class TraCuuController extends Controller
                 $query->where('loai_dong_co_id', $loaiDongCoId);
             }
             if ($namSx) {
-                $query->where('nam_san_xuat', $namSx);
+                $query->whereYearMatches((int) $namSx);
             }
             if ($loaiNhip !== null) {
                 $this->applyLoaiNhipFilter($query, $loaiNhip);
@@ -737,7 +739,8 @@ class TraCuuController extends Controller
                 $this->applyLoaiNhipFilter($query, $loaiNhip);
             }
 
-            return $query->select('nam_san_xuat')->whereNotNull('nam_san_xuat')->distinct()->orderBy('nam_san_xuat', 'desc')->pluck('nam_san_xuat')->toArray();
+            $modelYears = $query->select('nam_bat_dau', 'nam_ket_thuc', 'nam_san_xuat')->get();
+            return $modelYears->flatMap(fn ($m) => $m->covered_years)->unique()->sortDesc()->values()->toArray();
         });
 
         return response()->json([
@@ -844,10 +847,10 @@ class TraCuuController extends Controller
         // 1. Lấy model & nhóm phụ tùng từ các phụ tùng khớp
         $partsForFacetsQuery = (clone $partBaseQuery)->with([
             'nhomPhuTung:id,ten_nhom',
-            'dongCoModels:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+            'dongCoModels:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,nam_bat_dau,nam_ket_thuc,ma_model,ten_model',
             'soDoPhuTungs:id,may_thuy_model_id,nhom_phu_tung_id',
             'soDoPhuTungs.nhomPhuTung:id,ten_nhom',
-            'soDoPhuTungs.model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+            'soDoPhuTungs.model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,nam_bat_dau,nam_ket_thuc,ma_model,ten_model',
         ]);
         if (!empty($matchedPartIds)) {
             $partsForFacetsQuery->whereIn('id', $matchedPartIds);
@@ -885,7 +888,7 @@ class TraCuuController extends Controller
         // 2. Bổ sung từ sơ đồ khớp (kể cả khi user tìm model hoặc nhóm chưa có nhiều phụ tùng)
         $diagQuery = SoDoPhuTung::with([
             'nhomPhuTung:id,ten_nhom',
-            'model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,ma_model,ten_model',
+            'model:id,thuong_hieu_id,loai_dong_co_id,loai_nhip,nam_san_xuat,nam_bat_dau,nam_ket_thuc,ma_model,ten_model',
             'model.thuongHieu:id,name,code',
         ])->where('trang_thai', 1);
         $this->applyDiagramRequestFilters($diagQuery, $request);
@@ -946,7 +949,7 @@ class TraCuuController extends Controller
                 $this->applyLoaiNhipFilter($modelBase, $request->loai_nhip);
             }
             if ($request->filled('nam_sx')) {
-                $modelBase->where('nam_san_xuat', $request->nam_sx);
+                $modelBase->whereYearMatches((int) $request->nam_sx);
             }
             if ($request->filled('dong_co_model_id')) {
                 $modelBase->where('id', $request->dong_co_model_id);
@@ -985,8 +988,8 @@ class TraCuuController extends Controller
             if ($m->loai_nhip !== null && trim((string) $m->loai_nhip) !== '') {
                 $strokes[trim((string) $m->loai_nhip)] = trim((string) $m->loai_nhip);
             }
-            if ($m->nam_san_xuat) {
-                $years[(int) $m->nam_san_xuat] = (int) $m->nam_san_xuat;
+            foreach ($m->covered_years as $y) {
+                $years[$y] = $y;
             }
         }
 
@@ -1203,7 +1206,7 @@ class TraCuuController extends Controller
                     'code' => $exactModel->ma_model,
                     'url' => '/so-do/' . $exactModel->ma_model,
                     'brand' => $exactModel->thuongHieu?->name,
-                    'year' => $exactModel->nam_san_xuat
+                    'year' => $exactModel->year_label
                 ];
             }
         }
@@ -1223,7 +1226,7 @@ class TraCuuController extends Controller
                     'code' => $m->ma_model,
                     'name' => $m->ten_model,
                     'hp' => $m->ma_luc,
-                    'year' => $m->nam_san_xuat,
+                    'year' => $m->year_label,
                     'brand' => $m->thuongHieu?->name,
                     'brand_code' => $m->thuongHieu?->code,
                     'url' => '/so-do/' . $m->ma_model

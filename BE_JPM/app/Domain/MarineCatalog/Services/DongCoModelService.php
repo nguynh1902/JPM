@@ -13,6 +13,7 @@ class DongCoModelService
     private function clearPublicCache()
     {
         Cache::forget('public_dong_co_models');
+        CatalogCacheService::bumpVersion();
     }
 
     public function getAll(array $filters = [], ?int $perPage = null)
@@ -36,7 +37,7 @@ class DongCoModelService
         }
 
         if (!empty($filters['nam_san_xuat'])) {
-            $query->where('nam_san_xuat', $filters['nam_san_xuat']);
+            $query->whereYearMatches((int) $filters['nam_san_xuat']);
         }
 
         $query->orderBy('id', 'desc');

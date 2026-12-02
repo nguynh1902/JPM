@@ -101,7 +101,7 @@
               <td><span class="fw-bold text-dark">{{ getBrandName(item.thuong_hieu_id) }}</span></td>
               <td><span class="fw-semibold text-secondary">{{ getTypeName(item.loai_dong_co_id) }}</span></td>
               <td class="text-center">
-                <span class="fw-bold text-dark">{{ item.nam_san_xuat || '-' }}</span>
+                <span class="fw-bold text-dark">{{ formatModelYear(item) }}</span>
               </td>
               <td class="text-center">
                 <span class="fw-semibold text-secondary" v-if="item.ma_luc">{{ item.ma_luc }} HP</span>
@@ -195,13 +195,36 @@
                 </div>
 
                 <div class="row">
-                  <div class="col-md-4 mb-3">
-                    <label for="nam_san_xuat" class="form-label fw-medium text-dark">Năm Sản Xuất <span class="text-danger">*</span></label>
-                    <input type="number" id="nam_san_xuat" class="form-control" placeholder="YYYY" v-model="formData.nam_san_xuat" min="1900" max="2100"/>
+                  <div class="col-md-3 col-6 mb-3">
+                    <label for="nam_bat_dau" class="form-label fw-medium text-dark">Từ Năm SX</label>
+                    <input
+                      type="number"
+                      id="nam_bat_dau"
+                      class="form-control"
+                      placeholder="VD: 2018"
+                      v-model="formData.nam_bat_dau"
+                      min="1950"
+                      :max="formData.nam_ket_thuc || 2100"
+                      step="1"
+                    />
                   </div>
-                  
-                  <div class="col-md-4 mb-3">
-                    <label for="ma_luc" class="form-label fw-medium text-dark">Mã Lực (HP) <span class="text-danger">*</span></label>
+
+                  <div class="col-md-3 col-6 mb-3">
+                    <label for="nam_ket_thuc" class="form-label fw-medium text-dark">Đến Năm</label>
+                    <input
+                      type="number"
+                      id="nam_ket_thuc"
+                      class="form-control"
+                      placeholder="Bỏ trống = 1 năm"
+                      v-model="formData.nam_ket_thuc"
+                      :min="formData.nam_bat_dau || 1950"
+                      max="2100"
+                      step="1"
+                    />
+                  </div>
+
+                  <div class="col-md-3 col-6 mb-3">
+                    <label for="ma_luc" class="form-label fw-medium text-dark">Mã Lực (HP)</label>
                     <input
                       type="number"
                       id="ma_luc"
@@ -212,16 +235,22 @@
                       step="1"
                     />
                   </div>
-                  
-                  <div class="col-md-4 mb-3">
-                    <label for="loai_nhip" class="form-label fw-medium text-dark">Thì <span class="text-danger">*</span></label>
-                      <v-select
-                        v-model="formData.loai_nhip"
-                        :options="[{value: '2 Thì', label: '2 Thì'}, {value: '4 Thì', label: '4 Thì'}]"
-                        :searchable="true"
-                        :create-option="true"
-                        placeholder="Chọn/Gõ..."
-                      />
+
+                  <div class="col-md-3 col-6 mb-3">
+                    <label for="loai_nhip" class="form-label fw-medium text-dark">Thì</label>
+                    <v-select
+                      v-model="formData.loai_nhip"
+                      :options="[{value: '2 Thì', label: '2 Thì'}, {value: '4 Thì', label: '4 Thì'}]"
+                      :searchable="true"
+                      :create-option="true"
+                      placeholder="Chọn/Gõ..."
+                    />
+                  </div>
+
+                  <div class="col-12 mt-n2 mb-3">
+                    <small class="text-muted">
+                      <i class="bx bx-info-circle"></i> Chỉ nhập <b>Từ Năm SX</b> nếu máy sản xuất đúng năm đó; nhập thêm <b>Đến Năm</b> nếu máy sản xuất trong khoảng thời gian (VD: 2018 - 2022).
+                    </small>
                   </div>
                 </div>
 
@@ -357,6 +386,8 @@ export default {
         ma_model: "",
         ten_model: "",
         nam_san_xuat: null,
+        nam_bat_dau: null,
+        nam_ket_thuc: null,
         ma_luc: "",
         loai_nhip: null,
         trang_thai: 1
@@ -393,9 +424,18 @@ export default {
         .map(t => ({ value: t.id, label: t.ten_loai_dong_co }));
     },
     yearOptions() {
-      const activeModels = (this.models || []);
-      const startYears = activeModels.map(m => m.nam_san_xuat).filter(y => y);
-      const uniqueYears = [...new Set(startYears)].sort((a, b) => b - a);
+      const yearSet = new Set();
+      (this.models || []).forEach(m => {
+        const start = Number(m.nam_bat_dau ?? m.nam_san_xuat);
+        const end = m.nam_ket_thuc ? Number(m.nam_ket_thuc) : start;
+        if (Number.isInteger(start) && start > 0) {
+          const safeEnd = Number.isInteger(end) && end >= start ? Math.min(end, start + 80) : start;
+          for (let y = start; y <= safeEnd; y++) {
+            yearSet.add(y);
+          }
+        }
+      });
+      const uniqueYears = [...yearSet].sort((a, b) => b - a);
       return uniqueYears.map(y => ({ value: y, label: String(y) }));
     },
     horsepowerOptions() {
@@ -423,7 +463,10 @@ export default {
           match = match && m.loai_dong_co_id === this.filters.loai_dong_co_id;
         }
         if (this.filters.year) {
-          match = match && m.nam_san_xuat === this.filters.year;
+          const targetYear = Number(this.filters.year);
+          const start = Number(m.nam_bat_dau ?? m.nam_san_xuat ?? 0);
+          const end = m.nam_ket_thuc ? Number(m.nam_ket_thuc) : start;
+          match = match && start > 0 && targetYear >= start && targetYear <= end;
         }
         if (this.filters.ma_luc) {
           match = match && String(m.ma_luc) === String(this.filters.ma_luc);
@@ -471,6 +514,16 @@ export default {
       const type = (this.equipmentTypes || []).find(t => t.id === id);
       return type ? type.ten_loai_dong_co : '-';
     },
+    formatModelYear(item) {
+      if (!item) return '-';
+      const start = item.nam_bat_dau ?? item.nam_san_xuat;
+      const end = item.nam_ket_thuc;
+      if (!start) return '-';
+      if (end && Number(end) > Number(start)) {
+        return `${start} - ${end}`;
+      }
+      return String(start);
+    },
     resetForm() {
       this.isEditMode = false;
       this.formData = {
@@ -480,6 +533,8 @@ export default {
         ma_model: "",
         ten_model: "",
         nam_san_xuat: null,
+        nam_bat_dau: null,
+        nam_ket_thuc: null,
         ma_luc: "",
         loai_nhip: null,
         trang_thai: 1
@@ -490,7 +545,11 @@ export default {
     },
     async openEditModal(item) {
       this.isEditMode = true;
-      this.formData = { ...item };
+      this.formData = {
+        ...item,
+        nam_bat_dau: item.nam_bat_dau ?? item.nam_san_xuat ?? null,
+        nam_ket_thuc: item.nam_ket_thuc ?? null,
+      };
     },
     async saveData() {
       if (!this.formData.ma_model || !this.formData.ten_model || !this.formData.thuong_hieu_id || !this.formData.loai_dong_co_id) {
@@ -498,15 +557,43 @@ export default {
         return;
       }
 
+      const rawStart = this.formData.nam_bat_dau;
+      const rawEnd = this.formData.nam_ket_thuc;
+      const startYear = (rawStart === "" || rawStart === null || rawStart === undefined) ? null : Number(rawStart);
+      let endYear = (rawEnd === "" || rawEnd === null || rawEnd === undefined) ? null : Number(rawEnd);
+
+      if (startYear !== null && (!Number.isInteger(startYear) || startYear < 1950 || startYear > 2100)) {
+        this.toaster.error("Từ Năm SX phải là số nguyên từ 1950 đến 2100!");
+        return;
+      }
+      if (endYear !== null && (!Number.isInteger(endYear) || endYear < 1950 || endYear > 2100)) {
+        this.toaster.error("Đến Năm phải là số nguyên từ 1950 đến 2100!");
+        return;
+      }
+      if (endYear !== null && startYear === null) {
+        this.toaster.error("Vui lòng nhập Từ Năm SX trước khi nhập Đến Năm!");
+        return;
+      }
+      if (startYear !== null && endYear !== null && endYear < startYear) {
+        this.toaster.error("Đến Năm không được nhỏ hơn Từ Năm SX!");
+        return;
+      }
+      if (startYear !== null && endYear !== null && endYear === startYear) {
+        endYear = null;
+      }
+
       this.isSubmitting = true;
       try {
         const payload = {
           ...this.formData,
-          nam_san_xuat: this.formData.nam_san_xuat === "" ? null : this.formData.nam_san_xuat,
+          nam_bat_dau: startYear,
+          nam_ket_thuc: endYear,
+          nam_san_xuat: startYear,
           ma_luc: this.formData.ma_luc === "" ? null : this.formData.ma_luc,
         };
         delete payload.hinh_anh;
         delete payload.hinh_anh_url;
+        delete payload.nam_hien_thi;
         
         if (this.isEditMode) {
           await this.saveMutation.mutateAsync({ id: this.formData.id, payload });

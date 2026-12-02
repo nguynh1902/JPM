@@ -200,3 +200,76 @@ it('serves fresh diagram image immediately with no-cache browser headers after c
         ->assertHeader('X-Cache', 'MISS')
         ->assertJsonPath('data.diagrams.0.hinh_anh', 'uploads/so_dos/new.webp');
 });
+
+it('supports single-year models and start-to-end year range models across public lookup endpoints', function () {
+    // Model 2010 - 2015 (range)
+    $rangeModel = DongCoModel::create([
+        'thuong_hieu_id' => $this->mercury->id,
+        'loai_dong_co_id' => $this->outboard->id,
+        'ma_model' => 'MERC-RANGE-10-15',
+        'ten_model' => 'Mercury 150HP (2010-2015)',
+        'nam_bat_dau' => 2010,
+        'nam_ket_thuc' => 2015,
+        'ma_luc' => 150,
+        'loai_nhip' => '4 Thì',
+        'trang_thai' => 1,
+    ]);
+
+    $rangeDiagram = SoDoPhuTung::create([
+        'may_thuy_model_id' => $rangeModel->id,
+        'nhom_phu_tung_id' => $this->groupAccent->id,
+        'ten_so_do' => 'Fuel Pump Assembly',
+        'thu_tu' => 2,
+        'trang_thai' => 1,
+    ]);
+
+    $rangePart = PhuTung::create([
+        'thuong_hieu_id' => $this->mercury->id,
+        'nhom_phu_tung_id' => $this->groupAccent->id,
+        'ma_phu_tung' => '8M0999001',
+        'ten_phu_tung' => 'Fuel Filter 150HP',
+        'gia_ban' => 250000,
+        'is_gia_lien_he' => false,
+        'trang_thai' => 1,
+    ]);
+
+    ChiTietSoDo::create([
+        'so_do_phu_tung_id' => $rangeDiagram->id,
+        'phu_tung_id' => $rangePart->id,
+        'ref_number' => '1',
+        'qty' => 1,
+    ]);
+
+    // Model 2022 (single year: nam_ket_thuc = null -> chi khop 2022, khong khop 2023)
+    $yearsRes = $this->getJson('/api/public/nam-san-xuat?thuong_hieu_id=' . $this->mercury->id);
+    $yearsRes->assertOk();
+    $yearsList = $yearsRes->json('data');
+    expect($yearsList)->toContain(2022, 2015, 2013, 2010);
+    expect($yearsList)->not->toContain(2023);
+
+    // Chon nam 2013 nam trong khoang 2010 - 2015 -> tim thay dung rangeModel, khong dinh model300 (2022)
+    $this->getJson('/api/public/dong-co-model?thuong_hieu_id=' . $this->mercury->id . '&nam_sx=2013')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $rangeModel->id);
+
+    $this->getJson('/api/public/tra-cuu-so-do?nam_sx=2013')
+        ->assertOk()
+        ->assertJsonPath('data.total', 1)
+        ->assertJsonPath('data.data.0.id', $rangeDiagram->id);
+
+    $this->getJson('/api/public/tra-cuu?nam_sx=2013')
+        ->assertOk()
+        ->assertJsonPath('data.total', 1)
+        ->assertJsonPath('data.data.0.ma_phu_tung', '8M0999001');
+
+    // Nam 2023 -> khong khop model nao (vi model300 chi la 2022 don le, khong keo dai toi hien tai)
+    $this->getJson('/api/public/dong-co-model?thuong_hieu_id=' . $this->mercury->id . '&nam_sx=2023')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    // Quick search & Thuong hieu detail hien thi "2010 - 2015"
+    $this->getJson('/api/public/quick-search?q=MERC-RANGE-10-15')
+        ->assertOk()
+        ->assertJsonPath('data.exact_match.year', '2010 - 2015');
+});

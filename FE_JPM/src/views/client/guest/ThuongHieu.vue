@@ -205,7 +205,7 @@
                         <td class="th-stt text-center text-muted fw-medium">{{ index + 1 }}</td>
                         <td class="th-model text-start">
                           <router-link
-                            :to="(model.loai && model.year) ? `/thuong-hieu/${brandRoute}/${model.loai}/${model.year}/${model.code}/so-do` : `/so-do/${model.code}`"
+                            :to="(model.loai && (selectedNam || model.nam_bat_dau || model.year)) ? `/thuong-hieu/${brandRoute}/${model.loai}/${selectedNam || model.nam_bat_dau || model.year}/${model.code}/so-do` : `/so-do/${model.code}`"
                             class="model-name-link text-decoration-none"
                             title="Xem sơ đồ phụ tùng rã máy"
                           >
@@ -244,7 +244,7 @@
                             </button>
 
                             <router-link
-                              :to="(model.loai && model.year) ? `/thuong-hieu/${brandRoute}/${model.loai}/${model.year}/${model.code}/so-do` : `/so-do/${model.code}`"
+                              :to="(model.loai && (selectedNam || model.nam_bat_dau || model.year)) ? `/thuong-hieu/${brandRoute}/${model.loai}/${selectedNam || model.nam_bat_dau || model.year}/${model.code}/so-do` : `/so-do/${model.code}`"
                               class="btn btn-view-diagram"
                               title="Xem sơ đồ phụ tùng rã máy"
                             >
@@ -460,7 +460,12 @@ const filteredModels = computed(() => {
   
   return modelsList.value.filter(m => {
     const matchLoai = selectedLoai.value ? m.loai === selectedLoai.value : true;
-    const matchNam  = selectedNam.value  ? m.year === Number(selectedNam.value)  : true;
+    const matchNam = selectedNam.value ? (() => {
+      const targetYear = Number(selectedNam.value);
+      const start = Number(m.nam_bat_dau || m.year || 0);
+      const end = m.nam_ket_thuc ? Number(m.nam_ket_thuc) : start;
+      return start > 0 && targetYear >= start && targetYear <= end;
+    })() : true;
     const matchHp   = selectedHp.value   ? m.hp   === Number(selectedHp.value)   : true;
     const matchStroke = selectedStroke.value ? m.stroke === selectedStroke.value : true;
     const matchCode = searchCode.value

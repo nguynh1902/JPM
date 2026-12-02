@@ -139,3 +139,73 @@ it('can paginate yeu cau bao gia with meta', function () {
              ])
              ->assertJsonPath('meta.total', 3);
 });
+
+it('validates and persists dong co model start and end production years properly', function () {
+    $th = ThuongHieu::create(['code' => 'SUZ', 'name' => 'Suzuki Marine', 'status' => 1]);
+    $ldc = LoaiDongCo::create(['ma_loai_dong_co' => 'OB-SUZ', 'ten_loai_dong_co' => 'Outboard', 'trang_thai' => 1]);
+
+    // Reject nam_ket_thuc without nam_bat_dau
+    $this->actingAs($this->user)->postJson('/api/admin/dong-co-model', [
+        'thuong_hieu_id' => $th->id,
+        'loai_dong_co_id' => $ldc->id,
+        'ma_model' => 'DF150-ERR1',
+        'ten_model' => 'Suzuki DF150 Error 1',
+        'nam_bat_dau' => null,
+        'nam_ket_thuc' => 2020,
+        'trang_thai' => 1,
+    ])->assertStatus(422);
+
+    // Reject nam_ket_thuc < nam_bat_dau
+    $this->actingAs($this->user)->postJson('/api/admin/dong-co-model', [
+        'thuong_hieu_id' => $th->id,
+        'loai_dong_co_id' => $ldc->id,
+        'ma_model' => 'DF150-ERR2',
+        'ten_model' => 'Suzuki DF150 Error 2',
+        'nam_bat_dau' => 2022,
+        'nam_ket_thuc' => 2018,
+        'trang_thai' => 1,
+    ])->assertStatus(422);
+
+    // Valid range 2016 - 2020 + equal-year normalization check
+    $res = $this->actingAs($this->user)->postJson('/api/admin/dong-co-model', [
+        'thuong_hieu_id' => $th->id,
+        'loai_dong_co_id' => $ldc->id,
+        'ma_model' => 'DF150-RANGE',
+        'ten_model' => 'Suzuki DF150 Range',
+        'nam_bat_dau' => 2016,
+        'nam_ket_thuc' => 2020,
+        'ma_luc' => 150,
+        'trang_thai' => 1,
+    ]);
+    $res->assertStatus(201)
+        ->assertJsonPath('data.nam_bat_dau', 2016)
+        ->assertJsonPath('data.nam_ket_thuc', 2020)
+        ->assertJsonPath('data.nam_hien_thi', '2016 - 2020');
+
+    $id = $res->json('data.id');
+
+    // Filter admin list by year 2018 inside [2016..2020]
+    $this->actingAs($this->user)->getJson('/api/admin/dong-co-model?nam_san_xuat=2018')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $id);
+
+    // Clear nam_ket_thuc -> single year 2016
+    $this->actingAs($this->user)->putJson("/api/admin/dong-co-model/{$id}", [
+        'thuong_hieu_id' => $th->id,
+        'loai_dong_co_id' => $ldc->id,
+        'ma_model' => 'DF150-RANGE',
+        'ten_model' => 'Suzuki DF150 Range',
+        'nam_bat_dau' => 2016,
+        'nam_ket_thuc' => null,
+        'ma_luc' => 150,
+        'trang_thai' => 1,
+    ])->assertOk()
+        ->assertJsonPath('data.nam_bat_dau', 2016)
+        ->assertJsonPath('data.nam_ket_thuc', null)
+        ->assertJsonPath('data.nam_hien_thi', '2016');
+
+    $this->actingAs($this->user)->getJson('/api/admin/dong-co-model?nam_san_xuat=2018')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+});
