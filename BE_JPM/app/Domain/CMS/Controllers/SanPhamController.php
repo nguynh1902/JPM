@@ -9,6 +9,7 @@ use App\Domain\PIM\Requests\UpdateSanPhamRequest;
 use App\Domain\PIM\Resources\SanPhamResource;
 use App\Domain\PIM\Services\SanPhamService;
 use App\Domain\Core\Services\ImageUploadService;
+use App\Domain\Core\Support\CodeSearchHelper;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
@@ -206,10 +207,10 @@ class SanPhamController extends Controller
         }
 
         if ($request->has('keyword') && !empty($request->keyword)) {
-            $keyword = $request->keyword;
+            $keyword = trim((string) $request->keyword);
             $query->where(function($q) use ($keyword) {
-                $q->where('ten_san_pham', 'like', "%{$keyword}%")
-                  ->orWhere('ma_san_pham', 'like', "%{$keyword}%");
+                CodeSearchHelper::orWhereCodeLike($q, 'ten_san_pham', $keyword);
+                CodeSearchHelper::orWhereCodeLike($q, 'ma_san_pham', $keyword);
             });
         }
 

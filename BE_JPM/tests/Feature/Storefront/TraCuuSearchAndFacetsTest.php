@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Storefront;
 
+use App\Domain\CMS\Models\DanhMucSanPham;
+use App\Domain\CMS\Models\SanPham;
 use App\Domain\MarineCatalog\Models\DongCoModel;
 use App\Domain\MarineCatalog\Models\LoaiDongCo;
 use App\Domain\MarineCatalog\Models\ThuongHieu;
@@ -105,4 +107,72 @@ it('finds model even with multi-character extra modifier token via relaxed fallb
     $diagRes->assertOk()
         ->assertJsonPath('data.total', 1)
         ->assertJsonPath('data.data.0.id', $this->diagram->id);
+});
+
+it('matches part and product codes regardless of dashes, spaces, dots, underscores, or slashes', function () {
+    $dashedPart = PhuTung::create([
+        'thuong_hieu_id' => $this->mercury->id,
+        'nhom_phu_tung_id' => $this->groupAccent->id,
+        'ma_phu_tung' => '010-02550-01',
+        'ten_phu_tung' => 'Oil Seal Kit',
+        'gia_ban' => 350000,
+        'is_gia_lien_he' => false,
+        'trang_thai' => 1,
+    ]);
+
+    $spacedPart = PhuTung::create([
+        'thuong_hieu_id' => $this->mercury->id,
+        'nhom_phu_tung_id' => $this->groupAccent->id,
+        'ma_phu_tung' => '6CE W0078 00',
+        'ten_phu_tung' => 'Water Pump Repair Kit',
+        'gia_ban' => 980000,
+        'is_gia_lien_he' => false,
+        'trang_thai' => 1,
+    ]);
+
+    $cat = DanhMucSanPham::create([
+        'ma_danh_muc' => 'SP-CAT',
+        'ten_danh_muc' => 'Phụ kiện bảo dưỡng',
+        'slug' => 'phu-kien-bao-duong',
+        'trang_thai' => 1,
+    ]);
+
+    SanPham::create([
+        'danh_muc_san_pham_id' => $cat->id,
+        'ma_san_pham' => '010 02550 01',
+        'ten_san_pham' => 'Phớt trục chân vịt',
+        'slug' => 'phot-truc-chan-vit',
+        'gia_ban' => 350000,
+        'trang_thai' => 1,
+    ]);
+
+    // 1. Storefront /san-pham: DB has spaces "010 02550 01", search uses dashes "010-02550-01" or compact "0100255001"
+    $this->getJson('/api/public/san-pham?keyword=' . urlencode('010-02550-01'))
+        ->assertOk()
+        ->assertJsonPath('data.total', 1)
+        ->assertJsonPath('data.data.0.ma_san_pham', '010 02550 01');
+
+    $this->getJson('/api/public/san-pham?keyword=0100255001')
+        ->assertOk()
+        ->assertJsonPath('data.total', 1)
+        ->assertJsonPath('data.data.0.ma_san_pham', '010 02550 01');
+
+    // 2. /tra-cuu: DB has dashes "010-02550-01" searched with spaces, or DB has spaces searched with dashes
+    $this->getJson('/api/public/tra-cuu?keyword=' . urlencode('010 02550 01'))
+        ->assertOk()
+        ->assertJsonPath('data.data.0.id', $dashedPart->id);
+
+    $this->getJson('/api/public/tra-cuu?keyword=' . urlencode('6CE-W0078-00'))
+        ->assertOk()
+        ->assertJsonPath('data.data.0.id', $spacedPart->id);
+
+    // 3. /quick-search finds exact and list matches for both dashed and spaced formats
+    $this->getJson('/api/public/quick-search?q=' . urlencode('010-02550-01'))
+        ->assertOk()
+        ->assertJsonPath('data.exact_match.code', '010-02550-01')
+        ->assertJsonPath('data.san_phams.0.code', '010 02550 01');
+
+    $this->getJson('/api/public/quick-search?q=' . urlencode('6CE-W0078-00'))
+        ->assertOk()
+        ->assertJsonPath('data.exact_match.code', '6CE W0078 00');
 });

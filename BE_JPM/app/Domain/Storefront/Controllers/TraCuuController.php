@@ -12,6 +12,7 @@ use App\Domain\PIM\Models\PhuTung;
 use App\Domain\PIM\Models\SoDoPhuTung;
 use App\Domain\CMS\Models\Faq;
 use App\Domain\CMS\Models\LienHe;
+use App\Domain\Core\Support\CodeSearchHelper;
 use App\Domain\MarineCatalog\Services\CatalogCacheService;
 
 class TraCuuController extends Controller
@@ -68,37 +69,31 @@ class TraCuuController extends Controller
 
     private function applyDiagramTokenFilter($q, string $token, ?string $translated = null): void
     {
-        $clean = str_replace([' ', '-', '_', '.'], '', $token);
-        $q->where('ten_so_do', 'like', "%{$token}%")
-          ->orWhereHas('model', function ($mQ) use ($token, $clean) {
-              $mQ->where('ma_model', 'like', "%{$token}%")
-                 ->orWhere('ten_model', 'like', "%{$token}%");
-              if ($clean !== '') {
-                  $mQ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
-                     ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-              }
-          })
-          ->orWhereHas('model.thuongHieu', function ($bQ) use ($token) {
-              $bQ->where('name', 'like', "%{$token}%")
-                 ->orWhere('code', 'like', "%{$token}%");
-          })
-          ->orWhereHas('nhomPhuTung', function ($nQ) use ($token, $translated) {
-              $nQ->where('ten_nhom', 'like', "%{$token}%")
-                 ->orWhere('ma_nhom', 'like', "%{$token}%");
-              if ($translated) {
-                  $nQ->orWhere('ten_nhom', 'like', "%{$translated}%");
-              }
-          })
-          ->orWhereHas('chiTiets.phuTung', function ($pQ) use ($token, $clean, $translated) {
-              $pQ->where('ma_phu_tung', 'like', "%{$token}%")
-                 ->orWhere('ten_phu_tung', 'like', "%{$token}%");
-              if ($clean !== '') {
-                  $pQ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-              }
-              if ($translated) {
-                  $pQ->orWhere('ten_phu_tung', 'like', "%{$translated}%");
-              }
-          });
+        $q->where(function ($selfQ) use ($token) {
+            CodeSearchHelper::orWhereCodeLike($selfQ, 'ten_so_do', $token);
+        })->orWhereHas('model', function ($mQ) use ($token) {
+            $mQ->where(function ($sub) use ($token) {
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_model', $token);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_model', $token);
+            });
+        })->orWhereHas('model.thuongHieu', function ($bQ) use ($token) {
+            $bQ->where('name', 'like', "%{$token}%")
+               ->orWhere('code', 'like', "%{$token}%");
+        })->orWhereHas('nhomPhuTung', function ($nQ) use ($token, $translated) {
+            $nQ->where('ten_nhom', 'like', "%{$token}%")
+               ->orWhere('ma_nhom', 'like', "%{$token}%");
+            if ($translated) {
+                $nQ->orWhere('ten_nhom', 'like', "%{$translated}%");
+            }
+        })->orWhereHas('chiTiets.phuTung', function ($pQ) use ($token, $translated) {
+            $pQ->where(function ($sub) use ($token, $translated) {
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_phu_tung', $token);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_phu_tung', $token);
+                if ($translated) {
+                    $sub->orWhere('ten_phu_tung', 'like', "%{$translated}%");
+                }
+            });
+        });
 
         if ($translated) {
             $q->orWhere('ten_so_do', 'like', "%{$translated}%");
@@ -107,54 +102,46 @@ class TraCuuController extends Controller
 
     private function applyPartTokenFilter($q, string $token, ?string $translated = null): void
     {
-        $clean = str_replace([' ', '-', '_', '.'], '', $token);
-        $q->where('ma_phu_tung', 'like', "%{$token}%")
-          ->orWhere('ten_phu_tung', 'like', "%{$token}%")
-          ->orWhere('mo_ta', 'like', "%{$token}%")
-          ->orWhere('thong_so_ky_thuat', 'like', "%{$token}%")
-          ->orWhereHas('thuongHieu', function ($b) use ($token) {
-              $b->where('name', 'like', "%{$token}%")
-                ->orWhere('code', 'like', "%{$token}%");
-          })
-          ->orWhereHas('nhomPhuTung', function ($n) use ($token, $translated) {
-              $n->where('ten_nhom', 'like', "%{$token}%")
-                ->orWhere('ma_nhom', 'like', "%{$token}%");
-              if ($translated) {
-                  $n->orWhere('ten_nhom', 'like', "%{$translated}%");
-              }
-          })
-          ->orWhereHas('dongCoModels', function ($m) use ($token, $clean) {
-              $m->where('ten_model', 'like', "%{$token}%")
-                ->orWhere('ma_model', 'like', "%{$token}%");
-              if ($clean !== '') {
-                  $m->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
-                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-              }
-          })
-          ->orWhereHas('soDoPhuTungs.model', function ($m) use ($token, $clean) {
-              $m->where('ten_model', 'like', "%{$token}%")
-                ->orWhere('ma_model', 'like', "%{$token}%");
-              if ($clean !== '') {
-                  $m->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
-                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-              }
-          })
-          ->orWhereHas('soDoPhuTungs', function ($sd) use ($token, $translated) {
-              $sd->where('ten_so_do', 'like', "%{$token}%");
-              if ($translated) {
-                  $sd->orWhere('ten_so_do', 'like', "%{$translated}%");
-              }
-          })
-          ->orWhereHas('maThayThes.phuTungMoi', function ($sub) use ($token) {
-              $sub->where('ma_phu_tung', 'like', "%{$token}%");
-          })
-          ->orWhereHas('thayTheChos.phuTungCu', function ($sub) use ($token) {
-              $sub->where('ma_phu_tung', 'like', "%{$token}%");
-          });
-
-        if ($clean !== '') {
-            $q->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-        }
+        $q->where(function ($selfQ) use ($token) {
+            CodeSearchHelper::orWhereCodeLike($selfQ, 'ma_phu_tung', $token);
+            CodeSearchHelper::orWhereCodeLike($selfQ, 'ten_phu_tung', $token);
+            $selfQ->orWhere('mo_ta', 'like', "%{$token}%")
+                  ->orWhere('thong_so_ky_thuat', 'like', "%{$token}%");
+        })->orWhereHas('thuongHieu', function ($b) use ($token) {
+            $b->where('name', 'like', "%{$token}%")
+              ->orWhere('code', 'like', "%{$token}%");
+        })->orWhereHas('nhomPhuTung', function ($n) use ($token, $translated) {
+            $n->where('ten_nhom', 'like', "%{$token}%")
+              ->orWhere('ma_nhom', 'like', "%{$token}%");
+            if ($translated) {
+                $n->orWhere('ten_nhom', 'like', "%{$translated}%");
+            }
+        })->orWhereHas('dongCoModels', function ($m) use ($token) {
+            $m->where(function ($sub) use ($token) {
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_model', $token);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_model', $token);
+            });
+        })->orWhereHas('soDoPhuTungs.model', function ($m) use ($token) {
+            $m->where(function ($sub) use ($token) {
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_model', $token);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_model', $token);
+            });
+        })->orWhereHas('soDoPhuTungs', function ($sd) use ($token, $translated) {
+            $sd->where('ten_so_do', 'like', "%{$token}%");
+            if ($translated) {
+                $sd->orWhere('ten_so_do', 'like', "%{$translated}%");
+            }
+        })->orWhereHas('maThayThes.phuTungMoi', function ($sub) use ($token) {
+            $sub->where(function ($inner) use ($token) {
+                CodeSearchHelper::orWhereCodeLike($inner, 'ma_phu_tung', $token);
+                CodeSearchHelper::orWhereCodeLike($inner, 'ten_phu_tung', $token);
+            });
+        })->orWhereHas('thayTheChos.phuTungCu', function ($sub) use ($token) {
+            $sub->where(function ($inner) use ($token) {
+                CodeSearchHelper::orWhereCodeLike($inner, 'ma_phu_tung', $token);
+                CodeSearchHelper::orWhereCodeLike($inner, 'ten_phu_tung', $token);
+            });
+        });
 
         if ($translated) {
             $q->orWhere('ten_phu_tung', 'like', "%{$translated}%")
@@ -218,11 +205,11 @@ class TraCuuController extends Controller
 
         foreach ($candidates as $item) {
             $haystack = mb_strtolower($textExtractor($item));
-            $cleanHaystack = str_replace([' ', '-', '_', '.'], '', $haystack);
+            $cleanHaystack = mb_strtolower(CodeSearchHelper::stripSeparators($haystack));
             $hits = 0;
             foreach ($tokens as $tok) {
                 $lowerTok = mb_strtolower($tok);
-                $cleanTok = str_replace([' ', '-', '_', '.'], '', $lowerTok);
+                $cleanTok = mb_strtolower(CodeSearchHelper::stripSeparators($tok));
                 if (str_contains($haystack, $lowerTok) || ($cleanTok !== '' && str_contains($cleanHaystack, $cleanTok))) {
                     $hits++;
                 }
@@ -933,24 +920,15 @@ class TraCuuController extends Controller
 
             $tokens = $this->extractSearchTokens($keyword);
             $directModels = (clone $modelBase)->where(function ($mq) use ($keyword, $tokens) {
-                $clean = str_replace([' ', '-', '_', '.'], '', $keyword);
-                $mq->where('ma_model', 'like', "%{$keyword}%")
-                   ->orWhere('ten_model', 'like', "%{$keyword}%");
-                if ($clean !== '') {
-                    $mq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"])
-                       ->orWhereRaw("REPLACE(REPLACE(REPLACE(ten_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$clean}%"]);
-                }
+                CodeSearchHelper::orWhereCodeLike($mq, 'ma_model', $keyword);
+                CodeSearchHelper::orWhereCodeLike($mq, 'ten_model', $keyword);
                 if (count($tokens) >= 2) {
                     $mq->orWhere(function ($all) use ($tokens) {
                         foreach ($tokens as $tok) {
-                            $cleanTok = str_replace([' ', '-', '_', '.'], '', $tok);
-                            $all->where(function ($sq) use ($tok, $cleanTok) {
-                                $sq->where('ma_model', 'like', "%{$tok}%")
-                                   ->orWhere('ten_model', 'like', "%{$tok}%")
-                                   ->orWhereHas('thuongHieu', fn ($b) => $b->where('name', 'like', "%{$tok}%")->orWhere('code', 'like', "%{$tok}%"));
-                                if ($cleanTok !== '') {
-                                    $sq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_model, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanTok}%"]);
-                                }
+                            $all->where(function ($sq) use ($tok) {
+                                CodeSearchHelper::orWhereCodeLike($sq, 'ma_model', $tok);
+                                CodeSearchHelper::orWhereCodeLike($sq, 'ten_model', $tok);
+                                $sq->orWhereHas('thuongHieu', fn ($b) => $b->where('name', 'like', "%{$tok}%")->orWhere('code', 'like', "%{$tok}%"));
                             });
                         }
                     });
@@ -981,14 +959,10 @@ class TraCuuController extends Controller
         // Xác định ý định từ khóa (tìm phụ tùng cụ thể hay tìm model)
         $keywordIntent = 'mixed';
         if ($keyword !== '') {
-            $cleanKw = str_replace([' ', '-', '_', '.'], '', $keyword);
             $directPartMatch = PhuTung::where('trang_thai', 1)
-                ->where(function ($pq) use ($keyword, $cleanKw) {
-                    $pq->where('ma_phu_tung', 'like', "%{$keyword}%")
-                       ->orWhere('ten_phu_tung', 'like', "%{$keyword}%");
-                    if ($cleanKw !== '') {
-                        $pq->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanKw}%"]);
-                    }
+                ->where(function ($pq) use ($keyword) {
+                    CodeSearchHelper::orWhereCodeLike($pq, 'ma_phu_tung', $keyword);
+                    CodeSearchHelper::orWhereCodeLike($pq, 'ten_phu_tung', $keyword);
                     $translated = $this->translateKeyword($keyword);
                     if ($translated) {
                         $pq->orWhere('ten_phu_tung', 'like', "%{$translated}%");
@@ -1113,7 +1087,13 @@ class TraCuuController extends Controller
     }
     public function soDoModel($modelCode)
     {
-        $model = DongCoModel::with('thuongHieu')->where('ma_model', strtoupper($modelCode))->first();
+        $decodedCode = trim((string) $modelCode);
+        $model = DongCoModel::with('thuongHieu')
+            ->where(function ($q) use ($decodedCode) {
+                $q->where('ma_model', strtoupper($decodedCode));
+                CodeSearchHelper::whereCodeEquals($q, 'ma_model', $decodedCode, true);
+            })
+            ->first();
         if (!$model) {
             return response()->json(['success' => false, 'message' => 'Model not found'], 404);
         }
@@ -1150,16 +1130,15 @@ class TraCuuController extends Controller
         }
 
         $upperQ = strtoupper($q);
-        $cleanQ = str_replace(['-', ' ', '.', '_'], '', $upperQ);
 
         // 1. Check exact match
         $exactMatch = null;
 
         $exactPart = PhuTung::with('thuongHieu')
             ->where('trang_thai', 1)
-            ->where(function($pQ) use ($upperQ, $cleanQ) {
-                $pQ->where('ma_phu_tung', $upperQ)
-                   ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') = ?", [$cleanQ]);
+            ->where(function($pQ) use ($upperQ, $q) {
+                $pQ->where('ma_phu_tung', $upperQ);
+                CodeSearchHelper::whereCodeEquals($pQ, 'ma_phu_tung', $q, true);
             })
             ->first();
 
@@ -1176,7 +1155,10 @@ class TraCuuController extends Controller
         } else {
             $exactModel = DongCoModel::with('thuongHieu')
                 ->where('trang_thai', 1)
-                ->where('ma_model', $upperQ)
+                ->where(function ($mQ) use ($upperQ, $q) {
+                    $mQ->where('ma_model', $upperQ);
+                    CodeSearchHelper::whereCodeEquals($mQ, 'ma_model', $q, true);
+                })
                 ->first();
 
             if ($exactModel) {
@@ -1195,8 +1177,8 @@ class TraCuuController extends Controller
         $models = DongCoModel::with('thuongHieu')
             ->where('trang_thai', 1)
             ->where(function ($sub) use ($q) {
-                $sub->where('ma_model', 'LIKE', "%{$q}%")
-                    ->orWhere('ten_model', 'LIKE', "%{$q}%");
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_model', $q);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_model', $q);
             })
             ->limit(5)
             ->get()
@@ -1216,10 +1198,9 @@ class TraCuuController extends Controller
         // 3. Search PhuTung (OEM & Aftermarket Parts)
         $phuTungs = PhuTung::with(['thuongHieu', 'nhomPhuTung'])
             ->where('trang_thai', 1)
-            ->where(function ($sub) use ($q, $cleanQ) {
-                $sub->where('ma_phu_tung', 'LIKE', "%{$q}%")
-                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') LIKE ?", ["%{$cleanQ}%"])
-                    ->orWhere('ten_phu_tung', 'LIKE', "%{$q}%");
+            ->where(function ($sub) use ($q) {
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_phu_tung', $q);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_phu_tung', $q);
             })
             ->limit(6)
             ->get()
@@ -1241,8 +1222,8 @@ class TraCuuController extends Controller
         $sanPhams = \App\Domain\CMS\Models\SanPham::with('danhMuc')
             ->where('trang_thai', 1)
             ->where(function ($sub) use ($q) {
-                $sub->where('ma_san_pham', 'LIKE', "%{$q}%")
-                    ->orWhere('ten_san_pham', 'LIKE', "%{$q}%");
+                CodeSearchHelper::orWhereCodeLike($sub, 'ma_san_pham', $q);
+                CodeSearchHelper::orWhereCodeLike($sub, 'ten_san_pham', $q);
             })
             ->limit(4)
             ->get()
@@ -1277,13 +1258,12 @@ class TraCuuController extends Controller
     {
         $code = trim($code);
         $upperCode = strtoupper($code);
-        $cleanCode = str_replace(['-', ' ', '.', '_'], '', $upperCode);
 
         $query = PhuTung::with(['thuongHieu', 'nhomPhuTung', 'dongCoModels', 'soDoPhuTungs.model.thuongHieu', 'maThayThes.phuTungMoi', 'thayTheChos.phuTungCu'])
             ->where('trang_thai', 1)
-            ->where(function($q) use ($upperCode, $cleanCode, $code) {
-                $q->where('ma_phu_tung', $upperCode)
-                  ->orWhereRaw("REPLACE(REPLACE(REPLACE(ma_phu_tung, '-', ''), ' ', ''), '.', '') = ?", [$cleanCode]);
+            ->where(function($q) use ($upperCode, $code) {
+                $q->where('ma_phu_tung', $upperCode);
+                CodeSearchHelper::whereCodeEquals($q, 'ma_phu_tung', $code, true);
                 if (is_numeric($code)) {
                     $q->orWhere('id', (int)$code);
                 }

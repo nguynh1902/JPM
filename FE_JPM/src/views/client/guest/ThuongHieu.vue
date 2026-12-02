@@ -281,6 +281,7 @@ import axiosClient from '../../../api/axiosClient';
 import { useAuthStore } from '../../../stores/authStore';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import { matchesSearchQuery } from '../../../utils/searchMatch';
 
 const route = useRoute();
 const router = useRouter();
@@ -468,7 +469,7 @@ const filteredModels = computed(() => {
     const matchHp   = selectedHp.value   ? m.hp   === Number(selectedHp.value)   : true;
     const matchStroke = selectedStroke.value ? m.stroke === selectedStroke.value : true;
     const matchCode = searchCode.value
-      ? (m.code?.toLowerCase().includes(searchCode.value.toLowerCase()) || m.name?.toLowerCase().includes(searchCode.value.toLowerCase()))
+      ? matchesSearchQuery(searchCode.value, m.code, m.name)
       : true;
     return matchLoai && matchNam && matchHp && matchStroke && matchCode;
   });

@@ -3,6 +3,7 @@
 namespace App\Domain\PIM\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Domain\Core\Support\CodeSearchHelper;
 use App\Domain\PIM\Models\MaThayThe;
 use Illuminate\Http\Request;
 
@@ -16,11 +17,15 @@ class MaThayTheController extends Controller
             $s = trim($request->input('search'));
             $query->where(function ($q) use ($s) {
                 $q->whereHas('phuTungCu', function ($sub) use ($s) {
-                    $sub->where('ma_phu_tung', 'like', "%{$s}%")
-                        ->orWhere('ten_phu_tung', 'like', "%{$s}%");
+                    $sub->where(function ($inner) use ($s) {
+                        CodeSearchHelper::orWhereCodeLike($inner, 'ma_phu_tung', $s);
+                        CodeSearchHelper::orWhereCodeLike($inner, 'ten_phu_tung', $s);
+                    });
                 })->orWhereHas('phuTungMoi', function ($sub) use ($s) {
-                    $sub->where('ma_phu_tung', 'like', "%{$s}%")
-                        ->orWhere('ten_phu_tung', 'like', "%{$s}%");
+                    $sub->where(function ($inner) use ($s) {
+                        CodeSearchHelper::orWhereCodeLike($inner, 'ma_phu_tung', $s);
+                        CodeSearchHelper::orWhereCodeLike($inner, 'ten_phu_tung', $s);
+                    });
                 });
             });
         }

@@ -248,6 +248,7 @@ import { computed } from 'vue';
   import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';
 import { compressProductImage, formatBytes } from '../../../utils/imageOptimizer';
+import { matchesSearchQuery } from '../../../utils/searchMatch';
 
 export default {
   name: "SanPham",
@@ -392,11 +393,7 @@ export default {
         let match = true;
 
         if (this.filters.search) {
-          const s = this.filters.search.toLowerCase().trim();
-          match = match && (
-            (item.ten_san_pham && String(item.ten_san_pham).toLowerCase().includes(s)) || 
-            (item.ma_san_pham && String(item.ma_san_pham).toLowerCase().includes(s))
-          );
+          match = match && matchesSearchQuery(this.filters.search, item.ten_san_pham, item.ma_san_pham);
         }
         if (targetCatIds) {
           match = match && targetCatIds.has(item.danh_muc_san_pham_id);

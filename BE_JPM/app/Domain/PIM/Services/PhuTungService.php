@@ -2,6 +2,7 @@
 
 namespace App\Domain\PIM\Services;
 
+use App\Domain\Core\Support\CodeSearchHelper;
 use App\Domain\PIM\Models\PhuTung;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,8 +23,8 @@ class PhuTungService
         if (!empty($filters['keyword'])) {
             $kw = trim($filters['keyword']);
             $query->where(function ($q) use ($kw) {
-                $q->where('ma_phu_tung', 'like', "%{$kw}%")
-                  ->orWhere('ten_phu_tung', 'like', "%{$kw}%");
+                CodeSearchHelper::orWhereCodeLike($q, 'ma_phu_tung', $kw);
+                CodeSearchHelper::orWhereCodeLike($q, 'ten_phu_tung', $kw);
             });
         }
 

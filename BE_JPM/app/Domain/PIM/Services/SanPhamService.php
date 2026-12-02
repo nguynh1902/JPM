@@ -4,6 +4,7 @@ namespace App\Domain\PIM\Services;
 
 use App\Domain\CMS\Models\SanPham;
 use App\Domain\Core\Services\ImageUploadService;
+use App\Domain\Core\Support\CodeSearchHelper;
 use Exception;
 
 class SanPhamService
@@ -15,8 +16,8 @@ class SanPhamService
         if (!empty($filters['keyword'])) {
             $kw = trim($filters['keyword']);
             $query->where(function ($q) use ($kw) {
-                $q->where('ten_san_pham', 'like', "%{$kw}%")
-                  ->orWhere('ma_san_pham', 'like', "%{$kw}%");
+                CodeSearchHelper::orWhereCodeLike($q, 'ten_san_pham', $kw);
+                CodeSearchHelper::orWhereCodeLike($q, 'ma_san_pham', $kw);
             });
         }
 

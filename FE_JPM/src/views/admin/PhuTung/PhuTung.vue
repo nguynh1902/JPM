@@ -537,6 +537,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import Swal from "sweetalert2";
 import { createToaster } from '../../../utils/notify';
 import { compressProductImage, formatBytes } from "../../../utils/imageOptimizer";
+import { matchesSearchQuery } from "../../../utils/searchMatch";
 
 export default {
   name: "PhuTung",
@@ -719,13 +720,11 @@ export default {
         result = result.filter((p) => p.nhom_phu_tung_id === this.filterNhomId);
       }
 
-      // Lọc theo từ khóa (Mã hoặc Tên)
+      // Lọc theo từ khóa (Mã hoặc Tên, hỗ trợ bỏ qua dấu gạch/khoảng trắng)
       if (this.searchKeyword) {
-        const keyword = this.searchKeyword.toLowerCase().trim();
-        result = result.filter(
-          (p) =>
-            String(p.ma_phu_tung || '').toLowerCase().includes(keyword) ||
-            String(p.ten_phu_tung || '').toLowerCase().includes(keyword),
+        const keyword = this.searchKeyword.trim();
+        result = result.filter((p) =>
+          matchesSearchQuery(keyword, p.ma_phu_tung, p.ten_phu_tung)
         );
       }
 

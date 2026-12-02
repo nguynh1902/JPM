@@ -841,6 +841,7 @@ import { useAuthStore } from "../../../stores/authStore";
 import { useCartStore } from "../../../stores/cartStore";
 import Swal from "sweetalert2";
 import { createToaster } from '../../../utils/notify';
+import { matchesSearchQuery } from '../../../utils/searchMatch';
 import axiosClient from "../../../api/axiosClient";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useSiteSettings } from "../../../composables/useSiteSettings";
@@ -1242,10 +1243,10 @@ const modalSearchQuery = ref('');
 const modalProducts = computed(() => getItemProducts(selectedOrderForModal.value));
 
 const filteredModalProducts = computed(() => {
-  const q = modalSearchQuery.value.toLowerCase();
+  const q = modalSearchQuery.value.trim();
   if (!q) return modalProducts.value;
   return modalProducts.value.filter(p =>
-    (p.name || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)
+    matchesSearchQuery(q, p.name, p.code)
   );
 });
 
