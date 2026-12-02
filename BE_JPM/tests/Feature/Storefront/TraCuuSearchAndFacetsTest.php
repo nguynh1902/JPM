@@ -273,3 +273,32 @@ it('supports single-year models and start-to-end year range models across public
         ->assertOk()
         ->assertJsonPath('data.exact_match.year', '2010 - 2015');
 });
+
+it('finds commercial store SanPham items when searching by code or name on /api/public/tra-cuu', function () {
+    $cat = DanhMucSanPham::create([
+        'ten_danh_muc' => 'Bảo dưỡng Quicksilver',
+        'slug' => 'bao-duong-quicksilver',
+        'trang_thai' => 1,
+    ]);
+
+    SanPham::create([
+        'danh_muc_san_pham_id' => $cat->id,
+        'ma_san_pham' => '8M0182225',
+        'ten_san_pham' => 'QUICKSILVER 25W-40 V6 OIL CHANGE KIT',
+        'slug' => 'quicksilver-25w-40-v6-oil-change-kit-8m0182225',
+        'gia_ban' => 1850000,
+        'trang_thai' => 1,
+    ]);
+
+    $this->getJson('/api/public/tra-cuu?keyword=8M0182225')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonCount(1, 'san_phams')
+        ->assertJsonPath('san_phams.0.ma_san_pham', '8M0182225');
+
+    // Khớp cả khi gõ kèm dấu gạch ngang
+    $this->getJson('/api/public/tra-cuu?keyword=' . urlencode('8M-0182225'))
+        ->assertOk()
+        ->assertJsonCount(1, 'san_phams')
+        ->assertJsonPath('san_phams.0.ma_san_pham', '8M0182225');
+});

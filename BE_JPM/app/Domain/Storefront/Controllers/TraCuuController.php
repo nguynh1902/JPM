@@ -150,6 +150,27 @@ class TraCuuController extends Controller
         }
     }
 
+    private function applyProductTokenFilter($q, string $token, ?string $translated = null): void
+    {
+        $q->where(function ($selfQ) use ($token) {
+            CodeSearchHelper::orWhereCodeLike($selfQ, 'ma_san_pham', $token);
+            CodeSearchHelper::orWhereCodeLike($selfQ, 'ten_san_pham', $token);
+            $selfQ->orWhere('mo_ta_chi_tiet', 'like', "%{$token}%")
+                  ->orWhere('thong_so_ky_thuat', 'like', "%{$token}%");
+        })->orWhereHas('danhMuc', function ($c) use ($token, $translated) {
+            $c->where('ten_danh_muc', 'like', "%{$token}%");
+            if ($translated) {
+                $c->orWhere('ten_danh_muc', 'like', "%{$translated}%");
+            }
+        });
+
+        if ($translated) {
+            $q->orWhere('ten_san_pham', 'like', "%{$translated}%")
+              ->orWhere('mo_ta_chi_tiet', 'like', "%{$translated}%")
+              ->orWhere('thong_so_ky_thuat', 'like', "%{$translated}%");
+        }
+    }
+
     /**
      * Áp dụng lọc từ khóa: khớp nguyên cụm HOẶC khớp đồng thời các token có nghĩa.
      */
@@ -1100,9 +1121,42 @@ class TraCuuController extends Controller
 
         $facets = $this->buildSearchFacets($request, $baseQuery, $keyword, $matchedPartIds);
 
+        // Hỗ trợ tìm sản phẩm cửa hàng phổ thông (SanPham) khi tra cứu theo từ khóa/mã SP
+        $sanPhams = collect();
+        $hasEngineOnlyFilters = $request->filled('thuong_hieu_id')
+            || $request->filled('loai_dong_co_id')
+            || $request->filled('dong_co_model_id')
+            || $request->filled('nam_sx')
+            || $request->filled('loai_nhip')
+            || $request->filled('nhom_phu_tung_id');
+
+        if ($keyword !== '' && !$hasEngineOnlyFilters) {
+            $spQuery = \App\Domain\CMS\Models\SanPham::with('danhMuc')
+                ->where('trang_thai', 1);
+            $this->applyStrictKeywordCondition($spQuery, $keyword, fn ($q, $tok, $tr) => $this->applyProductTokenFilter($q, $tok, $tr));
+
+            if ($request->filled('min_price')) {
+                $spQuery->where('gia_ban', '>=', (float) $request->min_price);
+            }
+            if ($request->filled('max_price')) {
+                $spQuery->where('gia_ban', '<=', (float) $request->max_price);
+            }
+
+            if ($sort === 'price_asc') {
+                $spQuery->orderBy('gia_ban', 'asc');
+            } elseif ($sort === 'price_desc') {
+                $spQuery->orderBy('gia_ban', 'desc');
+            } else {
+                $spQuery->orderBy('id', 'desc');
+            }
+
+            $sanPhams = $spQuery->limit(24)->get();
+        }
+
         return response()->json([
             'success' => true,
             'data' => $phuTungs,
+            'san_phams' => $sanPhams,
             'facets' => $facets,
         ]);
     }

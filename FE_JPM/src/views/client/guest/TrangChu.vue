@@ -142,7 +142,7 @@
                 <input
                   type="text"
                   class="search-input-field"
-                  placeholder="Nhập mã phụ tùng OEM hoặc model động cơ (VD: F250TUR, 688-45941-01...)"
+                  placeholder="Nhập mã sản phẩm, phụ tùng OEM hoặc model (VD: 8M0182225, F250TUR...)"
                   v-model="searchKeyword"
                   @keyup.enter="searchParts"
                 />

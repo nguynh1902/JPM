@@ -249,7 +249,7 @@
                   @click="activeTab = 'all'"
                 >
                   <span>Tất cả</span>
-                  <span class="tab-count-badge">{{ productsTotal + diagramsTotal }}</span>
+                  <span class="tab-count-badge">{{ productsTotal + commercialTotal + diagramsTotal }}</span>
                 </button>
                 <button
                   type="button"
@@ -257,8 +257,8 @@
                   :class="{ active: activeTab === 'products' }"
                   @click="activeTab = 'products'"
                 >
-                  <span>Sản phẩm phụ tùng</span>
-                  <span class="tab-count-badge">{{ productsTotal }}</span>
+                  <span>Sản phẩm &amp; Phụ tùng</span>
+                  <span class="tab-count-badge">{{ productsTotal + commercialTotal }}</span>
                 </button>
                 <button
                   type="button"
@@ -296,12 +296,24 @@
               <!-- KẾT QUẢ CHÍNH (HIỂN THỊ CARD SẢN PHẨM & SƠ ĐỒ THEO THỨ TỰ THÔNG MINH) -->
               <div v-else class="d-flex flex-column gap-4">
 
-                <!-- KHỐI SẢN PHẨM PHỤ TÙNG (PRODUCT CARDS) -->
+                <!-- KHỐI SẢN PHẨM PHỤ TÙNG & SẢN PHẨM CỬA HÀNG (PRODUCT CARDS) -->
                 <div
-                  v-if="activeTab === 'products' || (activeTab === 'all' && products.length > 0)"
+                  v-if="activeTab === 'products' || (activeTab === 'all' && (products.length > 0 || commercialProducts.length > 0))"
                   :class="activeTab === 'all' ? (showProductsFirst ? 'order-1' : 'order-2') : ''"
                 >
-                  <div v-if="activeTab === 'all'" class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                  <!-- 1. Sản phẩm cửa hàng phổ thông khớp từ khóa/mã -->
+                  <div v-if="commercialProducts.length > 0" class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                      <h4 class="jpm-section-heading">Sản phẩm cửa hàng ({{ commercialTotal }})</h4>
+                    </div>
+                    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-sm-3">
+                      <div class="col" v-for="sp in commercialProducts" :key="'sp-' + sp.id">
+                        <ProductCard :product="sp" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="activeTab === 'all' && products.length > 0" class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
                     <h4 class="jpm-section-heading">Sản phẩm phụ tùng ({{ productsTotal }})</h4>
                   </div>
 
@@ -343,9 +355,9 @@
 
                   <!-- Empty riêng tab Sản phẩm -->
                   <JpmEmptyState
-                    v-else-if="activeTab === 'products'"
+                    v-else-if="activeTab === 'products' && commercialProducts.length === 0"
                     variant="parts"
-                    title="Không tìm thấy phụ tùng phù hợp"
+                    title="Không tìm thấy sản phẩm hoặc phụ tùng phù hợp"
                     description="Vui lòng thay đổi từ khóa hoặc bộ lọc để xem các sản phẩm khác."
                   />
                 </div>
@@ -427,12 +439,12 @@
                   />
                 </div>
 
-                <!-- Empty chung khi cả Sản phẩm và Sơ đồ đều = 0 ở tab Tất cả -->
+                <!-- Empty chung khi cả Sản phẩm, Phụ tùng và Sơ đồ đều = 0 ở tab Tất cả -->
                 <JpmEmptyState
-                  v-if="activeTab === 'all' && products.length === 0 && diagramsList.length === 0"
+                  v-if="activeTab === 'all' && products.length === 0 && commercialProducts.length === 0 && diagramsList.length === 0"
                   variant="search"
                   title="Không tìm thấy phụ tùng hoặc sơ đồ phù hợp"
-                  description="Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái."
+                  description="Vui lòng kiểm tra lại mã sản phẩm, mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái."
                 >
                   <template #action>
                     <div class="border-top pt-4 mx-auto" style="max-width: 560px;">
@@ -454,13 +466,13 @@
               </div>
 
               <!-- Footer Phân Trang -->
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? products.length : (activeTab === 'diagrams' ? diagramsList.length : (products.length + diagramsList.length))) > 0">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-4 border-top" v-if="(activeTab === 'products' ? (products.length + commercialProducts.length) : (activeTab === 'diagrams' ? diagramsList.length : (products.length + commercialProducts.length + diagramsList.length))) > 0">
                 <span class="text-muted small">
                   <template v-if="activeTab === 'all'">
-                    Hiển thị <strong class="text-dark">{{ products.length }}/{{ productsTotal }}</strong> phụ tùng &middot; <strong class="text-dark">{{ diagramsList.length }}/{{ diagramsTotal }}</strong> sơ đồ
+                    Hiển thị <strong class="text-dark">{{ products.length + commercialProducts.length }}/{{ productsTotal + commercialTotal }}</strong> sản phẩm &amp; phụ tùng &middot; <strong class="text-dark">{{ diagramsList.length }}/{{ diagramsTotal }}</strong> sơ đồ
                   </template>
                   <template v-else-if="pagination.last_page <= 1">
-                    Hiển thị tất cả <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng' : 'sơ đồ' }}
+                    Hiển thị tất cả <strong class="text-dark">{{ activeTab === 'products' ? (productsTotal + commercialTotal) : pagination.total }}</strong> {{ activeTab === 'products' ? 'sản phẩm & phụ tùng' : 'sơ đồ' }}
                   </template>
                   <template v-else>
                     Hiển thị <strong class="text-dark">{{ pagination.from }} - {{ pagination.to }}</strong> trên <strong class="text-dark">{{ pagination.total }}</strong> {{ activeTab === 'products' ? 'phụ tùng' : 'sơ đồ' }}
@@ -791,6 +803,17 @@ export default {
       return list;
     });
     const products = filteredProducts;
+    const commercialProducts = computed(() => {
+      const list = Array.isArray(searchResult.value?.san_phams) ? [...searchResult.value.san_phams] : [];
+      if (sortBy.value === 'price_asc') {
+        return list.sort((a, b) => Number(a.gia_ban || 0) - Number(b.gia_ban || 0));
+      }
+      if (sortBy.value === 'price_desc') {
+        return list.sort((a, b) => Number(b.gia_ban || 0) - Number(a.gia_ban || 0));
+      }
+      return list;
+    });
+    const commercialTotal = computed(() => commercialProducts.value.length);
     const diagramsList = computed(() => {
       if (Array.isArray(searchDiagrams.value?.data)) return searchDiagrams.value.data;
       if (Array.isArray(searchDiagrams.value)) return searchDiagrams.value;
@@ -845,7 +868,8 @@ export default {
     // Khi tìm mã/tên phụ tùng hoặc chọn nhóm -> Hiển thị Card Sản phẩm phụ tùng lên đầu;
     // Khi duyệt theo model máy -> Hiển thị Sơ đồ nhóm phụ tùng lên đầu, kèm Sản phẩm phụ tùng ở dưới
     const showProductsFirst = computed(() => {
-      if (products.value.length === 0) return false;
+      if (products.value.length === 0 && commercialProducts.value.length === 0) return false;
+      if (commercialProducts.value.length > 0 && products.value.length === 0) return true;
       if (filters.nhom_phu_tung_id) return true;
       if (diagramsList.value.length === 0) return true;
       return searchFacets.value?.keyword_intent === 'part';
@@ -1205,7 +1229,7 @@ export default {
       filters, brands, partGroups, engineTypes, strokeOptions, engineModels,
       filteredBrands, filteredEngineTypes, filteredStrokeOptions, filteredYears, filteredEngineModels,
       displayedPartGroups, canLoadPartGroups,
-      products, filteredProducts, diagramsList, pagination, isFetchingGlobal,
+      products, filteredProducts, commercialProducts, commercialTotal, diagramsList, pagination, isFetchingGlobal,
       productsTotal, diagramsTotal, showProductsFirst,
       groupedProducts, selectPartGroup,
       activeTab, searchResult, searchDiagrams,
