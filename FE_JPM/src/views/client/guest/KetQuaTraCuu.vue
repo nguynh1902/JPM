@@ -231,55 +231,37 @@
           <!-- BÊN PHẢI: KẾT QUẢ TRA CỨU -->
           <div class="jpm-split-content pl-lg-4">
 
-            <!-- THANH CHUYỂN ĐỔI KẾT QUẢ EPC (TẤT CẢ / SẢN PHẨM PHỤ TÙNG / SƠ ĐỒ NHÓM) -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 border-bottom pb-2">
-              <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- THANH TABS CHUYỂN ĐỔI KẾT QUẢ CHUẨN CLIENT (GẠCH CHÂN ĐỎ #F82249 GIỐNG TIN TỨC / ĐƠN HÀNG) -->
+            <div class="mb-3 border-bottom">
+              <nav class="wireframe-tabs d-flex align-items-center gap-1 overflow-x-auto text-nowrap">
                 <button
                   type="button"
-                  class="tab-pill-btn"
+                  class="wireframe-tab-btn d-inline-flex align-items-center gap-2"
                   :class="{ active: activeTab === 'all' }"
                   @click="activeTab = 'all'"
                 >
                   <span>Tất cả</span>
-                  <span class="tab-pill-badge">{{ productsTotal + diagramsTotal }}</span>
+                  <span class="tab-count-badge">{{ productsTotal + diagramsTotal }}</span>
                 </button>
                 <button
                   type="button"
-                  class="tab-pill-btn"
+                  class="wireframe-tab-btn d-inline-flex align-items-center gap-2"
                   :class="{ active: activeTab === 'products' }"
                   @click="activeTab = 'products'"
                 >
                   <span>Sản phẩm phụ tùng</span>
-                  <span class="tab-pill-badge">{{ productsTotal }}</span>
+                  <span class="tab-count-badge">{{ productsTotal }}</span>
                 </button>
                 <button
                   type="button"
-                  class="tab-pill-btn"
+                  class="wireframe-tab-btn d-inline-flex align-items-center gap-2"
                   :class="{ active: activeTab === 'diagrams' }"
                   @click="activeTab = 'diagrams'"
                 >
                   <span>Sơ đồ nhóm phụ tùng</span>
-                  <span class="tab-pill-badge">{{ diagramsTotal }}</span>
+                  <span class="tab-count-badge">{{ diagramsTotal }}</span>
                 </button>
-              </div>
-
-              <!-- Dropdown sắp xếp giá khi có sản phẩm -->
-              <div v-if="productsTotal > 0 && activeTab !== 'diagrams'" class="custom-select-wrapper" :class="{ 'z-active': openDropdown === 'sort' }">
-                <div
-                  class="custom-select-box"
-                  :class="{ 'is-focused': openDropdown === 'sort' }"
-                  @click="toggleDropdown('sort')"
-                  style="min-width: 150px;"
-                >
-                  <span class="text-truncate">{{ sortLabel }}</span>
-                  <i class="bi bi-chevron-down select-arrow" :class="{ rotated: openDropdown === 'sort' }"></i>
-                </div>
-                <ul v-if="openDropdown === 'sort'" class="custom-dropdown-list align-right">
-                  <li :class="{ active: sortBy === 'newest' }" @click="selectSort('newest')">Mới nhất</li>
-                  <li :class="{ active: sortBy === 'price_asc' }" @click="selectSort('price_asc')">Giá thấp đến cao</li>
-                  <li :class="{ active: sortBy === 'price_desc' }" @click="selectSort('price_desc')">Giá cao đến thấp</li>
-                </ul>
-              </div>
+              </nav>
             </div>
 
               <!-- DÒNG ACTIVE FILTERS TINH GỌN (KHÔNG BỌC CARD NỔI) -->
@@ -1468,48 +1450,62 @@ export default {
 
 /* Navigation List trong Sidebar kế thừa chuẩn .catalog-nav-* từ main.css */
 
-/* ── TABS CHUYỂN ĐỔI (PHỤ TÙNG / SƠ ĐỒ) ── */
-.tab-pill-btn {
+/* ── TABS CHUYỂN ĐỔI CHUẨN CLIENT (GẠCH CHÂN ĐỎ #F82249 ĐỒNG BỘ TINTUC / LICHSUDONHANG) ── */
+.wireframe-tabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.wireframe-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.wireframe-tab-btn {
+  font-family: var(--heading-font, var(--jpm-font-family));
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 16px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+  margin-bottom: -1px;
+}
+
+.wireframe-tab-btn:hover {
+  color: var(--heading-color, #0A1128);
+}
+
+.wireframe-tab-btn.active {
+  color: var(--jpm-color-red-marine, #F82249);
+  font-weight: 700;
+  border-bottom-color: var(--jpm-color-red-marine, #F82249);
+}
+
+.tab-count-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  font-family: var(--heading-font, var(--jpm-font-family));
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.tab-pill-btn:hover {
-  background: #f8fafc;
-  color: #0A1128;
-  border-color: #cbd5e1;
-}
-
-.tab-pill-btn.active {
-  background: #0A1128;
-  border-color: #0A1128;
-  color: #ffffff;
-}
-
-.tab-pill-badge {
-  background: #f1f5f9;
-  color: #475569;
+  justify-content: center;
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px 7px;
   border-radius: var(--jpm-radius-badge, 6px);
-  transition: all 0.2s ease;
+  background-color: #f1f5f9;
+  color: #64748b;
+  line-height: 1.2;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.tab-pill-btn.active .tab-pill-badge {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+.wireframe-tab-btn:hover .tab-count-badge {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.wireframe-tab-btn.active .tab-count-badge {
+  background-color: rgba(248, 34, 73, 0.12);
+  color: var(--jpm-color-red-marine, #F82249);
 }
 
 /* ── ACTIVE FILTER PILL TAGS ── */
