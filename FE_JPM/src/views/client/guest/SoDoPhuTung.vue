@@ -1,8 +1,17 @@
 <template>
   <div class="interactive-diagram-page main-page">
-    <section class="section pt-3 pb-4">
+    <section class="section py-4 pb-5">
       <div class="container-fluid px-3 px-lg-4 px-xxl-5">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-3 border-bottom">
+        <div class="diagram-page-header mb-3">
+          <h1 class="jpm-page-title mb-1">
+            Sơ đồ chi tiết <span class="text-danger">{{ modelName }}</span>
+          </h1>
+          <p class="jpm-page-subtitle">
+            Chọn cụm chi tiết để xem bản vẽ phân rã kỹ thuật và tra cứu mã phụ tùng {{ brandName }} chính hãng.
+          </p>
+        </div>
+
+        <div class="diagram-breadcrumb-bar d-flex align-items-center justify-content-between flex-wrap gap-2">
           <nav aria-label="breadcrumb" class="custom-breadcrumb">
             <ol class="breadcrumb mb-0 align-items-center">
               <li class="breadcrumb-item">
@@ -14,7 +23,7 @@
                 <span class="text-muted">Danh mục</span>
               </li>
               <li class="breadcrumb-item">
-                <router-link :to="`/thuong-hieu/${brandRoute}`" class="text-decoration-none text-muted fw-bold">
+                <router-link :to="`/thuong-hieu/${brandRoute}`" class="text-decoration-none text-muted text-uppercase">
                   {{ brandName }}
                 </router-link>
               </li>
@@ -34,10 +43,6 @@
             <span>Quay lại tra cứu</span>
           </button>
         </div>
-
-        <h1 class="jpm-page-title mb-3">
-          Sơ đồ chi tiết <span class="text-danger">{{ modelName }}</span>
-        </h1>
 
       
       
@@ -918,7 +923,12 @@ const startSidebarDrag = () => {
 <style scoped>
 .interactive-diagram-page {
   min-height: 100vh;
-  padding-bottom: 50px;
+}
+
+.diagram-breadcrumb-bar {
+  padding-top: 12px;
+  margin-bottom: 20px;
+  border-top: 1px solid #e2e8f0;
 }
 
 /* ========================================================

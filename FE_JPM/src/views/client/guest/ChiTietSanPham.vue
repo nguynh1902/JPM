@@ -2,39 +2,50 @@
   <div class="main-page">
     <section class="section py-4 product-detail-section bg-white">
       <div class="container">
-        <!-- Breadcrumb & Back to Shop (Đồng bộ ChiTietTinTuc) -->
-        <div v-if="!isLoading && !isError && sanPham" class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-4 border-bottom">
-          <nav aria-label="breadcrumb" class="custom-breadcrumb">
-            <ol class="breadcrumb mb-0 align-items-center">
-              <li class="breadcrumb-item">
-                <router-link to="/" class="text-decoration-none text-muted d-flex align-items-center">
-                  <i class="bi bi-house-door-fill me-1"></i> Trang chủ
-                </router-link>
-              </li>
-              <li class="breadcrumb-item">
-                <router-link to="/san-pham" class="text-decoration-none text-muted">Cửa hàng</router-link>
-              </li>
-              <li v-if="sanPham.danh_muc?.parent" class="breadcrumb-item">
-                <router-link :to="{ path: '/san-pham', query: { danh_muc: sanPham.danh_muc.parent.slug } }" class="text-decoration-none text-muted">
-                  {{ sanPham.danh_muc.parent.ten_danh_muc }}
-                </router-link>
-              </li>
-              <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
-                {{ sanPham.danh_muc ? sanPham.danh_muc.ten_danh_muc : 'Sản phẩm' }}
-              </li>
-            </ol>
-          </nav>
+        <!-- Page Header & Breadcrumb (Đồng bộ SoDoPhuTung) -->
+        <template v-if="!isLoading && !isError && sanPham">
+          <div class="detail-page-header mb-3">
+            <h1 class="jpm-page-title mb-1">
+              Chi tiết sản phẩm <span class="text-danger">{{ sanPham.ma_san_pham || sanPham.ten_san_pham }}</span>
+            </h1>
+            <p class="jpm-page-subtitle">
+              Thông tin chi tiết, thông số kỹ thuật và đặt mua vật tư, phụ kiện hàng hải chính hãng tại JPM Marine.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            @click="goBackStore"
-            class="btn-back-diagram"
-            title="Quay lại cửa hàng"
-          >
-            <i class="bi bi-arrow-left"></i>
-            <span>Quay lại cửa hàng</span>
-          </button>
-        </div>
+          <div class="detail-breadcrumb-bar d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <nav aria-label="breadcrumb" class="custom-breadcrumb">
+              <ol class="breadcrumb mb-0 align-items-center">
+                <li class="breadcrumb-item">
+                  <router-link to="/" class="text-decoration-none text-muted d-flex align-items-center">
+                    <i class="bi bi-house-door-fill me-1"></i> Trang chủ
+                  </router-link>
+                </li>
+                <li class="breadcrumb-item">
+                  <router-link to="/san-pham" class="text-decoration-none text-muted">Cửa hàng</router-link>
+                </li>
+                <li v-if="sanPham.danh_muc?.parent" class="breadcrumb-item">
+                  <router-link :to="{ path: '/san-pham', query: { danh_muc: sanPham.danh_muc.parent.slug } }" class="text-decoration-none text-muted">
+                    {{ sanPham.danh_muc.parent.ten_danh_muc }}
+                  </router-link>
+                </li>
+                <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
+                  {{ sanPham.danh_muc ? sanPham.danh_muc.ten_danh_muc : 'Sản phẩm' }}
+                </li>
+              </ol>
+            </nav>
+
+            <button
+              type="button"
+              @click="goBackStore"
+              class="btn-back-diagram"
+              title="Quay lại cửa hàng"
+            >
+              <i class="bi bi-arrow-left"></i>
+              <span>Quay lại cửa hàng</span>
+            </button>
+          </div>
+        </template>
         
         <!-- SKELETON LOADING -->
         <div v-if="isLoading" class="text-center py-5">
@@ -160,9 +171,9 @@
                 <!-- PRODUCT HEADER & PRICING BLOCK (Chuyển tên SP & SKU từ header vào đây) -->
                 <div class="product-info-top mb-3">
                   <div class="product-title-block mb-3">
-                    <h1 class="product-main-title">
+                    <h2 class="product-main-title">
                       {{ sanPham.ten_san_pham }}
-                    </h1>
+                    </h2>
                     <div class="product-sku-info">
                       <span class="sku-label">Mã:</span>
                       <span class="sku-code">{{ sanPham.ma_san_pham }}</span>
@@ -651,6 +662,12 @@ onMounted(() => {
 /* ── EDITORIAL LUXURY TWO-TONE SECTION ARCHITECTURE (MATCHING HOME PAGE) ── */
 .product-detail-section {
   background-color: #ffffff !important;
+}
+
+.detail-breadcrumb-bar {
+  padding-top: 12px;
+  margin-bottom: 24px;
+  border-top: 1px solid #e2e8f0;
 }
 
 .related-products-section {

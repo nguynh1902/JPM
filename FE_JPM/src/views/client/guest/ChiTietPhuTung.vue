@@ -2,38 +2,49 @@
   <div class="main-page">
     <section class="section py-4 product-detail-section bg-white">
       <div class="container">
-        <!-- Breadcrumb & Back to Diagram (Đồng bộ ChiTietTinTuc) -->
-        <div v-if="!isLoading && !isError && phuTung" class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-4 border-bottom">
-          <nav aria-label="breadcrumb" class="custom-breadcrumb">
-            <ol class="breadcrumb mb-0 align-items-center">
-              <li class="breadcrumb-item">
-                <router-link to="/" class="text-decoration-none text-muted d-flex align-items-center">
-                  <i class="bi bi-house-door-fill me-1"></i> Trang chủ
-                </router-link>
-              </li>
-              <li class="breadcrumb-item"><span class="text-muted">Danh mục</span></li>
-              <li class="breadcrumb-item" v-if="phuTung.thuong_hieu">
-                <router-link v-if="phuTung.thuong_hieu?.code" :to="`/thuong-hieu/${phuTung.thuong_hieu.code.toLowerCase()}`" class="text-decoration-none text-muted text-uppercase">
-                  {{ phuTung.thuong_hieu.name }}
-                </router-link>
-                <span v-else class="text-muted text-uppercase">{{ phuTung.thuong_hieu.name }}</span>
-              </li>
-              <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
-                {{ phuTung.nhom_phu_tung ? phuTung.nhom_phu_tung.ten_nhom : 'Phụ tùng' }}
-              </li>
-            </ol>
-          </nav>
+        <!-- Page Header & Breadcrumb (Đồng bộ SoDoPhuTung) -->
+        <template v-if="!isLoading && !isError && phuTung">
+          <div class="detail-page-header mb-3">
+            <h1 class="jpm-page-title mb-1">
+              Chi tiết phụ tùng <span class="text-danger">{{ phuTung.ma_phu_tung }}</span>
+            </h1>
+            <p class="jpm-page-subtitle">
+              Thông số kỹ thuật, khả năng tương thích sơ đồ động cơ và đặt mua phụ tùng {{ phuTung.thuong_hieu?.name || 'chính hãng' }}.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            @click="goBack"
-            class="btn-back-diagram"
-            :title="fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu'"
-          >
-            <i class="bi bi-arrow-left"></i>
-            <span>{{ fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu' }}</span>
-          </button>
-        </div>
+          <div class="detail-breadcrumb-bar d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <nav aria-label="breadcrumb" class="custom-breadcrumb">
+              <ol class="breadcrumb mb-0 align-items-center">
+                <li class="breadcrumb-item">
+                  <router-link to="/" class="text-decoration-none text-muted d-flex align-items-center">
+                    <i class="bi bi-house-door-fill me-1"></i> Trang chủ
+                  </router-link>
+                </li>
+                <li class="breadcrumb-item"><span class="text-muted">Danh mục</span></li>
+                <li class="breadcrumb-item" v-if="phuTung.thuong_hieu">
+                  <router-link v-if="phuTung.thuong_hieu?.code" :to="`/thuong-hieu/${phuTung.thuong_hieu.code.toLowerCase()}`" class="text-decoration-none text-muted text-uppercase">
+                    {{ phuTung.thuong_hieu.name }}
+                  </router-link>
+                  <span v-else class="text-muted text-uppercase">{{ phuTung.thuong_hieu.name }}</span>
+                </li>
+                <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
+                  {{ phuTung.nhom_phu_tung ? phuTung.nhom_phu_tung.ten_nhom : 'Phụ tùng' }}
+                </li>
+              </ol>
+            </nav>
+
+            <button
+              type="button"
+              @click="goBack"
+              class="btn-back-diagram"
+              :title="fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu'"
+            >
+              <i class="bi bi-arrow-left"></i>
+              <span>{{ fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu' }}</span>
+            </button>
+          </div>
+        </template>
         
         <!-- SKELETON LOADING -->
         <div v-if="isLoading" class="text-center py-5">
@@ -159,9 +170,9 @@
                 <!-- PRODUCT HEADER & PRICING BLOCK (Chuyển tên phụ tùng & Part # từ header vào đây) -->
                 <div class="product-info-top mb-3">
                   <div class="product-title-block mb-3">
-                    <h1 class="product-main-title">
+                    <h2 class="product-main-title">
                       {{ phuTung.ten_phu_tung }}
-                    </h1>
+                    </h2>
                     <div class="product-sku-info">
                       <span class="sku-label">Mã:</span>
                       <span class="sku-code">{{ phuTung.ma_phu_tung }}</span>
@@ -1000,6 +1011,12 @@ watch(compatibleModels, (models) => {
 /* ── EDITORIAL LUXURY TWO-TONE SECTION ARCHITECTURE (MATCHING HOME PAGE) ── */
 .product-detail-section {
   background-color: #ffffff !important;
+}
+
+.detail-breadcrumb-bar {
+  padding-top: 12px;
+  margin-bottom: 24px;
+  border-top: 1px solid #e2e8f0;
 }
 
 .related-products-section {
