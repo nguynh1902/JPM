@@ -2,6 +2,7 @@
 
 namespace App\Domain\Analytics\Controllers;
 
+use App\Domain\CMS\Models\LienHe;
 use App\Domain\Procurement\Models\DonNhapHang;
 use App\Domain\Procurement\Models\TonKho;
 use App\Domain\Sales\Models\DonHang;
@@ -127,10 +128,14 @@ class DashboardController extends Controller
             }
         }
 
-        // 1. KPI: TỔNG DOANH THU (Chỉ tính đơn hợp lệ: bỏ đơn hủy trang_thai = 4)
-        $totalSales = (float) DonHang::whereBetween('created_at', [$startDate, $endDate])
-            ->where('trang_thai', '!=', 4)
-            ->sum('tong_tien');
+        // 1. KPI: TỔNG DOANH THU, THỰC THU & CÒN PHẢI THU COD (Chỉ tính đơn hợp lệ: bỏ đơn hủy trang_thai = 4)
+        $salesQuery = DonHang::whereBetween('created_at', [$startDate, $endDate])
+            ->where('trang_thai', '!=', 4);
+        $totalSales = (float) (clone $salesQuery)->sum('tong_tien');
+        $collectedAmount = (float) (clone $salesQuery)->sum('da_thu');
+        $receivableAmount = (float) (clone $salesQuery)
+            ->selectRaw('COALESCE(SUM(CASE WHEN tong_tien > da_thu THEN tong_tien - da_thu ELSE 0 END), 0) as rem')
+            ->value('rem');
 
         $prevSales = (float) DonHang::whereBetween('created_at', [$prevStart, $prevEnd])
             ->where('trang_thai', '!=', 4)
@@ -158,10 +163,24 @@ class DashboardController extends Controller
             ? round((($totalOrders - $prevOrders) / $prevOrders) * 100, 1)
             : ($totalOrders > 0 ? 100 : 0);
 
+        // Trạng thái vận hành trực tiếp (live) cho hàng đợi xử lý
+        $liveOrderCounts = DonHang::whereIn('trang_thai', [0, 1, 2])
+            ->selectRaw('trang_thai, COUNT(*) as cnt')
+            ->groupBy('trang_thai')
+            ->pluck('cnt', 'trang_thai');
+        $processingOrders = (int) (($liveOrderCounts[0] ?? 0) + ($liveOrderCounts[1] ?? 0));
+        $shippingOrders = (int) ($liveOrderCounts[2] ?? 0);
+
         // 3. KPI: YÊU CẦU BÁO GIÁ (Loại trừ báo giá đã hủy trang_thai = 3)
         $totalQuotes = (int) YeuCauBaoGia::whereBetween('created_at', [$startDate, $endDate])
             ->where('trang_thai', '!=', 3)
             ->count();
+        $convertedQuotes = (int) YeuCauBaoGia::whereBetween('created_at', [$startDate, $endDate])
+            ->whereIn('trang_thai', [2, 4])
+            ->count();
+        $quoteConversionRate = $totalQuotes > 0
+            ? round(($convertedQuotes / $totalQuotes) * 100, 1)
+            : 0.0;
         $pendingQuotes = (int) YeuCauBaoGia::where('trang_thai', 0)->count();
         $todayQuotes = (int) YeuCauBaoGia::whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('trang_thai', '!=', 3)
@@ -173,15 +192,33 @@ class DashboardController extends Controller
             ? round((($totalQuotes - $prevQuotes) / $prevQuotes) * 100, 1)
             : ($totalQuotes > 0 ? 100 : 0);
 
-        // 4. KPI: CẢNH BÁO THIẾU HÀNG / GOM PO
+        $depositReportedQuotes = (int) YeuCauBaoGia::where('trang_thai', 1)
+            ->where('da_bao_chuyen_khoan', 1)
+            ->count();
+        $depositReportedOrders = (int) DonHang::whereIn('trang_thai', [0, 1, 2])
+            ->where('da_bao_chuyen_khoan', 1)
+            ->whereColumn('da_thu', '<', 'tong_tien')
+            ->count();
+        $depositReportedCount = $depositReportedQuotes + $depositReportedOrders;
+
+        // 4. KPI: CẢNH BÁO THIẾU HÀNG / GOM PO & HỖ TRỢ KỸ THUẬT
         $replenishStats = TonKho::where('so_luong_dang_giu', '>', 0)
             ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(so_luong_dang_giu), 0) as total_qty')
             ->first();
         $itemsNeedReplenish = (int) ($replenishStats->cnt ?? 0);
         $totalQtyNeedReplenish = (int) ($replenishStats->total_qty ?? 0);
+        $lowStockCount = (int) TonKho::where(function ($q) {
+            $q->where('so_luong_dang_giu', '>', 0)
+              ->orWhereRaw('(so_luong_ton - so_luong_dang_giu) <= 2');
+        })->count();
         $openPOCount = (int) DonNhapHang::whereIn('trang_thai', [0, 1])->count();
+        $newSupportCount = (int) LienHe::where('trang_thai', 'Mới')->count();
 
-        // 5. BIỂU ĐỒ DOANH THU & CHI PHÍ NHẬP HÀNG — Gom chỉ trong 2 truy vấn nhẹ (thay cho 62-648 queries trong vòng lặp)
+        $totalProcurement = (float) DonNhapHang::whereBetween('created_at', [$startDate, $endDate])
+            ->where('trang_thai', '!=', 3)
+            ->sum('tong_tien');
+
+        // 5. BIỂU ĐỒ DOANH THU & THỰC THU (Cùng thang đo tiền bán ra để cột hiển thị cân đối)
         $buckets = $this->buildChartBuckets($period, $startDate, $endDate, $now);
 
         $chartStart = $buckets[0]['start'] ?? $startDate;
@@ -189,15 +226,11 @@ class DashboardController extends Controller
 
         $orderRows = DonHang::whereBetween('created_at', [$chartStart, $chartEnd])
             ->where('trang_thai', '!=', 4)
-            ->get(['created_at', 'tong_tien']);
-
-        $poRows = DonNhapHang::whereBetween('created_at', [$chartStart, $chartEnd])
-            ->where('trang_thai', '!=', 3)
-            ->get(['created_at', 'tong_tien']);
+            ->get(['created_at', 'tong_tien', 'da_thu']);
 
         $chartCategories = [];
         $salesData = [];
-        $procurementData = [];
+        $collectedData = [];
 
         foreach ($buckets as $bucket) {
             $chartCategories[] = $bucket['label'];
@@ -205,23 +238,17 @@ class DashboardController extends Controller
             $bEndTs = $bucket['end']->timestamp;
 
             $sVal = 0.0;
+            $cVal = 0.0;
             foreach ($orderRows as $row) {
                 $ts = $row->created_at ? $row->created_at->timestamp : 0;
                 if ($ts >= $bStartTs && $ts <= $bEndTs) {
                     $sVal += (float) $row->tong_tien;
-                }
-            }
-
-            $pVal = 0.0;
-            foreach ($poRows as $row) {
-                $ts = $row->created_at ? $row->created_at->timestamp : 0;
-                if ($ts >= $bStartTs && $ts <= $bEndTs) {
-                    $pVal += (float) $row->tong_tien;
+                    $cVal += (float) ($row->da_thu ?? 0);
                 }
             }
 
             $salesData[] = round($sVal / 1000000, 2);
-            $procurementData[] = round($pVal / 1000000, 2);
+            $collectedData[] = round($cVal / 1000000, 2);
         }
 
         // 6. PHÂN BỔ LUỒNG GIAO DỊCH (1 query groupBy cho DonHang)
@@ -250,13 +277,13 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($order) {
                 $statusMap = [
-                    0 => ['label' => 'CHỜ XÁC NHẬN', 'class' => 'bg-pastel-warning'],
-                    1 => ['label' => 'ĐANG XỬ LÝ', 'class' => 'bg-pastel-secondary'],
-                    2 => ['label' => 'ĐANG GIAO', 'class' => 'bg-pastel-info'],
-                    3 => ['label' => 'HOÀN TẤT', 'class' => 'bg-pastel-success'],
-                    4 => ['label' => 'ĐÃ HỦY', 'class' => 'bg-pastel-danger'],
+                    0 => ['label' => 'CHỜ XÁC NHẬN', 'class' => 'bg-pastel-warning', 'tab' => 'processing'],
+                    1 => ['label' => 'ĐANG XỬ LÝ', 'class' => 'bg-pastel-secondary', 'tab' => 'processing'],
+                    2 => ['label' => 'ĐANG GIAO', 'class' => 'bg-pastel-info', 'tab' => 'shipping'],
+                    3 => ['label' => 'HOÀN TẤT', 'class' => 'bg-pastel-success', 'tab' => 'completed'],
+                    4 => ['label' => 'ĐÃ HỦY', 'class' => 'bg-pastel-danger', 'tab' => 'cancelled'],
                 ];
-                $st = $statusMap[$order->trang_thai] ?? ['label' => 'KHÔNG RÕ', 'class' => 'bg-pastel-secondary'];
+                $st = $statusMap[$order->trang_thai] ?? ['label' => 'KHÔNG RÕ', 'class' => 'bg-pastel-secondary', 'tab' => 'all'];
                 $name = $order->khachHang ? $order->khachHang->ho_ten : ($order->khach_hang_ten ?? 'Khách mua trực tiếp');
                 $phone = $order->khachHang ? $order->khachHang->so_dien_thoai : ($order->khach_hang_sdt ?? 'N/A');
 
@@ -265,6 +292,7 @@ class DashboardController extends Controller
                     'type' => 'order',
                     'type_label' => 'ĐƠN HÀNG',
                     'type_badge' => 'bg-pastel-warning',
+                    'tab_target' => $st['tab'],
                     'code' => $order->ma_don_hang ?? ('DH-' . $order->id),
                     'customer_name' => $name,
                     'customer_phone' => $phone,
@@ -282,19 +310,20 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($quote) {
                 $statusMap = [
-                    0 => ['label' => 'CHỜ BÁO GIÁ', 'class' => 'bg-pastel-warning'],
-                    1 => ['label' => 'CHỜ KHÁCH CHỐT', 'class' => 'bg-pastel-info'],
-                    2 => ['label' => 'ĐÃ CHỐT', 'class' => 'bg-pastel-success'],
-                    3 => ['label' => 'ĐÃ HỦY', 'class' => 'bg-pastel-danger'],
-                    4 => ['label' => 'HOÀN TẤT', 'class' => 'bg-pastel-success'],
+                    0 => ['label' => 'CHỜ BÁO GIÁ', 'class' => 'bg-pastel-warning', 'tab' => 'pending_quotes'],
+                    1 => ['label' => 'CHỜ KHÁCH CHỐT', 'class' => 'bg-pastel-info', 'tab' => 'quoted_quotes'],
+                    2 => ['label' => 'ĐÃ CHỐT', 'class' => 'bg-pastel-success', 'tab' => 'processing'],
+                    3 => ['label' => 'ĐÃ HỦY', 'class' => 'bg-pastel-danger', 'tab' => 'cancelled'],
+                    4 => ['label' => 'HOÀN TẤT', 'class' => 'bg-pastel-success', 'tab' => 'completed'],
                 ];
-                $st = $statusMap[$quote->trang_thai] ?? ['label' => 'CHỜ XỬ LÝ', 'class' => 'bg-pastel-warning'];
+                $st = $statusMap[$quote->trang_thai] ?? ['label' => 'CHỜ XỬ LÝ', 'class' => 'bg-pastel-warning', 'tab' => 'pending_quotes'];
 
                 return [
                     'id' => $quote->id,
                     'type' => 'quote',
                     'type_label' => 'BÁO GIÁ',
                     'type_badge' => 'bg-pastel-info',
+                    'tab_target' => $st['tab'],
                     'code' => $quote->ma_yeu_cau ?? ('BG-' . $quote->id),
                     'customer_name' => $quote->khach_hang_ten ?? 'Khách yêu cầu báo giá',
                     'customer_phone' => $quote->khach_hang_sdt ?? 'N/A',
@@ -318,24 +347,63 @@ class DashboardController extends Controller
             })
             ->all();
 
+        // 8. TOP MẶT HÀNG / PHỤ TÙNG BÁN CHẠY TRONG KỲ
+        $topSelling = \App\Domain\Sales\Models\ChiTietDonHang::query()
+            ->join('don_hangs', 'chi_tiet_don_hangs.id_don_hang', '=', 'don_hangs.id')
+            ->whereNull('don_hangs.deleted_at')
+            ->where('don_hangs.trang_thai', '!=', 4)
+            ->whereBetween('don_hangs.created_at', [$startDate, $endDate])
+            ->selectRaw("
+                COALESCE(NULLIF(chi_tiet_don_hangs.ma_phu_tung, ''), CONCAT('SP-', chi_tiet_don_hangs.id_san_pham)) as code,
+                COALESCE(NULLIF(chi_tiet_don_hangs.ten_phu_tung, ''), 'Phụ tùng') as name,
+                MAX(chi_tiet_don_hangs.model_may) as model_may,
+                SUM(chi_tiet_don_hangs.so_luong) as qty_sold,
+                SUM(chi_tiet_don_hangs.thanh_tien) as revenue
+            ")
+            ->groupBy('code', 'name')
+            ->orderByDesc('qty_sold')
+            ->limit(5)
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'code' => (string) $row->code,
+                    'name' => (string) $row->name,
+                    'model_may' => (string) ($row->model_may ?? ''),
+                    'qty_sold' => (int) ($row->qty_sold ?? 0),
+                    'revenue' => (float) ($row->revenue ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
+
         return [
             'kpis' => [
                 'total_sales' => $totalSales,
+                'collected_amount' => $collectedAmount,
+                'receivable_amount' => $receivableAmount,
+                'total_procurement' => $totalProcurement,
                 'sales_today' => $todaySales,
                 'sales_growth' => $salesGrowth,
 
                 'total_orders' => $totalOrders,
                 'orders_today' => $todayOrders,
                 'orders_growth' => $ordersGrowth,
+                'processing_orders' => $processingOrders,
+                'shipping_orders' => $shippingOrders,
 
                 'total_quotes' => $totalQuotes,
+                'converted_quotes' => $convertedQuotes,
+                'quote_conversion_rate' => $quoteConversionRate,
                 'pending_quotes' => $pendingQuotes,
+                'deposit_reported_count' => $depositReportedCount,
                 'quotes_today' => $todayQuotes,
                 'quotes_growth' => $quotesGrowth,
 
                 'items_need_replenish' => $itemsNeedReplenish,
                 'total_qty_need_replenish' => $totalQtyNeedReplenish,
+                'low_stock_count' => $lowStockCount,
                 'open_po_count' => $openPOCount,
+                'new_support_count' => $newSupportCount,
             ],
             'revenue_chart' => [
                 'categories' => $chartCategories,
@@ -345,8 +413,8 @@ class DashboardController extends Controller
                         'data' => $salesData,
                     ],
                     [
-                        'name' => 'Chi Phí Nhập Kho PO (Tr.đ)',
-                        'data' => $procurementData,
+                        'name' => 'Đã Thu / Đặt Cọc (Tr.đ)',
+                        'data' => $collectedData,
                     ],
                 ],
                 'current_period_revenue' => $totalSales,
@@ -363,6 +431,7 @@ class DashboardController extends Controller
                 ],
             ],
             'recent_activities' => $allActivities,
+            'top_selling' => $topSelling,
         ];
     }
 

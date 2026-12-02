@@ -2206,6 +2206,17 @@ export default {
       }
     };
   },
+  watch: {
+    '$route.query.tab': {
+      immediate: true,
+      handler(newTab) {
+        const validTabs = ['all', 'pending_quotes', 'quoted_quotes', 'processing', 'shipping', 'completed', 'cancelled'];
+        if (newTab && validTabs.includes(String(newTab))) {
+          this.currentTab = String(newTab);
+        }
+      }
+    }
+  },
   computed: {
     createFormSubtotal() {
       return (this.createOrderForm?.chi_tiet || []).reduce((sum, item) => {

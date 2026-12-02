@@ -6,11 +6,7 @@
         <span class="text-muted fw-light">Quản Trị &amp; Hệ Thống /</span> Cấu Hình Hệ Thống
       </h4>
 
-      <div
-        class="align-items-center gap-2 flex-shrink-0 header-actions-slot"
-        :class="activeTab === 'cache' ? 'd-none d-md-flex is-hidden-slot' : 'd-flex'"
-        :aria-hidden="activeTab === 'cache'"
-      >
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 header-actions-slot">
         <span
           v-if="hasUnsavedChanges"
           class="badge bg-label-warning fw-semibold px-2 py-2"
@@ -22,8 +18,7 @@
           type="button"
           class="btn btn-outline-secondary px-3"
           @click="resetToInitial"
-          :disabled="isSubmitting || !hasUnsavedChanges || activeTab === 'cache'"
-          :tabindex="activeTab === 'cache' ? -1 : 0"
+          :disabled="isSubmitting || !hasUnsavedChanges"
         >
           Đặt lại
         </button>
@@ -31,8 +26,7 @@
           type="button"
           class="btn btn-primary px-4 shadow-sm"
           @click="saveSettings"
-          :disabled="isSubmitting || activeTab === 'cache'"
-          :tabindex="activeTab === 'cache' ? -1 : 0"
+          :disabled="isSubmitting"
         >
           <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
           <i v-else class="bx bx-save me-1"></i>
@@ -784,87 +778,6 @@
           </div>
         </div>
       </div>
-
-      <!-- TAB 4: BỘ NHỚ ĐỆM & HIỆU NĂNG -->
-      <div v-show="activeTab === 'cache'" class="row g-4">
-        <div class="col-12">
-          <div class="card">
-            <div class="card-header border-bottom py-3">
-              <h5 class="mb-0 fw-bold text-dark">Bộ Nhớ Đệm &amp; Hiệu Năng (Cache)</h5>
-            </div>
-
-            <div class="card-body pt-4">
-              <div class="mb-3">
-                <p class="text-dark fw-medium mb-1">
-                  Kiến trúc bộ nhớ đệm: <span class="text-primary fw-semibold">Failover Cache (Redis &rarr; File Driver &rarr; Memory Array)</span>
-                </p>
-                <p class="text-muted small mb-0" style="line-height: 1.6;">
-                  Hệ thống tự động lưu sẵn danh mục Thương hiệu, Loại động cơ, Model và Nhóm phụ tùng vào bộ nhớ đệm tốc độ cao giúp tra cứu nhanh và giảm tải truy vấn cơ sở dữ liệu.
-                </p>
-              </div>
-
-              <div v-if="cacheStats" class="mb-4 p-3 bg-light rounded border">
-                <div class="d-flex align-items-center mb-2">
-                  <i class="bx bx-check-circle text-primary fs-5 me-2"></i>
-                  <span class="fw-semibold text-dark small">Dữ liệu đã nạp sẵn vào bộ nhớ đệm:</span>
-                </div>
-                <div class="row g-2 text-dark small">
-                  <div class="col-6 col-sm-3">
-                    <div class="p-2 border rounded bg-white text-center">
-                      <div class="text-muted small">Thương hiệu</div>
-                      <div class="fw-bold fs-6 text-primary">{{ cacheStats.thuong_hieu ?? cacheStats.cached_brands ?? 0 }}</div>
-                    </div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="p-2 border rounded bg-white text-center">
-                      <div class="text-muted small">Loại động cơ</div>
-                      <div class="fw-bold fs-6 text-primary">{{ cacheStats.loai_dong_co ?? cacheStats.cached_engine_types ?? 0 }}</div>
-                    </div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="p-2 border rounded bg-white text-center">
-                      <div class="text-muted small">Model máy</div>
-                      <div class="fw-bold fs-6 text-primary">{{ cacheStats.dong_co_model ?? cacheStats.cached_models ?? 0 }}</div>
-                    </div>
-                  </div>
-                  <div class="col-6 col-sm-3">
-                    <div class="p-2 border rounded bg-white text-center">
-                      <div class="text-muted small">Nhóm phụ tùng</div>
-                      <div class="fw-bold fs-6 text-primary">{{ cacheStats.nhom_phu_tung ?? cacheStats.cached_part_groups ?? 0 }}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3 border-top">
-                <div class="text-muted small">
-                  Khuyến nghị bấm <strong>Làm Ấm Cache</strong> sau khi thay đổi lớn danh mục để khách tra cứu mượt mà nhất.
-                </div>
-                <div class="d-flex gap-2">
-                  <button
-                    type="button"
-                    class="btn btn-outline-danger px-4"
-                    @click="handleClearCache(false)"
-                    :disabled="isClearingCache"
-                  >
-                    <i class="bx bx-trash me-1"></i> Xóa Trắng Cache
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary px-4 shadow-sm"
-                    @click="handleClearCache(true)"
-                    :disabled="isClearingCache"
-                  >
-                    <span v-if="isClearingCache" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                    <i v-else class="bx bx-bolt-circle me-1"></i>
-                    {{ isClearingCache ? 'Đang làm ấm...' : 'Làm Ấm Cache' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -896,7 +809,6 @@ export default {
       { key: 'company', label: 'Doanh Nghiệp & Bản Đồ', icon: 'bx-buildings' },
       { key: 'appearance', label: 'Giao Diện & Banner', icon: 'bx-image' },
       { key: 'vietqr', label: 'Thanh Toán VietQR', icon: 'bx-qr-scan' },
-      { key: 'cache', label: 'Hiệu Năng & Cache', icon: 'bx-tachometer' },
     ];
 
     // Danh sách dự phòng đầy đủ các ngân hàng Napas247 tại Việt Nam (tự cập nhật từ API chính thức api.vietqr.io/v2/banks)
@@ -1296,25 +1208,6 @@ export default {
       } catch (_) {}
     };
 
-    const isClearingCache = ref(false);
-    const cacheStats = ref(null);
-
-    const handleClearCache = async (warmup = true) => {
-      isClearingCache.value = true;
-      try {
-        const res = await axiosClient.post('/admin/he-thong/clear-cache', { warmup });
-        const payload = res?.success !== undefined ? res : res?.data;
-        if (payload && payload.success) {
-          cacheStats.value = payload.stats || null;
-          toaster.success(payload.message || 'Đã xử lý Cache thành công!');
-        }
-      } catch (err) {
-        toaster.error('Không thể xóa bộ nhớ đệm: ' + (err.response?.data?.message || err.message));
-      } finally {
-        isClearingCache.value = false;
-      }
-    };
-
     const isUploadingBanner = ref(false);
     const currentUploadKey = ref('');
 
@@ -1393,9 +1286,6 @@ export default {
       updateYoutubePreview,
       saveSettings,
       resetToInitial,
-      isClearingCache,
-      cacheStats,
-      handleClearCache,
       bankOptions,
       templateOptions,
       previewQrUrl,
@@ -1419,10 +1309,5 @@ export default {
 <style scoped>
 .cau-hinh-header {
   min-height: 56px;
-}
-
-.header-actions-slot.is-hidden-slot {
-  visibility: hidden;
-  pointer-events: none;
 }
 </style>
