@@ -1,5 +1,48 @@
 <template>
   <div class="jpm-news-detail main-page">
+    <!-- HERO BANNER (Hiển thị khi bài viết không tồn tại / đã xóa để giữ bố cục đồng nhất trang Tin tức) -->
+    <div
+      v-if="!isFetching && (error || !article)"
+      class="store-hero-banner position-relative overflow-hidden"
+      :class="{ 'banner-no-img': !newsBannerUrl }"
+    >
+      <img
+        v-if="newsBannerUrl"
+        :src="newsBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onNewsBannerError"
+      />
+      <div class="store-banner-overlay"></div>
+      <div v-if="!newsBannerUrl" class="banner-placeholder-pattern">
+        <i class="bi bi-newspaper"></i>
+      </div>
+      <div class="container h-100 position-relative z-2">
+        <div class="row h-100 align-items-center">
+          <div class="col-12 col-md-9 col-lg-7 store-banner-content py-4 py-lg-0">
+            <div class="d-inline-flex align-items-center gap-2 store-banner-badge mb-2">
+              <span class="badge-dot"></span>
+              <span>JPM MARINE EDITORIAL</span>
+              <span class="badge-divider">•</span>
+              <span class="badge-sub">BẢN TIN &amp; CẨM NANG</span>
+            </div>
+            <h1 class="store-banner-title mb-2">
+              <template v-if="settings?.news_banner_title">
+                {{ settings.news_banner_title }}
+              </template>
+              <template v-else>
+                Tin tức <span class="text-danger">&amp; cẩm nang</span>
+              </template>
+            </h1>
+            <p class="store-banner-subtitle mb-0">
+              {{ settings?.news_banner_subtitle || 'Tổng hợp những kiến thức chuyên sâu về vận hành tàu thuyền, cẩm nang bảo dưỡng động cơ thủy và xu hướng công nghệ hàng hải.' }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <section class="section inner-page-section bg-white">
       <div class="container">
 
@@ -31,7 +74,7 @@
 
     <!-- ERROR STATE -->
     <JpmEmptyState
-      v-else-if="error"
+      v-else-if="error || !article"
       variant="search"
       title="Không tìm thấy bài viết"
       description="Bài viết này không tồn tại hoặc đã bị xóa."
@@ -535,6 +578,8 @@ import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
+import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { useHeroBanner } from '../../../composables/useHeroBanner';
 import { sanitizeHtml } from '../../../utils/sanitizeHtml';
 
 const toaster = createToaster({ position: 'top-right', duration: 3000 });
@@ -566,6 +611,12 @@ export default {
   components: { JpmEmptyState },
   setup() {
     const route = useRoute();
+    const { settings } = useSiteSettings();
+    const { bannerUrl: newsBannerUrl, onBannerImgError: onNewsBannerError } = useHeroBanner(
+      settings,
+      'news_banner_image',
+      '/client/image/news_banner.png'
+    );
     const articleId = computed(() => route.params.id);
     const activeTocId = ref('');
     const currentHeroIndex = ref(0);
@@ -865,6 +916,9 @@ export default {
       formatDate,
       copyLink,
       shareLink,
+      settings,
+      newsBannerUrl,
+      onNewsBannerError,
       fallback: FALLBACK,
     };
   },

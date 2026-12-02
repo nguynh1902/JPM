@@ -144,49 +144,51 @@
     ════════════════════════════════════════════════════════════════ -->
     <section id="top-destinations" class="py-4 py-md-5" :class="{ 'border-top': featuredMainStory }">
       <div class="container">
-        <!-- Header Toolbar: Tiêu Đề -->
-        <div class="mb-3">
-          <h2 class="section-editorial-title m-0">Khám Phá Theo Chuyên Mục</h2>
-          <p class="section-editorial-subtitle mt-1 mb-0">Lọc bài viết theo danh mục kỹ thuật và công nghệ hàng hải</p>
-        </div>
+        <!-- Header Toolbar: Tiêu Đề & Tabs Danh Mục (Ẩn khi chưa có bài viết nào) -->
+        <template v-if="isFetching || allNews.length > 0">
+          <div class="mb-3">
+            <h2 class="section-editorial-title m-0">Khám Phá Theo Chuyên Mục</h2>
+            <p class="section-editorial-subtitle mt-1 mb-0">Lọc bài viết theo danh mục kỹ thuật và công nghệ hàng hải</p>
+          </div>
 
-        <!-- Dòng Tabs Danh Mục & Link Xem Thêm Chuẩn JPM Cửa Hàng (border-bottom pb-2) -->
-        <div class="news-tabs-wrapper mb-4 border-bottom d-flex align-items-center justify-content-between">
-          <nav class="wireframe-tabs d-flex align-items-center gap-1 overflow-x-auto text-nowrap scrollbar-hidden flex-grow-1">
+          <!-- Dòng Tabs Danh Mục & Link Xem Thêm Chuẩn JPM Cửa Hàng (border-bottom pb-2) -->
+          <div class="news-tabs-wrapper mb-4 border-bottom d-flex align-items-center justify-content-between">
+            <nav class="wireframe-tabs d-flex align-items-center gap-1 overflow-x-auto text-nowrap scrollbar-hidden flex-grow-1">
+              <button
+                v-for="tab in tabs"
+                :key="tab"
+                type="button"
+                class="wireframe-tab-btn"
+                :class="{ active: activeTab === tab }"
+                @click="selectTab(tab)"
+              >
+                <span>{{ tab }}</span>
+              </button>
+            </nav>
+
+            <!-- Link Xem tất cả / Thu gọn nhanh ở header (khi có > 4 bài) -->
             <button
-              v-for="tab in tabs"
-              :key="tab"
+              v-if="topCategoryArticles.length > 4"
               type="button"
-              class="wireframe-tab-btn"
-              :class="{ active: activeTab === tab }"
-              @click="selectTab(tab)"
+              class="jpm-more-link flex-shrink-0 ms-3 pb-2"
+              @click="toggleExpandTopCategory"
             >
-              <span>{{ tab }}</span>
+              <span>{{ isTopCategoryExpanded ? 'Thu gọn' : 'Xem tất cả' }}</span>
+              <i class="bi" :class="isTopCategoryExpanded ? 'bi-arrow-up' : 'bi-arrow-right'"></i>
             </button>
-          </nav>
+          </div>
+        </template>
 
-          <!-- Link Xem tất cả / Thu gọn nhanh ở header (khi có > 4 bài) -->
-          <button
-            v-if="topCategoryArticles.length > 4"
-            type="button"
-            class="jpm-more-link flex-shrink-0 ms-3 pb-2"
-            @click="toggleExpandTopCategory"
-          >
-            <span>{{ isTopCategoryExpanded ? 'Thu gọn' : 'Xem tất cả' }}</span>
-            <i class="bi" :class="isTopCategoryExpanded ? 'bi-arrow-up' : 'bi-arrow-right'"></i>
-          </button>
-        </div>
-
-        <!-- Empty State if search/tab has no results -->
+        <!-- Empty State if no articles yet or search/tab has no results -->
         <JpmEmptyState
           v-if="!isFetching && displayedTopCategoryArticles.length === 0"
-          variant="search"
+          :variant="allNews.length === 0 ? 'empty' : 'search'"
           :compact="true"
-          title="Không tìm thấy bài viết phù hợp"
-          description="Không tìm thấy bài viết nào khớp với bộ lọc hiện tại."
+          :title="allNews.length === 0 ? 'Chưa có bài viết nào được đăng tải' : 'Không tìm thấy bài viết phù hợp'"
+          :description="allNews.length === 0 ? 'Bản tin và cẩm nang kỹ thuật đang được JPM Marine cập nhật.' : 'Không tìm thấy bài viết nào khớp với bộ lọc hiện tại.'"
           class="bg-light rounded-3 my-2 border px-3"
         >
-          <template #action>
+          <template v-if="allNews.length > 0" #action>
             <button type="button" class="btn btn-outline-action" @click="resetFilters">Xem tất cả bài viết</button>
           </template>
         </JpmEmptyState>

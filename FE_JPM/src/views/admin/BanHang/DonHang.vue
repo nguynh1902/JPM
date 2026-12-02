@@ -4334,15 +4334,6 @@ export default {
 .custom-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
-/* Ẩn mũi tên tăng giảm số mặc định của trình duyệt để ô input sạch sẽ */
-input[type=number]::-webkit-inner-spin-button, 
-input[type=number]::-webkit-outer-spin-button { 
-  -webkit-appearance: none; 
-  margin: 0; 
-}
-input[type=number] {
-  -moz-appearance: textfield;
-}
 /* Cố định tiêu đề bảng khi cuộn danh sách phụ tùng */
 .table-sticky-header thead th {
   position: sticky;

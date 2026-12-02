@@ -128,6 +128,17 @@ body.layout-admin .form-control[type="file"]:focus::-webkit-file-upload-button {
   border-color: inherit !important;
 }
 
+/* Ẩn mũi tên tăng/giảm (spinner) mặc định trên ô input[type="number"] toàn dự án */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Fix SweetAlert2 z-index for Sneat template */
 div:where(.swal2-container),
 .swal2-container {

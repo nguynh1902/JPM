@@ -4,118 +4,59 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class FaqSeeder extends Seeder
 {
     public function run(): void
     {
+        $now = now();
+
+        Schema::disableForeignKeyConstraints();
         DB::table('faqs')->truncate();
+        // API & Admin sắp xếp id giảm dần, nên câu quan trọng nhất đặt cuối để đứng STT 1.
         DB::table('faqs')->insert([
-            // Mua hàng & Thanh toán
             [
-                'question' => 'Tôi có thể đặt mua phụ tùng trực tuyến không?',
-                'answer' => 'Có, bạn hoàn toàn có thể tìm kiếm mã phụ tùng (part number) trên website JPM và thêm vào giỏ hàng để đặt mua trực tuyến 24/7.',
-                'category' => 'Mua hàng & Thanh toán',
+                'question' => 'Chính sách bảo hành và đổi trả nếu phụ tùng sai mã hoặc có lỗi kỹ thuật ra sao?',
+                'answer' => 'JPM Marine cam kết cung cấp 100% phụ tùng OEM chính hãng mới nguyên hộp. Quý khách được hỗ trợ đổi trả trong vòng 07 ngày kể từ khi nhận hàng nếu giao sai mã so với báo giá đã chốt hoặc phát sinh lỗi từ nhà sản xuất (yêu cầu còn nguyên tem nhãn, bao bì chưa bóc và chưa dính dầu nhớt). Bảo hành không áp dụng đối với hư hại do lắp đặt sai kỹ thuật, ngập nước hoặc sử dụng sai loại dầu nhớt quy định.',
+                'category' => 'Chính sách bảo hành',
                 'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ],
             [
-                'question' => 'JPM chấp nhận những hình thức thanh toán nào?',
-                'answer' => 'Chúng tôi hỗ trợ chuyển khoản ngân hàng (Vietcombank, MB Bank, Techcombank), thẻ tín dụng quốc tế và thanh toán tiền mặt khi nhận hàng (COD) cho các đơn hàng dưới 20 triệu đồng.',
-                'category' => 'Mua hàng & Thanh toán',
+                'question' => 'JPM Marine giao hàng đi các tỉnh, cảng biển và chành xe như thế nào?',
+                'answer' => 'Phụ tùng có sẵn tại kho được giao hỏa tốc nội thành TP.HCM, gửi chuyển phát nhanh ViettelPost toàn quốc hoặc giao trực tiếp ra chành xe liên tỉnh gần cảng theo yêu cầu của chủ tàu. Cước phí vận chuyển được báo minh bạch trước khi chốt đơn (hoặc khách hàng tự thanh toán trực tiếp với nhà xe); các mã hàng đặt nhập Nhật Bản sẽ được thông báo cụ thể thời gian dự kiến về kho trên phiếu báo giá.',
+                'category' => 'Vận chuyển toàn quốc',
                 'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ],
             [
-                'question' => 'Tôi có thể xuất hóa đơn VAT cho công ty không?',
-                'answer' => 'Chắc chắn rồi. Tại bước thanh toán, vui lòng chọn "Yêu cầu xuất hóa đơn công ty" và điền đầy đủ Mã số thuế cùng Tên công ty. Hóa đơn điện tử sẽ được gửi qua email sau khi giao hàng thành công.',
-                'category' => 'Mua hàng & Thanh toán',
+                'question' => 'Quy trình báo giá, giữ giá 72 giờ và đặt cọc qua VietQR diễn ra như thế nào?',
+                'answer' => 'Với các mặt hàng có sẵn giá niêm yết, quý khách có thể mua hàng trực tiếp trên website. Với phụ tùng cần tra mã chuyên sâu hoặc đặt nhập từ Nhật Bản, sau khi kỹ thuật viên gửi bảng báo giá, đơn giá được bảo lưu hiệu lực trong 72 giờ. Khi xác nhận đơn, quý khách chuyển khoản đặt cọc qua mã VietQR kèm đúng mã đơn để JPM giữ hàng tại kho và thu phần còn lại khi giao nhận.',
+                'category' => 'Báo giá đơn hàng',
                 'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // Vận chuyển & Giao nhận
-            [
-                'question' => 'JPM có giao hàng toàn quốc không?',
-                'answer' => 'Có, JPM hỗ trợ giao hàng trên toàn quốc. Đối với các khu vực biển đảo, chúng tôi sẽ phối hợp với các chành xe và tàu vận tải trung chuyển.',
-                'category' => 'Vận chuyển & Giao nhận',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ],
             [
-                'question' => 'Thời gian giao hàng mất bao lâu?',
-                'answer' => 'Phụ tùng và linh kiện nhỏ mất từ 1-3 ngày làm việc. Đối với động cơ lớn nguyên kiện (Outboard), thời gian vận chuyển xe cẩu chuyên dụng từ 3-7 ngày tùy khoảng cách.',
-                'category' => 'Vận chuyển & Giao nhận',
+                'question' => 'Cách tra cứu đúng mã phụ tùng OEM trên sơ đồ rã máy cho từng đời động cơ?',
+                'answer' => 'Quý khách truy cập mục Tra cứu, lần lượt chọn Thương hiệu, Loại động cơ, Năm sản xuất và Model để mở bản vẽ phân rã kỹ thuật (Exploded Diagram) và đối chiếu đúng số thứ tự (Ref) của từng chi tiết. Trường hợp đời máy cũ không rõ năm hoặc có mã thay thế mới (Supersession), hệ thống sẽ tự gợi ý mã tương đương chuẩn hãng để tránh mua nhầm.',
+                'category' => 'Tra cứu kỹ thuật',
                 'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ],
             [
-                'question' => 'Chi phí vận chuyển động cơ lớn được tính như thế nào?',
-                'answer' => 'Phí vận chuyển sẽ được tự động tính toán dựa trên khối lượng (kg) hoặc kích thước quy đổi (cbm) của kiện hàng và khoảng cách từ kho JPM đến địa chỉ của bạn.',
-                'category' => 'Vận chuyển & Giao nhận',
+                'question' => 'Nếu tem máy bị mờ hoặc chỉ có số Serial động cơ, JPM có hỗ trợ xác định đúng phụ tùng không?',
+                'answer' => 'Có. Số Serial trên thân máy là căn cứ chính xác nhất vì nhiều đời động cơ cùng tên model nhưng khác dải số máy sẽ dùng bộ gioăng, phớt hoặc cánh bơm khác nhau. Quý khách chỉ cần chụp rõ tem số Serial (hoặc ảnh chi tiết cụm máy đang tháo) gửi qua Zalo 0357 993 134 hoặc tạo Yêu cầu báo giá, đội ngũ kỹ thuật JPM Marine sẽ tra catalog hãng và đối chiếu đúng mã OEM trước khi chốt đơn.',
+                'category' => 'Tra cứu kỹ thuật',
                 'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $now,
+                'updated_at' => $now,
             ],
-
-            // Chính sách Bảo hành
-            [
-                'question' => 'Sản phẩm mua tại JPM được bảo hành bao lâu?',
-                'answer' => 'Thời gian bảo hành phụ thuộc vào nhà sản xuất. Động cơ outboard Yamaha/Honda thường được bảo hành 1 năm hoặc 1000 giờ chạy. Phụ tùng thay thế được bảo hành 3-6 tháng.',
-                'category' => 'Chính sách Bảo hành',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'question' => 'Trường hợp nào bị từ chối bảo hành?',
-                'answer' => 'JPM từ chối bảo hành các lỗi do sử dụng sai hướng dẫn, va đập vật lý, sử dụng sai loại dầu nhớt, hoặc động cơ bị ngâm nước biển do lắp đặt sai kỹ thuật.',
-                'category' => 'Chính sách Bảo hành',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // Đổi trả & Hoàn tiền
-            [
-                'question' => 'Làm sao để đổi trả phụ tùng nếu đặt nhầm mã?',
-                'answer' => 'Vui lòng liên hệ CSKH trong vòng 7 ngày kể từ khi nhận hàng. Phụ tùng đổi trả phải còn nguyên tem, bao bì chưa bóc và chưa qua sử dụng hoặc dính dầu mỡ.',
-                'category' => 'Đổi trả & Hoàn tiền',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'question' => 'Tôi sẽ nhận được tiền hoàn lại trong bao lâu?',
-                'answer' => 'Sau khi JPM nhận và kiểm định hàng trả về đạt yêu cầu, tiền hoàn sẽ được chuyển khoản lại vào tài khoản của bạn trong vòng 24 đến 48 giờ làm việc.',
-                'category' => 'Đổi trả & Hoàn tiền',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // Hỗ trợ Kỹ thuật
-            [
-                'question' => 'JPM có hỗ trợ lắp ráp động cơ lên tàu không?',
-                'answer' => 'Có. Với các đơn hàng động cơ công suất lớn, chúng tôi có đội ngũ kỹ thuật viên đến tận xưởng đóng tàu hoặc cảng để trực tiếp lắp đặt và chạy thử nghiệm (Sea trial).',
-                'category' => 'Hỗ trợ Kỹ thuật',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'question' => 'Động cơ báo lỗi trên màn hình, tôi phải làm sao?',
-                'answer' => 'Quý khách vui lòng chụp lại mã lỗi hiển thị trên màn hình điều khiển (hoặc đèn chớp trên động cơ) và gửi cho hotline Kỹ Thuật của JPM. Chúng tôi sẽ chẩn đoán từ xa hoặc cử thợ cắm máy tính kiểm tra.',
-                'category' => 'Hỗ trợ Kỹ thuật',
-                'status' => 'ACTIVE',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
         ]);
+        Schema::enableForeignKeyConstraints();
     }
 }

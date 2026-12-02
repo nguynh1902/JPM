@@ -29,7 +29,6 @@ class DatabaseSeeder extends Seeder
             DanhMucSanPhamSeeder::class,
             SanPhamSeeder::class,
             ChuyenMucSeeder::class,
-            TinTucSeeder::class,
             FaqSeeder::class,
             NhaCungCapSeeder::class,
             KhoSeeder::class,

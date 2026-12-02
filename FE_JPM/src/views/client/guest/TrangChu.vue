@@ -393,7 +393,7 @@
     <!-- ========================================================
          KHỐI 5: TIN TỨC & KINH NGHIỆM (Cẩm nang kỹ thuật hàng hải)
          ======================================================== -->
-    <section class="news-section section home-section-slate">
+    <section v-if="isLoadingNews || (latestNews && latestNews.length > 0)" class="news-section section home-section-slate">
       <div class="container section-title" data-aos="fade-up">
         <h2>Tin tức & Kinh nghiệm</h2>
         <p>Cập nhật kiến thức bảo dưỡng và tin tức mới nhất về thiết bị tàu thuyền</p>
