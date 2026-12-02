@@ -1,20 +1,16 @@
 <template>
   <div class="account-portal-layout flex-grow-1" style="background-color: #f8fafc; min-height: 100vh; padding-bottom: 60px;">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div class="jpm-page-header-band">
-      <div class="container">
-        <span class="jpm-eyebrow">Tài khoản JPM Marine</span>
-        <h1 class="jpm-page-title">
-          {{ titleParts.title }}
-        </h1>
-        <p class="jpm-page-subtitle">
-          {{ titleParts.desc }}
-        </p>
-      </div>
-    </div>
-
     <section class="py-4" style="background: transparent;">
       <div class="container">
+        <div class="mb-4">
+          <h1 class="jpm-page-title mb-1">
+            {{ titleParts.title }}
+          </h1>
+          <p class="jpm-page-subtitle">
+            {{ titleParts.desc }}
+          </p>
+        </div>
+
         <div class="row g-4">
           <!-- SIDEBAR -->
           <AccountSidebar :show-camera="isProfilePage" :custom-name="profileData?.name" :preview-avatar="avatarPreview" @change-avatar="triggerFileInput" />

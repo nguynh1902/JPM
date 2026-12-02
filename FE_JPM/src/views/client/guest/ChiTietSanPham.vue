@@ -1,18 +1,9 @@
 <template>
   <div class="main-page">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div v-if="!isLoading && !isError && sanPham" class="jpm-page-header-band">
+    <section class="section py-4 product-detail-section bg-white">
       <div class="container">
-        <span class="jpm-eyebrow">Cửa hàng phụ tùng</span>
-        <h1 class="jpm-page-title">
-          Chi tiết <span class="text-danger">sản phẩm</span>
-        </h1>
-        <p class="jpm-page-subtitle">
-          Thông tin chi tiết, thông số kỹ thuật và báo giá vật tư hàng hải chính hãng.
-        </p>
-
-        <!-- Breadcrumb & Back to Shop -->
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+        <!-- Breadcrumb & Back to Shop (Đồng bộ ChiTietTinTuc) -->
+        <div v-if="!isLoading && !isError && sanPham" class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-4 border-bottom">
           <nav aria-label="breadcrumb" class="custom-breadcrumb">
             <ol class="breadcrumb mb-0 align-items-center">
               <li class="breadcrumb-item">
@@ -22,33 +13,28 @@
               </li>
               <li class="breadcrumb-item">
                 <router-link to="/san-pham" class="text-decoration-none text-muted">Cửa hàng</router-link>
-                  </li>
-                  <li v-if="sanPham.danh_muc?.parent" class="breadcrumb-item">
-                    <router-link :to="{ path: '/san-pham', query: { danh_muc: sanPham.danh_muc.parent.slug } }" class="text-decoration-none text-muted">
-                      {{ sanPham.danh_muc.parent.ten_danh_muc }}
-                    </router-link>
-                  </li>
-                  <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
-                    {{ sanPham.danh_muc ? sanPham.danh_muc.ten_danh_muc : 'Sản phẩm' }}
-                  </li>
-                </ol>
-              </nav>
+              </li>
+              <li v-if="sanPham.danh_muc?.parent" class="breadcrumb-item">
+                <router-link :to="{ path: '/san-pham', query: { danh_muc: sanPham.danh_muc.parent.slug } }" class="text-decoration-none text-muted">
+                  {{ sanPham.danh_muc.parent.ten_danh_muc }}
+                </router-link>
+              </li>
+              <li class="breadcrumb-item active fw-bold" style="color: var(--heading-color);" aria-current="page">
+                {{ sanPham.danh_muc ? sanPham.danh_muc.ten_danh_muc : 'Sản phẩm' }}
+              </li>
+            </ol>
+          </nav>
 
-              <button 
-                type="button"
-                @click="goBackStore" 
-                class="btn-back-diagram"
-                title="Quay lại cửa hàng"
-              >
-                <i class="bi bi-arrow-left"></i>
-                <span>Quay lại cửa hàng</span>
-              </button>
-            </div>
-      </div>
-    </div>
-
-    <section class="section py-4 product-detail-section bg-white">
-      <div class="container">
+          <button
+            type="button"
+            @click="goBackStore"
+            class="btn-back-diagram"
+            title="Quay lại cửa hàng"
+          >
+            <i class="bi bi-arrow-left"></i>
+            <span>Quay lại cửa hàng</span>
+          </button>
+        </div>
         
         <!-- SKELETON LOADING -->
         <div v-if="isLoading" class="text-center py-5">

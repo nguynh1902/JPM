@@ -2,12 +2,20 @@
   <div class="news-wireframe-page bg-white">
 
     <!-- HERO BANNER TIN TỨC DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !currentNewsBannerImg }" :style="newsBannerStyle">
+    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !newsBannerUrl }">
+      <img
+        v-if="newsBannerUrl"
+        :src="newsBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onNewsBannerError"
+      />
       <!-- Lớp phủ Gradient làm trắng bên trái mềm mại -->
       <div class="store-banner-overlay"></div>
 
       <!-- Watermark họa tiết tạp chí/hàng hải tinh tế khi chưa có ảnh -->
-      <div v-if="!currentNewsBannerImg" class="banner-placeholder-pattern">
+      <div v-if="!newsBannerUrl" class="banner-placeholder-pattern">
         <i class="bi bi-newspaper"></i>
       </div>
 
@@ -361,6 +369,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { useHeroBanner } from '../../../composables/useHeroBanner';
 import { getImageUrl } from '../../../utils/imageUrl';
 import { createToaster } from '../../../utils/notify';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
@@ -375,30 +384,11 @@ export default {
     const route = useRoute();
     const router = useRouter();
     const { settings } = useSiteSettings();
-
-    const getBannerImageUrl = (path) => {
-      if (!path) return '';
-      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
-      return getImageUrl(path);
-    };
-
-    const currentNewsBannerImg = computed(() => {
-      return (settings.value && settings.value.news_banner_image) ? settings.value.news_banner_image : '/client/image/news_banner.png';
-    });
-
-    const newsBannerStyle = computed(() => {
-      const rawPath = currentNewsBannerImg.value;
-      if (rawPath) {
-        const imgUrl = getBannerImageUrl(rawPath);
-        return {
-          backgroundImage: `url("${imgUrl}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center center',
-          backgroundRepeat: 'no-repeat',
-        };
-      }
-      return {};
-    });
+    const { bannerUrl: newsBannerUrl, onBannerImgError: onNewsBannerError } = useHeroBanner(
+      settings,
+      'news_banner_image',
+      '/client/image/news_banner.png'
+    );
 
     const activeTab = ref(route.query.category ? String(route.query.category) : 'Tất cả');
     const searchQuery = ref(route.query.search ? String(route.query.search) : '');
@@ -637,8 +627,8 @@ export default {
 
     return {
       settings,
-      newsBannerStyle,
-      currentNewsBannerImg,
+      newsBannerUrl,
+      onNewsBannerError,
       activeTab,
       tabs,
       searchQuery,

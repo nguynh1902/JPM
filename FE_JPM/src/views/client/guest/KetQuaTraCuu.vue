@@ -2,12 +2,20 @@
   <div class="tra-cuu-results-page main-page" style="position: relative; z-index: 10;">
 
     <!-- HERO BANNER TRA CỨU DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !currentLookupBannerImg }" :style="lookupBannerStyle">
+    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !lookupBannerUrl }">
+      <img
+        v-if="lookupBannerUrl"
+        :src="lookupBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onLookupBannerError"
+      />
       <!-- Lớp phủ Gradient làm trắng bên trái mềm mại -->
       <div class="store-banner-overlay"></div>
 
       <!-- Watermark họa tiết kỹ thuật hàng hải tinh tế khi chưa có ảnh -->
-      <div v-if="!currentLookupBannerImg" class="banner-placeholder-pattern">
+      <div v-if="!lookupBannerUrl" class="banner-placeholder-pattern">
         <i class="bi bi-compass"></i>
       </div>
 
@@ -485,6 +493,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { useHeroBanner } from '../../../composables/useHeroBanner';
 import { getImageUrl } from '../../../utils/imageUrl';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
@@ -503,30 +512,11 @@ export default {
     const queryClient = useQueryClient();
     const cartStore = useCartStore();
     const { settings } = useSiteSettings();
-
-    const getBannerImageUrl = (path) => {
-      if (!path) return '';
-      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
-      return getImageUrl(path);
-    };
-
-    const currentLookupBannerImg = computed(() => {
-      return (settings.value && settings.value.lookup_banner_image) ? settings.value.lookup_banner_image : '/client/image/tracuu_banner.png';
-    });
-
-    const lookupBannerStyle = computed(() => {
-      const rawPath = currentLookupBannerImg.value;
-      if (rawPath) {
-        const imgUrl = getBannerImageUrl(rawPath);
-        return {
-          backgroundImage: `url("${imgUrl}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center center',
-          backgroundRepeat: 'no-repeat',
-        };
-      }
-      return {};
-    });
+    const { bannerUrl: lookupBannerUrl, onBannerImgError: onLookupBannerError } = useHeroBanner(
+      settings,
+      'lookup_banner_image',
+      '/client/image/tracuu_banner.png'
+    );
 
     const autoSynced = reactive({
       thuong_hieu_id: false,
@@ -1203,8 +1193,8 @@ export default {
 
     return {
       settings,
-      currentLookupBannerImg,
-      lookupBannerStyle,
+      lookupBannerUrl,
+      onLookupBannerError,
       localKeyword,
       filters, brands, partGroups, engineTypes, strokeOptions, engineModels,
       filteredBrands, filteredEngineTypes, filteredStrokeOptions, filteredYears, filteredEngineModels,

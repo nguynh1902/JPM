@@ -1,17 +1,8 @@
 <template>
   <div class="interactive-diagram-page main-page">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div class="jpm-page-header-band">
+    <section class="section pt-3 pb-4">
       <div class="container-fluid px-3 px-lg-4 px-xxl-5">
-        <span class="jpm-eyebrow">Sơ đồ phân rã phụ tùng</span>
-        <h1 class="jpm-page-title">
-          Sơ đồ chi tiết <span class="text-danger">{{ modelName }}</span>
-        </h1>
-        <p class="jpm-page-subtitle">
-          Chọn cụm chi tiết trên sơ đồ để xem danh sách phụ tùng tương ứng.
-        </p>
-
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-3 border-bottom">
           <nav aria-label="breadcrumb" class="custom-breadcrumb">
             <ol class="breadcrumb mb-0 align-items-center">
               <li class="breadcrumb-item">
@@ -33,9 +24,9 @@
             </ol>
           </nav>
 
-          <button 
+          <button
             type="button"
-            @click="goBackTraCuu" 
+            @click="goBackTraCuu"
             class="btn-back-diagram"
             title="Quay lại danh sách tra cứu"
           >
@@ -43,11 +34,10 @@
             <span>Quay lại tra cứu</span>
           </button>
         </div>
-      </div>
-    </div>
 
-    <section class="section py-4">
-      <div class="container-fluid px-3 px-lg-4 px-xxl-5">
+        <h1 class="jpm-page-title mb-3">
+          Sơ đồ chi tiết <span class="text-danger">{{ modelName }}</span>
+        </h1>
 
       
       

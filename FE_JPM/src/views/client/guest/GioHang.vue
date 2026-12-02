@@ -1,11 +1,9 @@
 <template>
   <div class="cart-page-bg main-page">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div class="jpm-page-header-band">
+    <section id="cart" class="section py-4 pb-5">
       <div class="container">
-        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
           <div>
-            <span class="jpm-eyebrow">Giỏ hàng &amp; báo giá</span>
             <h1 class="jpm-page-title mb-1">Giỏ hàng <span class="text-danger">báo giá</span></h1>
             <p class="jpm-page-subtitle">Kiểm tra phụ tùng và gửi yêu cầu để nhận báo giá minh bạch từ {{ siteSettings?.company_name || 'JPM Marine' }}.</p>
           </div>
@@ -14,11 +12,6 @@
             <span>Tiếp tục mua sắm</span>
           </router-link>
         </div>
-      </div>
-    </div>
-
-    <section id="cart" class="section py-4 pb-5">
-      <div class="container">
         <!-- TRƯỜNG HỢP 1: GIỎ HÀNG CÓ SẢN PHẨM -->
         <div class="row gy-4" v-if="cartItems.length > 0">
           

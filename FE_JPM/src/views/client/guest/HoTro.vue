@@ -2,12 +2,20 @@
   <div class="support-page pb-5">
 
     <!-- HERO BANNER HỖ TRỢ DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !currentSupportBannerImg }" :style="supportBannerStyle">
+    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !supportBannerUrl }">
+      <img
+        v-if="supportBannerUrl"
+        :src="supportBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onSupportBannerError"
+      />
       <!-- Lớp phủ Gradient làm trắng bên trái mềm mại -->
       <div class="store-banner-overlay"></div>
 
       <!-- Watermark họa tiết kỹ thuật/chăm sóc khách hàng khi chưa có ảnh -->
-      <div v-if="!currentSupportBannerImg" class="banner-placeholder-pattern">
+      <div v-if="!supportBannerUrl" class="banner-placeholder-pattern">
         <i class="bi bi-headset"></i>
       </div>
 
@@ -426,6 +434,7 @@ import { useRoute } from 'vue-router';
 import { useQuery } from '@tanstack/vue-query';
 import axiosClient from '../../../api/axiosClient';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { useHeroBanner } from '../../../composables/useHeroBanner';
 import { getImageUrl } from '../../../utils/imageUrl';
 import {
   parseCompanyBranches,
@@ -443,30 +452,11 @@ export default {
     const isSubmitting = ref(false);
     const faqSearchQuery = ref('');
     const { settings } = useSiteSettings();
-
-    const getBannerImageUrl = (path) => {
-      if (!path) return '';
-      if (typeof path === 'string' && path.startsWith('/assets/')) return path;
-      return getImageUrl(path);
-    };
-
-    const currentSupportBannerImg = computed(() => {
-      return (settings.value && settings.value.support_banner_image) ? settings.value.support_banner_image : '/client/image/hotro_banner.png';
-    });
-
-    const supportBannerStyle = computed(() => {
-      const rawPath = currentSupportBannerImg.value;
-      if (rawPath) {
-        const imgUrl = getBannerImageUrl(rawPath);
-        return {
-          backgroundImage: `url("${imgUrl}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center center',
-          backgroundRepeat: 'no-repeat',
-        };
-      }
-      return {};
-    });
+    const { bannerUrl: supportBannerUrl, onBannerImgError: onSupportBannerError } = useHeroBanner(
+      settings,
+      'support_banner_image',
+      '/client/image/hotro_banner.png'
+    );
 
     // Danh sách cơ sở / chi nhánh đồng bộ từ Cấu Hình Hệ Thống
     const branches = computed(() => parseCompanyBranches(settings.value));
@@ -637,8 +627,8 @@ export default {
 
     return { 
       settings,
-      currentSupportBannerImg,
-      supportBannerStyle,
+      supportBannerUrl,
+      onSupportBannerError,
       branches,
       activeBranchIndex,
       primaryBranch,

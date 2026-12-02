@@ -4,12 +4,19 @@
     <!-- HERO BANNER ĐỒNG BỘ 100% VỚI CỬA HÀNG, TRA CỨU, TIN TỨC, HỖ TRỢ -->
     <div
       class="store-hero-banner position-relative overflow-hidden"
-      :class="{ 'banner-no-img': !currentBannerImg }"
-      :style="bannerStyle"
+      :class="{ 'banner-no-img': !policyBannerUrl }"
     >
+      <img
+        v-if="policyBannerUrl"
+        :src="policyBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onPolicyBannerError"
+      />
       <div class="store-banner-overlay"></div>
 
-      <div v-if="!currentBannerImg" class="banner-placeholder-pattern">
+      <div v-if="!policyBannerUrl" class="banner-placeholder-pattern">
         <i class="bi bi-file-earmark-text"></i>
       </div>
 
@@ -316,7 +323,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useSiteSettings } from '../../../composables/useSiteSettings'
-import { getImageUrl } from '../../../utils/imageUrl'
+import { useHeroBanner } from '../../../composables/useHeroBanner'
 
 const { settings } = useSiteSettings()
 
@@ -332,23 +339,11 @@ const activeSection = ref(sections[0].id)
 
 const companyName = computed(() => settings.value?.company_name || 'JPM Marine')
 
-const getBannerImageUrl = (path) => {
-  if (!path) return ''
-  if (typeof path === 'string' && path.startsWith('/assets/')) return path
-  return getImageUrl(path)
-}
-
-const currentBannerImg = computed(() => {
-  if (settings.value?.support_banner_image) {
-    return getBannerImageUrl(settings.value.support_banner_image)
-  }
-  return ''
-})
-
-const bannerStyle = computed(() => {
-  if (!currentBannerImg.value) return {}
-  return { backgroundImage: `url('${currentBannerImg.value}')` }
-})
+const { bannerUrl: policyBannerUrl, onBannerImgError: onPolicyBannerError } = useHeroBanner(
+  settings,
+  'support_banner_image',
+  '/client/image/hotro_banner.png'
+)
 
 const zaloUrl = computed(() => {
   const configured = (settings.value?.social_zalo || '').trim()

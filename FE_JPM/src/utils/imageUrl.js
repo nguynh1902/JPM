@@ -14,11 +14,15 @@ export function getImageUrl(path, fallback = "") {
     str.startsWith("https://") ||
     str.startsWith("blob:") ||
     str.startsWith("data:") ||
-    str.startsWith("/client/")
+    str.startsWith("/client/") ||
+    str.startsWith("/assets/")
   ) {
     return str;
   }
   const clean = str.replace(/^\/+/, "");
+  if (clean.startsWith("client/") || clean.startsWith("assets/")) {
+    return `/${clean}`;
+  }
   if (clean.startsWith("storage/") || clean.startsWith("uploads/")) {
     return `${BACKEND_BASE}/${clean}`;
   }

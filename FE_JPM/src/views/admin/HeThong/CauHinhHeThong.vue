@@ -658,8 +658,8 @@
                         v-if="formData[banner.imageKey] || banner.defaultImg"
                         :src="getPreviewUrl(formData[banner.imageKey] || banner.defaultImg)"
                         :alt="banner.name"
-                        style="width: 100%; height: 100%; object-fit: cover;"
-                        @error="$event.target.style.display = 'none'"
+                        style="width: 100%; height: 100%; object-fit: cover; object-position: right center;"
+                        @error="(e) => { if (banner.defaultImg && !e.target.dataset.fallbackUsed) { e.target.dataset.fallbackUsed = '1'; e.target.src = banner.defaultImg; } else { e.target.style.display = 'none'; } }"
                       />
                     </div>
 

@@ -2,7 +2,15 @@
   <div class="shop-catalog-page main-page">
 
     <!-- HERO BANNER CỬA HÀNG DÀI NGANG FULL MÀN HÌNH -->
-    <div class="store-hero-banner position-relative overflow-hidden" :style="storeBannerStyle">
+    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !storeBannerUrl }">
+      <img
+        v-if="storeBannerUrl"
+        :src="storeBannerUrl"
+        alt=""
+        aria-hidden="true"
+        class="store-banner-bg-img"
+        @error="onStoreBannerError"
+      />
       <!-- Lớp phủ Gradient làm trắng bên trái mềm mại -->
       <div class="store-banner-overlay"></div>
 
@@ -301,6 +309,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useCartStore } from '../../../stores/cartStore';
 import { createToaster } from '../../../utils/notify';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
+import { useHeroBanner } from '../../../composables/useHeroBanner';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
@@ -536,18 +545,11 @@ const getImageUrl = (path) => {
   return `${baseUrl}${cleanPath}`;
 };
 
-const storeBannerStyle = computed(() => {
-  const rawPath = (settings.value && settings.value.store_banner_image) ? settings.value.store_banner_image : '/client/image/shop_banner.png';
-  const imgUrl = rawPath.startsWith('http') || rawPath.startsWith('/client/') || rawPath.startsWith('/assets/')
-    ? rawPath
-    : getImageUrl(rawPath);
-  return {
-    backgroundImage: `url("${imgUrl}")`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center center',
-    backgroundRepeat: 'no-repeat',
-  };
-});
+const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useHeroBanner(
+  settings,
+  'store_banner_image',
+  '/client/image/shop_banner.png'
+);
 
 const addToCart = (item) => {
   if (!item.is_gia_lien_he && item.so_luong_ton !== undefined && item.so_luong_ton <= 0) {

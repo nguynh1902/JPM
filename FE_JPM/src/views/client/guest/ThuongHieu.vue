@@ -1,19 +1,14 @@
 <template>
   <div class="brand-catalog-page main-page">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div class="jpm-page-header-band">
-      <div class="container">
-        <span class="jpm-eyebrow">Phụ tùng chính hãng</span>
-        <h1 class="jpm-page-title">Tra cứu phụ tùng <span class="text-danger">{{ brandName }}</span></h1>
-        <p class="jpm-page-subtitle">Lựa chọn loại động cơ, năm sản xuất và mã lực để tìm kiếm phụ tùng chính xác nhất.</p>
-      </div>
-    </div>
-
     <!-- ========================================================
          MAIN CATALOG AREA
          ======================================================== -->
     <section class="catalog-content-section py-4 pb-5">
       <div class="container">
+        <div class="mb-4">
+          <h1 class="jpm-page-title mb-1">Tra cứu phụ tùng <span class="text-danger">{{ brandName }}</span></h1>
+          <p class="jpm-page-subtitle">Lựa chọn loại động cơ, năm sản xuất và mã lực để tìm kiếm phụ tùng chính xác nhất.</p>
+        </div>
         <!-- Skeleton Loading khi đang tải dữ liệu -->
         <div v-if="isLoading" class="row g-4">
           <div class="col-lg-3">
@@ -242,10 +237,10 @@
                             >
                               <span v-if="savingModelId === model.id" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                               <template v-else-if="savedModelIds.has(Number(model.id))">
-                                <span class="label-saved"><i class="bi bi-check-lg"></i><span>Đã lưu</span></span>
-                                <span class="label-unsave"><i class="bi bi-x-lg"></i><span>Hủy lưu</span></span>
+                                <i class="bi bi-bookmark-check-fill icon-saved"></i>
+                                <i class="bi bi-bookmark-x-fill icon-unsave"></i>
                               </template>
-                              <span v-else class="label-save"><i class="bi bi-plus-lg"></i><span>Garage</span></span>
+                              <i v-else class="bi bi-bookmark icon-save"></i>
                             </button>
 
                             <router-link
@@ -253,7 +248,7 @@
                               class="btn btn-view-diagram"
                               title="Xem sơ đồ phụ tùng rã máy"
                             >
-                              <span>Sơ Đồ</span>
+                              <span>Xem sơ đồ</span>
                               <i class="bi bi-arrow-right arrow-icon"></i>
                             </router-link>
                           </div>
@@ -693,7 +688,7 @@ const filteredModels = computed(() => {
 }
 
 .th-action {
-  width: 214px;
+  width: 192px;
   padding-right: 24px !important;
   padding-left: 12px !important;
   white-space: nowrap !important;
@@ -763,46 +758,34 @@ const filteredModels = computed(() => {
   font-weight: 600;
 }
 
-/* Nút Lưu vào Garage dạng chữ gọn nhẹ, đồng bộ nút xám / trạng thái Đã lưu dịu mắt */
+/* Nút Bookmark Lưu vào Garage gọn 32x32 */
 .btn-garage-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 32px;
   height: 32px;
-  min-width: 90px;
-  padding: 0 12px;
+  padding: 0;
   border-radius: var(--jpm-radius-control, 8px);
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
   background-color: #ffffff;
   color: #64748b;
-  font-family: var(--default-font, 'Inter', sans-serif);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.92rem;
   line-height: 1;
-  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
   box-shadow: none !important;
   flex-shrink: 0;
 }
 
-.btn-garage-toggle .label-save,
-.btn-garage-toggle .label-saved,
-.btn-garage-toggle .label-unsave {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.btn-garage-toggle .label-unsave {
+.btn-garage-toggle .icon-unsave {
   display: none;
 }
 
 .btn-garage-toggle:hover:not(:disabled) {
   background-color: #f8fafc;
-  border-color: #94a3b8;
+  border-color: #cbd5e1;
   color: var(--jpm-color-navy-dark, #0A1128);
-  transform: translateY(-1px);
 }
 
 .btn-garage-toggle.is-saved {
@@ -817,12 +800,12 @@ const filteredModels = computed(() => {
   color: var(--jpm-status-out-text, #B91C1C);
 }
 
-.btn-garage-toggle.is-saved:hover:not(:disabled) .label-saved {
+.btn-garage-toggle.is-saved:hover:not(:disabled) .icon-saved {
   display: none;
 }
 
-.btn-garage-toggle.is-saved:hover:not(:disabled) .label-unsave {
-  display: inline-flex;
+.btn-garage-toggle.is-saved:hover:not(:disabled) .icon-unsave {
+  display: inline-block;
 }
 
 .btn-garage-toggle:disabled {
@@ -830,18 +813,17 @@ const filteredModels = computed(() => {
   cursor: wait;
 }
 
-/* Nút Thao Tác Sơ Đồ: Đồng bộ 100% với nút Thao Tác bên Sơ Đồ Phụ Tùng */
+/* Nút Thao Tác Xem Sơ Đồ: Button chuẩn cao 32px cân đối cùng nút Bookmark */
 .btn-view-diagram {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 32px;
-  min-width: 88px;
-  padding: 0 14px;
+  padding: 0 13px;
   font-size: 0.84rem;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--jpm-radius-control, 8px);
   color: var(--accent-color, #f82249);
   background-color: #ffffff;
   border: 1px solid var(--accent-color, #f82249);
@@ -903,7 +885,7 @@ const filteredModels = computed(() => {
     padding-right: 8px !important;
   }
   .th-action {
-    width: 186px;
+    width: 172px;
     padding-right: 14px !important;
   }
 }
@@ -925,14 +907,14 @@ const filteredModels = computed(() => {
     padding-left: 8px !important;
   }
   .btn-garage-toggle {
+    width: 28px;
     height: 28px;
-    min-width: 74px;
-    padding: 0 8px;
+    font-size: 0.84rem;
   }
   .btn-view-diagram {
     height: 28px;
-    min-width: 76px;
     padding: 0 10px;
+    font-size: 0.78rem;
   }
 }
 </style>

@@ -1,18 +1,9 @@
 <template>
   <div class="main-page">
-    <!-- HEADER BAND EDITORIAL CHUẨN CLIENT -->
-    <div v-if="!isLoading && !isError && phuTung" class="jpm-page-header-band">
+    <section class="section py-4 product-detail-section bg-white">
       <div class="container">
-        <span class="jpm-eyebrow">Tra cứu kỹ thuật OEM</span>
-        <h1 class="jpm-page-title">
-          Chi tiết <span class="text-danger">phụ tùng</span>
-        </h1>
-        <p class="jpm-page-subtitle">
-          Tra cứu thông số, sơ đồ lắp ráp và mã phụ tùng động cơ thủy chính hãng.
-        </p>
-
-        <!-- Breadcrumb & Back to Diagram -->
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+        <!-- Breadcrumb & Back to Diagram (Đồng bộ ChiTietTinTuc) -->
+        <div v-if="!isLoading && !isError && phuTung" class="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-4 border-bottom">
           <nav aria-label="breadcrumb" class="custom-breadcrumb">
             <ol class="breadcrumb mb-0 align-items-center">
               <li class="breadcrumb-item">
@@ -33,9 +24,9 @@
             </ol>
           </nav>
 
-          <button 
+          <button
             type="button"
-            @click="goBack" 
+            @click="goBack"
             class="btn-back-diagram"
             :title="fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu'"
           >
@@ -43,11 +34,6 @@
             <span>{{ fromModelId ? 'Quay lại sơ đồ' : 'Quay lại tra cứu' }}</span>
           </button>
         </div>
-      </div>
-    </div>
-
-    <section class="section py-4 product-detail-section bg-white">
-      <div class="container">
         
         <!-- SKELETON LOADING -->
         <div v-if="isLoading" class="text-center py-5">
