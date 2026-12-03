@@ -28,24 +28,28 @@
               <i class="bi bi-chevron-down nav-chevron toggle-dropdown" @click.prevent.stop="toggleMobileDropdown('store')"></i>
             </router-link>
             <ul class="store-dropdown" :class="{ 'dropdown-active': openMobileDropdown === 'store' }">
-              <li>
+              <li class="store-dropdown-mode-item">
                 <router-link
                   to="/san-pham"
                   class="store-dropdown-mode-link"
                   :class="{ active: $route.path.startsWith('/san-pham') && !$route.query.danh_muc }"
                 >
-                  <span>Sản phẩm phổ thông</span>
-                  <span class="store-dropdown-mode-tag">Cửa hàng</span>
+                  <span class="store-dropdown-mode-left">
+                    <i class="bi bi-bag-check store-dropdown-mode-icon"></i>
+                    <span>Sản phẩm phổ thông</span>
+                  </span>
                 </router-link>
               </li>
-              <li>
+              <li class="store-dropdown-mode-item is-mode-divider">
                 <router-link
                   to="/tra-cuu"
                   class="store-dropdown-mode-link"
                   :class="{ active: $route.path.startsWith('/tra-cuu') }"
                 >
-                  <span>Phụ tùng động cơ</span>
-                  <span class="store-dropdown-mode-tag is-oem">Theo máy</span>
+                  <span class="store-dropdown-mode-left">
+                    <i class="bi bi-gear-wide-connected store-dropdown-mode-icon"></i>
+                    <span>Phụ tùng động cơ</span>
+                  </span>
                 </router-link>
               </li>
               <li v-for="cat in navCategories" :key="cat.id">
@@ -291,26 +295,54 @@ export default {
   pointer-events: auto !important;
 }
 
-.store-dropdown-mode-link {
+.store-dropdown-mode-item {
+  margin-bottom: 3px;
+}
+
+.store-dropdown-mode-item.is-mode-divider {
+  padding-bottom: 7px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.navmenu .dropdown ul a.store-dropdown-mode-link {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  border: none !important;
   font-weight: 600 !important;
+  background-color: #e2e8f0 !important;
   color: var(--jpm-color-navy-dark, #0A1128) !important;
-  gap: 10px;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
 }
 
-.store-dropdown-mode-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background-color: #f1f5f9;
-  color: #475569;
-  letter-spacing: 0.2px;
+.navmenu .dropdown ul a.store-dropdown-mode-link.active {
+  background-color: #e2e8f0 !important;
+  color: var(--jpm-color-navy-dark, #0A1128) !important;
+}
+
+.navmenu .dropdown ul a.store-dropdown-mode-link:hover,
+.navmenu .dropdown ul li:hover > a.store-dropdown-mode-link,
+.navmenu .dropdown ul a.store-dropdown-mode-link.active:hover,
+.navmenu .dropdown ul li:hover > a.store-dropdown-mode-link.active {
+  background-color: #cbd5e1 !important;
+  color: var(--jpm-color-navy-dark, #0A1128) !important;
+}
+
+.store-dropdown-mode-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.store-dropdown-mode-icon {
+  font-size: 0.92rem !important;
+  line-height: 1;
+  color: var(--jpm-color-navy-dark, #0A1128);
   flex-shrink: 0;
-}
-
-.store-dropdown-mode-tag.is-oem {
-  background-color: rgba(248, 34, 73, 0.1);
-  color: var(--jpm-color-red-marine, #F82249);
 }
 
 /* ===== RIGHT UTILITY ZONE (.header-actions) ===== */

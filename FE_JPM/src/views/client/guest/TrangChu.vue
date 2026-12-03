@@ -121,11 +121,12 @@
               <JpmSelect
                 label="Model động cơ"
                 v-model="selectedModel"
-                :options="engineModels || []"
+                :options="groupedEngineModels"
                 placeholder="Chọn model động cơ"
                 all-option-label="Tất cả model"
                 value-key="id"
                 label-key="ten_model"
+                :fit-longest-option="true"
               />
             </div>
           </div>
@@ -228,6 +229,8 @@
                   :src="brand.logo_path ? (brand.logo_path.startsWith('http') || brand.logo_path.startsWith('/client/') ? brand.logo_path : getImageUrl(brand.logo_path.startsWith('storage/') ? brand.logo_path : 'storage/' + brand.logo_path)) : ''"
                   :alt="brand.name"
                   class="img-fluid"
+                  loading="lazy"
+                  decoding="async"
                   @error="e => e.target.style.display='none'"
                 />
               </router-link>
@@ -323,6 +326,7 @@
                 alt="Động cơ thủy và phụ tùng chính hãng tại JPM Marine"
                 class="about-media-img"
                 loading="lazy"
+                decoding="async"
               />
             </div>
           </div>
@@ -427,6 +431,8 @@
                   :src="getImageUrl(videoArticle.thumbnail) || 'https://placehold.co/800x500/f1f3f5/a1acb8?text=JPM+Marine'"
                   class="img-fluid object-fit-cover h-100 w-100 transition-transform"
                   :alt="videoArticle.title"
+                  loading="lazy"
+                  decoding="async"
                   @error="$event.target.src='https://placehold.co/800x500/f1f3f5/a1acb8?text=JPM+Marine'"
                 >
                 <!-- Badge góc: VIDEO (Nền kính mờ Deep Navy chuẩn Luxury) -->
@@ -488,6 +494,8 @@
                     :src="getImageUrl(item.thumbnail) || 'https://placehold.co/400x300/f1f3f5/a1acb8?text=JPM'"
                     class="img-fluid object-fit-cover h-100 w-100 transition-transform"
                     :alt="item.title"
+                    loading="lazy"
+                    decoding="async"
                     @error="$event.target.src='https://placehold.co/400x300/f1f3f5/a1acb8?text=JPM'"
                   >
                 </div>
@@ -571,6 +579,7 @@ import axiosClient from '../../../api/axiosClient';
 import { useCartStore } from '../../../stores/cartStore';
 import { useSiteSettings } from '../../../composables/useSiteSettings';
 import { parseCompanyBranches } from '../../../utils/googleMaps';
+import { groupModelsByStroke } from '../../../utils/engineModelGrouping';
 import ProductCard from '../../../components/client/ProductCard.vue';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 
@@ -614,6 +623,8 @@ export default {
       queryFn: () => axiosClient.get('/public/dong-co-model', { params: { thuong_hieu_id: selectedBrand.value || undefined, loai_dong_co_id: selectedEngineType.value || undefined, nam_sx: selectedYear.value || undefined } }).then(res => res.data?.data || res.data || res),
       staleTime: 1000 * 60 * 30
     });
+
+    const groupedEngineModels = computed(() => groupModelsByStroke(engineModels.value));
 
     const { data: years } = useQuery({
       queryKey: computed(() => ['public-years-v6', selectedBrand.value || 'all', selectedEngineType.value || 'all']),
@@ -764,6 +775,7 @@ export default {
       brands,
       engineTypes,
       engineModels,
+      groupedEngineModels,
       years,
       selectedBrand,
       selectedEngineType,

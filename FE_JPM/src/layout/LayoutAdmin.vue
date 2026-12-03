@@ -29,6 +29,7 @@ import HeaderAdmin from "../components/admin/HeaderAdmin.vue";
 import NavbarAdmin from "../components/admin/NavbarAdmin.vue";
 import FooterAdmin from "../components/admin/FooterAdmin.vue";
 import { unloadClientCSS } from "../utils/clientCssLoader";
+import "@vueform/multiselect/themes/default.css";
 
 // CSS URLs & Inline Stylesheets (core.css & demo.css dùng ?inline để hỗ trợ Vite HMR tức thì như Client)
 import boxiconsCss from "../assets/admin/template/vendor/fonts/boxicons.css?url";

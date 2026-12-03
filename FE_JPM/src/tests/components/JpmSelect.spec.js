@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import JpmSelect from '@/components/client/JpmSelect.vue';
+import { groupModelsByStroke } from '@/utils/engineModelGrouping';
 
 describe('JpmSelect.vue', () => {
   const options = [
@@ -73,5 +74,43 @@ describe('JpmSelect.vue', () => {
     });
 
     expect(wrapper.find('.select-display-text').text()).toContain('2024');
+  });
+
+  it('supports expandable 2-level stroke groups and selects nested model cleanly', async () => {
+    const grouped = groupModelsByStroke([
+      { id: 10, ten_model: '300HP V8', loai_nhip: '4 Thì' },
+      { id: 11, ten_model: 'F150 2-Stroke', loai_nhip: '2 Thì' },
+      { id: 12, ten_model: 'General Auxiliary', loai_nhip: '' },
+    ]);
+
+    const wrapper = mount(JpmSelect, {
+      props: {
+        modelValue: '',
+        options: grouped,
+        valueKey: 'id',
+        labelKey: 'ten_model',
+        placeholder: 'Tất cả model',
+        allOptionLabel: 'Tất cả model',
+      },
+    });
+
+    await wrapper.find('.custom-select-box').trigger('click');
+
+    const groupRows = wrapper.findAll('.dropdown-group-row');
+    expect(groupRows).toHaveLength(2);
+    expect(groupRows[0].text()).toContain('2 Thì');
+    expect(groupRows[1].text()).toContain('4 Thì');
+    expect(wrapper.findAll('.dropdown-child-option')).toHaveLength(0);
+
+    // Click "4 Thì" to expand nested models without closing the dropdown
+    await groupRows[1].trigger('click');
+    expect(wrapper.find('.custom-dropdown-panel').exists()).toBe(true);
+    const childItems = wrapper.findAll('.dropdown-child-option');
+    expect(childItems).toHaveLength(1);
+    expect(childItems[0].text()).toContain('300HP V8');
+
+    // Select child model -> emits value and closes dropdown
+    await childItems[0].trigger('click');
+    expect(wrapper.emitted('update:modelValue')[0]).toEqual([10]);
   });
 });

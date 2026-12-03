@@ -55,7 +55,7 @@
           v-if="isOpen && !disabled"
           ref="dropdownPanelRef"
           class="custom-dropdown-panel position-absolute"
-          :class="{ 'align-right': alignRight }"
+          :class="{ 'align-right': alignRight, 'is-fit-longest': fitLongestOption }"
           role="listbox"
         >
           <!-- Ô tìm kiếm nếu searchable = true -->
@@ -101,25 +101,63 @@
               <span>{{ emptyText || 'Không tìm thấy dữ liệu' }}</span>
             </li>
 
-            <!-- Các Options hợp lệ -->
-            <li
+            <!-- Các Options hợp lệ (hỗ trợ cả option phẳng và nhóm phân cấp 2 tầng) -->
+            <template
               v-for="(opt, idx) in filteredOptions"
-              :key="getOptionValue(opt)"
-              class="dropdown-item-option d-flex align-items-center justify-content-between"
-              :class="{
-                'active': isOptionSelected(opt),
-                'highlighted': highlightedIndex === idx,
-                'disabled': opt.disabled
-              }"
-              @click="!opt.disabled && handleSelect(opt)"
-              @mouseenter="highlightedIndex = idx"
+              :key="isGroupOption(opt) ? ('grp-' + opt.id) : getOptionValue(opt)"
             >
-              <div class="option-text-wrap me-2">
-                <span class="option-label">{{ getOptionLabel(opt) }}</span>
-                <small v-if="opt.subtitle" class="option-subtitle d-block text-muted">{{ opt.subtitle }}</small>
-              </div>
-              <span v-if="opt.badge" class="badge bg-light text-dark jpm-badge-sm">{{ opt.badge }}</span>
-            </li>
+              <li v-if="isGroupOption(opt)" class="dropdown-group-wrapper">
+                <div
+                  class="dropdown-group-row d-flex align-items-center justify-content-between"
+                  :class="{ 'is-group-active': isGroupChildSelected(opt) }"
+                  @click.stop="toggleGroup(opt)"
+                >
+                  <span class="option-label">{{ getOptionLabel(opt) }}</span>
+                  <i
+                    class="bi bi-chevron-right dropdown-group-chevron ms-auto"
+                    :class="{ expanded: isGroupExpanded(opt) }"
+                  ></i>
+                </div>
+
+                <ul v-if="isGroupExpanded(opt)" class="dropdown-child-list list-unstyled mb-0">
+                  <li
+                    v-for="child in opt.children"
+                    :key="getOptionValue(child)"
+                    class="dropdown-item-option dropdown-child-option d-flex align-items-center gap-2"
+                    :class="{
+                      'active': isOptionSelected(child),
+                      'disabled': child.disabled
+                    }"
+                    @click.stop="!child.disabled && handleSelect(child)"
+                  >
+                    <span class="dropdown-child-dot"></span>
+                    <div class="option-text-wrap me-auto">
+                      <span class="option-label">{{ getOptionLabel(child) }}</span>
+                      <small v-if="child.subtitle" class="option-subtitle d-block text-muted">{{ child.subtitle }}</small>
+                    </div>
+                    <span v-if="child.badge" class="badge bg-light text-dark jpm-badge-sm">{{ child.badge }}</span>
+                  </li>
+                </ul>
+              </li>
+
+              <li
+                v-else
+                class="dropdown-item-option d-flex align-items-center justify-content-between"
+                :class="{
+                  'active': isOptionSelected(opt),
+                  'highlighted': highlightedIndex === idx,
+                  'disabled': opt.disabled
+                }"
+                @click="!opt.disabled && handleSelect(opt)"
+                @mouseenter="highlightedIndex = idx"
+              >
+                <div class="option-text-wrap me-2">
+                  <span class="option-label">{{ getOptionLabel(opt) }}</span>
+                  <small v-if="opt.subtitle" class="option-subtitle d-block text-muted">{{ opt.subtitle }}</small>
+                </div>
+                <span v-if="opt.badge" class="badge bg-light text-dark jpm-badge-sm">{{ opt.badge }}</span>
+              </li>
+            </template>
           </ul>
         </div>
       </transition>
@@ -187,6 +225,10 @@ const props = defineProps({
   emptyText: {
     type: String,
     default: 'Không có dữ liệu'
+  },
+  fitLongestOption: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -199,6 +241,30 @@ const isOpen = ref(false);
 const alignRight = ref(false);
 const searchQuery = ref('');
 const highlightedIndex = ref(-1);
+const expandedGroups = ref({});
+
+function isGroupOption(opt) {
+  return Boolean(opt && typeof opt === 'object' && opt.isGroup === true && Array.isArray(opt.children));
+}
+
+function isGroupChildSelected(grp) {
+  return isGroupOption(grp) && grp.children.some(ch => isOptionSelected(ch));
+}
+
+function isGroupExpanded(grp) {
+  if (searchQuery.value.trim()) return true;
+  if (expandedGroups.value[grp.id] !== undefined) {
+    return expandedGroups.value[grp.id];
+  }
+  return isGroupChildSelected(grp);
+}
+
+function toggleGroup(grp) {
+  expandedGroups.value[grp.id] = !isGroupExpanded(grp);
+  nextTick(() => {
+    updateDropdownAlignment();
+  });
+}
 
 // ─── HELPERS ĐỌC OPTIONS ĐA DẠNG ──────────────────────────────
 function getOptionValue(opt) {
@@ -229,8 +295,15 @@ const hasSelectedValue = computed(() => {
 
 const selectedOptionLabel = computed(() => {
   if (!hasSelectedValue.value) return '';
-  const match = props.options.find(opt => String(getOptionValue(opt)) === String(props.modelValue));
-  return match ? getOptionLabel(match) : String(props.modelValue);
+  for (const opt of props.options) {
+    if (isGroupOption(opt)) {
+      const childMatch = opt.children.find(ch => String(getOptionValue(ch)) === String(props.modelValue));
+      if (childMatch) return getOptionLabel(childMatch);
+    } else if (String(getOptionValue(opt)) === String(props.modelValue)) {
+      return getOptionLabel(opt);
+    }
+  }
+  return String(props.modelValue);
 });
 
 const isSearchVisible = computed(() => {
@@ -240,11 +313,26 @@ const isSearchVisible = computed(() => {
 const filteredOptions = computed(() => {
   if (!searchQuery.value.trim()) return props.options;
   const q = searchQuery.value.toLowerCase().trim();
-  return props.options.filter(opt => {
-    const label = getOptionLabel(opt).toLowerCase();
-    const sub = opt.subtitle ? opt.subtitle.toLowerCase() : '';
-    return label.includes(q) || sub.includes(q);
-  });
+  const res = [];
+  for (const opt of props.options) {
+    if (isGroupOption(opt)) {
+      const matchedChildren = opt.children.filter(ch => {
+        const label = getOptionLabel(ch).toLowerCase();
+        const sub = ch.subtitle ? ch.subtitle.toLowerCase() : '';
+        return label.includes(q) || sub.includes(q);
+      });
+      if (matchedChildren.length > 0) {
+        res.push({ ...opt, children: matchedChildren });
+      }
+    } else {
+      const label = getOptionLabel(opt).toLowerCase();
+      const sub = opt.subtitle ? opt.subtitle.toLowerCase() : '';
+      if (label.includes(q) || sub.includes(q)) {
+        res.push(opt);
+      }
+    }
+  }
+  return res;
 });
 
 // ─── ACTIONS ─────────────────────────────────────────────────
@@ -469,9 +557,8 @@ watch(() => props.options, () => {
 }
 
 /* Đảm bảo danh sách options bên trong Panel luôn có padding & pill đồng bộ chuẩn Cửa Hàng */
-.custom-dropdown-panel .jpm-select-options,
-.custom-dropdown-panel .custom-dropdown-list,
-.custom-dropdown-panel ul {
+.custom-dropdown-panel > .jpm-select-options,
+.custom-dropdown-panel > .custom-dropdown-list {
   position: static !important;
   top: auto !important;
   left: auto !important;
@@ -489,10 +576,25 @@ watch(() => props.options, () => {
   max-height: 368px !important; /* Hiển thị gọn danh sách thương hiệu không dư thanh cuộn */
   overflow-y: auto !important;
   overflow-x: hidden !important;
+  scrollbar-gutter: stable;
   display: flex !important;
   flex-direction: column !important;
   gap: 3px !important;
   list-style: none !important;
+}
+
+.custom-dropdown-panel.is-fit-longest {
+  min-width: 100%;
+  width: max-content !important;
+  max-width: calc(100vw - 24px) !important;
+}
+
+.custom-dropdown-panel.is-fit-longest > .jpm-select-options,
+.custom-dropdown-panel.is-fit-longest > .custom-dropdown-list {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
 }
 
 .dropdown-item-option {
@@ -520,13 +622,13 @@ watch(() => props.options, () => {
 }
 
 @media (max-width: 575.98px) {
-  .custom-dropdown-panel {
+  .custom-dropdown-panel:not(.is-fit-longest) {
     width: 100%;
     max-width: 100%;
   }
-  .dropdown-item-option,
-  .dropdown-item-option .option-text-wrap,
-  .dropdown-item-option .option-label {
+  .custom-dropdown-panel:not(.is-fit-longest) .dropdown-item-option,
+  .custom-dropdown-panel:not(.is-fit-longest) .dropdown-item-option .option-text-wrap,
+  .custom-dropdown-panel:not(.is-fit-longest) .dropdown-item-option .option-label {
     white-space: normal;
     word-break: break-word;
   }
@@ -565,6 +667,88 @@ watch(() => props.options, () => {
   cursor: not-allowed;
 }
 
+/* Phân cấp nhóm 2 tầng trong Dropdown (đồng bộ cây danh mục bên Sản phẩm) */
+.dropdown-group-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.dropdown-group-row {
+  padding: 8px 12px;
+  font-family: var(--default-font, 'Inter', sans-serif);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #334155;
+  border-radius: var(--jpm-radius-control, 8px);
+  cursor: pointer;
+  white-space: nowrap;
+  gap: 10px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dropdown-group-row:hover {
+  background-color: #f1f5f9;
+  color: var(--jpm-color-navy-dark, #0A1128);
+}
+
+.dropdown-group-row.is-group-active {
+  background-color: #f8fafc;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  font-weight: 700;
+}
+
+.dropdown-group-chevron {
+  font-size: 0.76rem;
+  color: inherit;
+  opacity: 0.7;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, opacity 0.15s ease;
+}
+
+.dropdown-group-row:hover .dropdown-group-chevron {
+  opacity: 1;
+}
+
+.dropdown-group-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.custom-dropdown-panel ul.dropdown-child-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  margin: 3px 0 5px 12px !important;
+  padding: 0 0 0 10px !important;
+  border: none !important;
+  border-left: 1.5px solid #e2e8f0 !important;
+  position: static !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.dropdown-child-option {
+  padding: 7px 10px;
+  font-size: 0.85rem;
+}
+
+.dropdown-child-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.dropdown-child-option.active .dropdown-child-dot {
+  opacity: 1;
+}
+
 .option-subtitle {
   font-size: 0.75rem;
 }
@@ -575,13 +759,32 @@ watch(() => props.options, () => {
   padding: 2px 6px;
 }
 
-/* Scrollbar tinh chỉnh */
+/* Scrollbar tinh chỉnh (reset kế thừa scrollbar-color từ parent để WebKit 5px luôn áp dụng) */
+.custom-scrollbar {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+@supports (-moz-appearance: none) {
+  .custom-scrollbar {
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--jpm-neutral-300, #CBD5E1) transparent !important;
+  }
+}
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background: var(--jpm-neutral-300, #CBD5E1);
   border-radius: var(--jpm-radius-badge, 6px);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--jpm-neutral-400, #94A3B8);
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;

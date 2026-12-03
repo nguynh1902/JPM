@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,8 +29,13 @@ class AppServiceProvider extends ServiceProvider
         // 1. Rate Limiters chuẩn doanh nghiệp (dùng Redis làm backend)
         $this->configureRateLimiting();
 
-        // 2. Query time logging (chỉ bật trong môi trường local để debug)
+        // 2. Query time logging & N+1 lazy-loading warning (chỉ ghi log trong môi trường local)
         if (app()->environment('local')) {
+            Model::preventLazyLoading();
+            Model::handleLazyLoadingViolationUsing(function ($model, string $relation) {
+                Log::warning('[N+1 LAZY LOAD] ' . get_class($model) . '::' . $relation);
+            });
+
             DB::listen(function ($query) {
                 if ($query->time > 300) { // Log các query chậm hơn 300ms
                     Log::warning('[SLOW QUERY] ' . $query->time . 'ms | ' . $query->sql, [

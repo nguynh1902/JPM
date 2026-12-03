@@ -114,7 +114,6 @@
                       @click="selectAllCategories"
                     >
                       <span class="catalog-nav-text">Tất cả sản phẩm</span>
-                      <i class="bi bi-chevron-right catalog-nav-arrow ms-auto"></i>
                     </button>
 
                     <!-- Danh mục 2 cấp lấy từ API -->
@@ -131,10 +130,9 @@
                         <span class="catalog-nav-text" :title="parent.ten_danh_muc">{{ parent.ten_danh_muc }}</span>
                         <i
                           v-if="parent.children.length > 0"
-                          class="bi bi-chevron-down catalog-parent-chevron ms-auto"
+                          class="bi bi-chevron-right catalog-parent-chevron ms-auto"
                           :class="{ expanded: isParentExpanded(parent) }"
                         ></i>
-                        <i v-else class="bi bi-chevron-right catalog-nav-arrow ms-auto"></i>
                       </button>
 
                       <div v-if="parent.children.length > 0 && isParentExpanded(parent)" class="catalog-child-list">
@@ -785,17 +783,6 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
   font-weight: 700;
 }
 
-.catalog-parent-row:hover .catalog-nav-arrow {
-  opacity: 0.6;
-  transform: translateX(0);
-}
-
-.catalog-parent-row.active .catalog-nav-arrow {
-  opacity: 1;
-  transform: translateX(0);
-  color: var(--accent-color, #F82249) !important;
-}
-
 .catalog-parent-chevron {
   font-size: 0.78rem;
   color: inherit;
@@ -810,7 +797,7 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
 }
 
 .catalog-parent-chevron.expanded {
-  transform: rotate(180deg);
+  transform: rotate(90deg);
 }
 
 .catalog-child-list {

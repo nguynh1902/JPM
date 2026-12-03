@@ -29,6 +29,7 @@
         :style="{ aspectRatio: aspectRatio, objectFit: 'cover' }"
         @error="handleImageError"
         loading="lazy"
+        decoding="async"
       />
 
       <!-- Badge OEM hoặc Khuyến mãi góc trên trái -->

@@ -69,7 +69,7 @@
           <div class="col-lg-6 d-flex flex-column">
             <router-link :to="`/tin-tuc/${featuredMainStory.id}`" class="text-decoration-none d-block group-hover h-100 d-flex flex-column">
               <div class="latest-main-img position-relative rounded-3 overflow-hidden mb-3 bg-light shadow-xs">
-                <img :src="getImageUrl(featuredMainStory.img)" :alt="featuredMainStory.title" class="w-100 h-100 object-fit-cover transition-transform" @error="onImgError" />
+                <img :src="getImageUrl(featuredMainStory.img)" :alt="featuredMainStory.title" class="w-100 h-100 object-fit-cover transition-transform" decoding="async" fetchpriority="high" @error="onImgError" />
                 <div
                   v-if="featuredMainStory.hasVideo"
                   class="position-absolute top-50 start-50 translate-middle rounded-circle d-flex align-items-center justify-content-center play-circle-btn shadow"
@@ -105,7 +105,7 @@
             >
               <!-- Thumbnail bự ra (16:10, bo góc tròn đẹp) -->
               <div class="latest-side-thumb position-relative rounded-3 overflow-hidden flex-shrink-0 bg-light shadow-xs">
-                <img :src="getImageUrl(story.img)" :alt="story.title" class="w-100 h-100 object-fit-cover transition-transform" @error="onImgError" />
+                <img :src="getImageUrl(story.img)" :alt="story.title" class="w-100 h-100 object-fit-cover transition-transform" loading="lazy" decoding="async" @error="onImgError" />
                 <div
                   v-if="story.hasVideo"
                   class="position-absolute top-50 start-50 translate-middle rounded-circle d-flex align-items-center justify-content-center play-circle-btn-sm shadow"
@@ -199,7 +199,7 @@
             <div class="col" v-for="item in displayedTopCategoryArticles" :key="item.id">
               <router-link :to="`/tin-tuc/${item.id}`" class="text-decoration-none d-block group-hover h-100">
                 <div class="portrait-card-img position-relative overflow-hidden mb-2 bg-light shadow-xs">
-                  <img :src="getImageUrl(item.img)" :alt="item.title" class="w-100 h-100 object-fit-cover transition-transform" @error="onImgError" />
+                  <img :src="getImageUrl(item.img)" :alt="item.title" class="w-100 h-100 object-fit-cover transition-transform" loading="lazy" decoding="async" @error="onImgError" />
                   <div
                     v-if="item.hasVideo"
                     class="position-absolute top-50 start-50 translate-middle rounded-circle d-flex align-items-center justify-content-center play-circle-btn shadow"
@@ -267,6 +267,8 @@
                   :src="getImageUrl(item.img)"
                   :alt="item.title"
                   class="w-100 h-100 object-fit-cover transition-transform"
+                  loading="lazy"
+                  decoding="async"
                   @error="onImgError"
                 />
                 <div

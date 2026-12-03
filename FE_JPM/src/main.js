@@ -1,12 +1,9 @@
-import { createApp } from 'vue'
+import { createApp, defineAsyncComponent } from 'vue'
 import App from './App.vue'
 import 'vue-sonner/style.css'
 import './style.css'
 import router from './router'
-import Admin from './layout/LayoutAdmin.vue'
 import Client from './layout/LayoutClient.vue'
-import Auth from './layout/LayoutAuth.vue'
-import Blank from './layout/LayoutBlank.vue'
 import notify from './utils/notify'
 
 import { createPinia } from 'pinia'
@@ -32,17 +29,14 @@ app.use(VueQueryPlugin, {
 app.use(router)
 app.config.globalProperties.$toast = notify;
 
-import Multiselect from '@vueform/multiselect'
-import '@vueform/multiselect/themes/default.css'
-app.component('v-select', Multiselect)
+// Lazy-load các thư viện & layout chỉ dùng ở Admin / Auth để giảm mạnh dung lượng tải lần đầu cho khách hàng
+app.component('v-select', defineAsyncComponent(() => import('@vueform/multiselect')))
+app.component('apexchart', defineAsyncComponent(() => import('vue3-apexcharts')))
 
-import VueApexCharts from "vue3-apexcharts";
-app.use(VueApexCharts);
-
-app.component("admin-layout", Admin);
+app.component("admin-layout", defineAsyncComponent(() => import('./layout/LayoutAdmin.vue')));
 app.component("client-layout", Client);
-app.component("auth-layout", Auth);
-app.component("blank-layout", Blank);
+app.component("auth-layout", defineAsyncComponent(() => import('./layout/LayoutAuth.vue')));
+app.component("blank-layout", defineAsyncComponent(() => import('./layout/LayoutBlank.vue')));
 
 import { getImageUrl } from './utils/imageUrl'
 

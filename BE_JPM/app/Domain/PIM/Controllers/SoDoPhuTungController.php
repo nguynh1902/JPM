@@ -57,7 +57,7 @@ class SoDoPhuTungController extends Controller
             'may_thuy_model_id' => 'required|integer|exists:dong_co_models,id',
             'nhom_phu_tung_id' => 'required|integer|exists:nhom_phu_tungs,id',
             'hinh_anh' => 'nullable|string|max:500',
-            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
+            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp,avif|extensions:jpg,jpeg,png,webp,avif|max:8192',
             'thu_tu' => 'nullable|integer|min:0',
             'trang_thai' => 'nullable|integer|in:0,1',
             'chiTiet' => 'nullable|array|max:300',
@@ -75,8 +75,14 @@ class SoDoPhuTungController extends Controller
                 $data['hinh_anh'] = ImageUploadService::storeUploadedFile(
                     $request->file('hinh_anh_file'),
                     'uploads/so_dos',
-                    'sodo',
-                    2000
+                    [
+                        'prefix' => 'sodo',
+                        'max_width' => 2200,
+                        'max_kb' => 8192,
+                        'quality' => 92,
+                        'preserve_sharpness' => true,
+                        'public_uploads' => true,
+                    ]
                 );
             }
             if (!isset($data['thu_tu']) || $data['thu_tu'] === null || $data['thu_tu'] === '') {
@@ -130,7 +136,7 @@ class SoDoPhuTungController extends Controller
             'may_thuy_model_id' => 'sometimes|required|integer|exists:dong_co_models,id',
             'nhom_phu_tung_id' => 'sometimes|required|integer|exists:nhom_phu_tungs,id',
             'hinh_anh' => 'nullable|string|max:500',
-            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|extensions:jpg,jpeg,png,webp|max:5120',
+            'hinh_anh_file' => 'nullable|image|mimes:jpeg,png,jpg,webp,avif|extensions:jpg,jpeg,png,webp,avif|max:8192',
             'thu_tu' => 'nullable|integer|min:0',
             'trang_thai' => 'nullable|integer|in:0,1',
             'chiTiet' => 'nullable|array|max:300',
@@ -149,8 +155,14 @@ class SoDoPhuTungController extends Controller
                 $data['hinh_anh'] = ImageUploadService::storeUploadedFile(
                     $request->file('hinh_anh_file'),
                     'uploads/so_dos',
-                    'sodo',
-                    2000
+                    [
+                        'prefix' => 'sodo',
+                        'max_width' => 2200,
+                        'max_kb' => 8192,
+                        'quality' => 92,
+                        'preserve_sharpness' => true,
+                        'public_uploads' => true,
+                    ]
                 );
             } elseif (array_key_exists('hinh_anh', $data) && empty($data['hinh_anh'])) {
                 $oldImgToDelete = $soDo->hinh_anh;

@@ -281,7 +281,6 @@
 </template>
 
 <script>
-import mammoth from 'mammoth';
 import { computed } from 'vue';
 import vSelect from '@vueform/multiselect';
 import axiosClient from '../../../api/axiosClient';
@@ -487,7 +486,10 @@ export default {
       };
 
       try {
-        const arrayBuffer = await file.arrayBuffer();
+        const [{ default: mammoth }, arrayBuffer] = await Promise.all([
+          import('mammoth'),
+          file.arrayBuffer(),
+        ]);
         const result = await mammoth.convertToHtml(
           { arrayBuffer },
           {

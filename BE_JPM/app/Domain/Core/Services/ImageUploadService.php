@@ -20,6 +20,7 @@ class ImageUploadService
         'image/jpeg' => 'jpg',
         'image/png'  => 'png',
         'image/webp' => 'webp',
+        'image/avif' => 'avif',
     ];
 
     /**
@@ -81,9 +82,9 @@ class ImageUploadService
     ): string {
         $options = self::normalizeOptions($directory, $optionsOrPrefix, $maxWidth, $maxBytes);
 
-        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/si', trim($base64), $matches)) {
+        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp|avif);base64,(.+)$/si', trim($base64), $matches)) {
             throw ValidationException::withMessages([
-                'image_base64' => ['Định dạng ảnh không hợp lệ. Chỉ chấp nhận JPG, PNG, WebP.'],
+                'image_base64' => ['Định dạng ảnh không hợp lệ. Chỉ chấp nhận JPG, PNG, WebP, AVIF.'],
             ]);
         }
 
@@ -145,17 +146,20 @@ class ImageUploadService
         $info = @getimagesizefromstring($rawBytes);
         if ($info === false || empty($info['mime']) || !isset(self::ALLOWED_MIMES[$info['mime']])) {
             throw ValidationException::withMessages([
-                'image' => ['Tệp tải lên không phải ảnh hợp lệ (chỉ chấp nhận JPG, PNG, WebP).'],
+                'image' => ['Tệp tải lên không phải ảnh hợp lệ (chỉ chấp nhận JPG, PNG, WebP, AVIF).'],
             ]);
         }
 
         $mime = $info['mime'];
         $ext = self::ALLOWED_MIMES[$mime];
-        $maxWidth = $options['max_width'] ?? 1600;
-        $quality = $options['quality'] ?? 82;
+        $maxWidth = (int) ($options['max_width'] ?? 1600);
+        $quality = (int) ($options['quality'] ?? 82);
+        $preserveSharpness = (bool) ($options['preserve_sharpness'] ?? false);
+        $preferAvif = (bool) ($options['prefer_avif'] ?? !$preserveSharpness);
         $outputBytes = $rawBytes;
+        $wasResized = false;
 
-        // Server-side resize & WebP compression when PHP GD is enabled
+        // Server-side resize & smart compression (AVIF / WebP / Lossless Diagram) when PHP GD is enabled
         if (extension_loaded('gd') && function_exists('imagecreatefromstring')) {
             $srcImage = @imagecreatefromstring($rawBytes);
             if ($srcImage !== false) {
@@ -165,36 +169,77 @@ class ImageUploadService
 
                 if ($origW > $maxWidth && $maxWidth > 0) {
                     $newW = $maxWidth;
-                    $newH = (int) round(($origH / $origW) * $newW);
+                    $newH = max(1, (int) round(($origH / $origW) * $newW));
                     $resized = imagecreatetruecolor($newW, $newH);
                     imagealphablending($resized, false);
                     imagesavealpha($resized, true);
                     imagecopyresampled($resized, $srcImage, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
                     imagedestroy($srcImage);
                     $targetImage = $resized;
+                    $wasResized = true;
+                } else {
+                    imagepalettetotruecolor($targetImage);
+                    imagealphablending($targetImage, true);
+                    imagesavealpha($targetImage, true);
                 }
 
-                ob_start();
-                if (function_exists('imagewebp')) {
-                    imagewebp($targetImage, null, $quality);
-                    $compressed = ob_get_clean();
-                    if ($compressed !== false && strlen($compressed) > 0) {
-                        $outputBytes = $compressed;
-                        $ext = 'webp';
+                $encodedBytes = null;
+                $encodedExt = $ext;
+
+                if ($preserveSharpness && function_exists('imagewebp')) {
+                    // Sơ đồ kỹ thuật EPC: ưu tiên giữ nét chữ số tuyệt đối (WebP lossless hoặc quality cao)
+                    ob_start();
+                    $losslessQuality = defined('IMG_WEBP_LOSSLESS') ? IMG_WEBP_LOSSLESS : max(92, $quality);
+                    @imagewebp($targetImage, null, $losslessQuality);
+                    $candidate = ob_get_clean();
+                    if ($candidate !== false && strlen($candidate) > 0) {
+                        $encodedBytes = $candidate;
+                        $encodedExt = 'webp';
                     }
-                } elseif ($ext === 'png') {
-                    imagepng($targetImage, null, 7);
-                    $compressed = ob_get_clean();
-                    if ($compressed !== false && strlen($compressed) > 0) {
-                        $outputBytes = $compressed;
-                    }
-                } else {
-                    imagejpeg($targetImage, null, $quality);
-                    $compressed = ob_get_clean();
-                    if ($compressed !== false && strlen($compressed) > 0) {
-                        $outputBytes = $compressed;
+                } elseif ($preferAvif && function_exists('imageavif')) {
+                    // Ảnh chụp sản phẩm / tin tức: ưu tiên AVIF (nhẹ hơn WebP ~25-45% cùng độ nét)
+                    $avifQuality = max(48, min(74, $quality - 18));
+                    ob_start();
+                    @imageavif($targetImage, null, $avifQuality, 6);
+                    $candidate = ob_get_clean();
+                    if ($candidate !== false && strlen($candidate) > 0) {
+                        $encodedBytes = $candidate;
+                        $encodedExt = 'avif';
                     }
                 }
+
+                if ($encodedBytes === null && function_exists('imagewebp')) {
+                    ob_start();
+                    @imagewebp($targetImage, null, $quality);
+                    $candidate = ob_get_clean();
+                    if ($candidate !== false && strlen($candidate) > 0) {
+                        $encodedBytes = $candidate;
+                        $encodedExt = 'webp';
+                    }
+                } elseif ($encodedBytes === null && $ext === 'png') {
+                    ob_start();
+                    @imagepng($targetImage, null, 7);
+                    $candidate = ob_get_clean();
+                    if ($candidate !== false && strlen($candidate) > 0) {
+                        $encodedBytes = $candidate;
+                    }
+                } elseif ($encodedBytes === null) {
+                    ob_start();
+                    @imagejpeg($targetImage, null, $quality);
+                    $candidate = ob_get_clean();
+                    if ($candidate !== false && strlen($candidate) > 0) {
+                        $encodedBytes = $candidate;
+                    }
+                }
+
+                // Không bao giờ ghi đè bằng file nặng hơn nếu ảnh gốc chưa bị resize và đã ở định dạng tối ưu
+                if ($encodedBytes !== null && ($wasResized || strlen($encodedBytes) < strlen($rawBytes) || !in_array($ext, ['webp', 'avif'], true))) {
+                    if (!$preserveSharpness || $wasResized || strlen($encodedBytes) <= strlen($rawBytes)) {
+                        $outputBytes = $encodedBytes;
+                        $ext = $encodedExt;
+                    }
+                }
+
                 imagedestroy($targetImage);
             }
         }
