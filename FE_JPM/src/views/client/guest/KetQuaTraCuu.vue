@@ -475,31 +475,14 @@
                   :title="commercialTotal > 0 ? 'Không có mã phụ tùng OEM khớp — có sản phẩm cửa hàng phù hợp' : 'Không tìm thấy phụ tùng hoặc sơ đồ phù hợp'"
                   :description="commercialTotal > 0 ? 'Từ khóa này khớp với danh mục Sản phẩm phổ thông thay vì phụ tùng OEM theo sơ đồ.' : 'Vui lòng kiểm tra lại mã phụ tùng, tên model hoặc thay đổi bộ lọc bên trái.'"
                 >
-                  <template #action>
-                    <div class="d-flex flex-column align-items-center gap-3">
-                      <router-link
-                        v-if="commercialTotal > 0 && filters.keyword"
-                        :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
-                        class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
-                      >
-                        <span>Xem {{ commercialTotal }} sản phẩm ở Sản phẩm phổ thông</span>
-                        <i class="bi bi-arrow-right"></i>
-                      </router-link>
-                      <div class="border-top pt-4 mx-auto w-100" style="max-width: 560px;">
-                        <div class="d-flex flex-column flex-sm-row align-items-center justify-content-center gap-3">
-                          <div class="rounded-circle d-flex justify-content-center align-items-center flex-shrink-0" style="width: 52px; height: 52px; background-color: rgba(248,34,73,0.1);">
-                            <i class="bi bi-headset fs-4" style="color: #f82249;"></i>
-                          </div>
-                          <div class="text-start">
-                            <p class="fw-bold mb-1" style="color: #0A1128; font-size: 0.95rem;">Bạn không tìm thấy phụ tùng mong muốn?</p>
-                            <p class="text-muted mb-0" style="font-size: 0.85rem;">JPM Marine hỗ trợ tra cứu và đặt hàng từ nước ngoài — <strong>Tư vấn miễn phí</strong>.</p>
-                          </div>
-                          <router-link to="/ho-tro" class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center text-uppercase text-nowrap flex-shrink-0" style="letter-spacing: 0.5px;">
-                            <i class="bi bi-telephone-fill me-2"></i> Liên Hệ Ngay
-                          </router-link>
-                        </div>
-                      </div>
-                    </div>
+                  <template #action v-if="commercialTotal > 0 && filters.keyword">
+                    <router-link
+                      :to="{ path: '/san-pham', query: { keyword: filters.keyword } }"
+                      class="btn btn-danger px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                    >
+                      <span>Xem {{ commercialTotal }} sản phẩm ở Sản phẩm phổ thông</span>
+                      <i class="bi bi-arrow-right"></i>
+                    </router-link>
                   </template>
                 </JpmEmptyState>
               </div>
