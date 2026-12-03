@@ -374,7 +374,7 @@
       </section>
 
       <!-- 5. FAQS SECTION with Search -->
-      <section id="faq-section" class="mb-5">
+      <section v-if="isLoadingFaqs || faqs.length > 0" id="faq-section" class="mb-5">
         <div class="row gx-lg-5">
           <div class="col-lg-4 mb-4 mb-lg-0">
             <div class="d-flex align-items-center gap-3 mb-2">
@@ -506,7 +506,7 @@ export default {
       );
     });
 
-    const { data: faqsData } = useQuery({
+    const { data: faqsData, isLoading: isLoadingFaqs } = useQuery({
       queryKey: ['client-faqs'],
       queryFn: async () => {
         const res = await axiosClient.get('/public/faqs', { params: { limit: 100 } });
@@ -659,6 +659,7 @@ export default {
       mapEmbedUrl,
       activeBranchDirectionsUrl,
       faqs, 
+      isLoadingFaqs,
       faqSearchQuery, 
       filteredFaqs, 
       sanitizeHtml,

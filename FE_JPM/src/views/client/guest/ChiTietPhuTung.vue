@@ -387,7 +387,10 @@
     </section>
 
     <!-- NEW SECTIONS -->
-    <section class="section related-products-section py-5 border-top">
+    <section
+      v-if="!isLoading && !isError && phuTung && ((relatedParts && relatedParts.length > 0) || faqs.length > 0)"
+      class="section related-products-section py-5 border-top"
+    >
       <div class="container">
         <!-- PHỤ TÙNG LIÊN QUAN -->
         <div class="mb-5" data-aos="fade-up" v-if="relatedParts && relatedParts.length > 0">
@@ -410,14 +413,14 @@
         </div>
 
         <!-- CÂU HỎI THƯỜNG GẶP -->
-        <div class="mb-5" data-aos="fade-up">
+        <div class="mb-5" data-aos="fade-up" v-if="faqs.length > 0">
           <div class="mb-4 border-bottom pb-2">
             <h4 class="jpm-section-heading">
               Câu hỏi thường gặp
             </h4>
           </div>
           
-          <div class="row g-4" v-if="faqs.length > 0">
+          <div class="row g-4">
             <!-- Cột trái -->
             <div class="col-lg-6">
               <div class="accordion accordion-flush client-faq-accordion" id="faqAccordionLeft">

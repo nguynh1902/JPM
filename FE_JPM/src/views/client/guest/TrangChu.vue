@@ -205,7 +205,11 @@
     <!-- ========================================================
          KHỐI 2: PHỤ TÙNG THEO THƯƠNG HIỆU (Logo nhà sản xuất chính hãng)
          ======================================================== -->
-    <section id="sponsors" class="sponsors section bg-white">
+    <section
+      v-if="isLoadingBrands || (brands && brands.length > 0)"
+      id="sponsors"
+      class="sponsors section bg-white"
+    >
       <div class="container section-title" data-aos="fade-up">
         <h2>Phụ tùng theo thương hiệu</h2>
         <p>Đa dạng các loại phụ tùng chính hãng từ những thương hiệu hàng đầu thế giới</p>
@@ -243,7 +247,10 @@
     <!-- ========================================================
          KHỐI 3: SẢN PHẨM BÁN CHẠY (Linh kiện & phụ tùng tiêu biểu)
          ======================================================== -->
-    <section class="products-section section home-section-slate">
+    <section
+      v-if="isLoadingHotProducts || (hotProducts && hotProducts.length > 0)"
+      class="products-section section home-section-slate"
+    >
       <div class="container section-title" data-aos="fade-up">
         <h2>Sản phẩm bán chạy</h2>
         <p>Những linh kiện phụ tùng được khách hàng tin dùng nhiều nhất tại {{ settings.company_name || 'JPM Marine' }}</p>
@@ -251,7 +258,7 @@
       <div class="container" data-aos="fade-up" data-aos-delay="100">
         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4 justify-content-center">
           <!-- Skeleton khi đang load (8 sản phẩm = 2 hàng) -->
-          <template v-if="!hotProducts || isLoadingHotProducts">
+          <template v-if="isLoadingHotProducts">
             <div class="col" v-for="n in 8" :key="'sk-' + n">
               <ProductCard :loading="true" />
             </div>
@@ -408,9 +415,9 @@
         <div class="row gx-lg-5 gy-4">
 
           <!-- Bài nổi bật (cột trái 5 phần - Dành riêng cho bài viết có Video) -->
-          <div class="col-lg-5">
+          <div :class="(isLoadingNews || sideNews.length > 0) ? 'col-lg-5' : 'col-12 col-lg-8 mx-auto'">
             <!-- Skeleton -->
-            <div v-if="!videoArticle" class="d-flex flex-column h-100">
+            <div v-if="isLoadingNews" class="d-flex flex-column h-100">
               <div class="skeleton-box skeleton-box-full mb-3"></div>
               <div class="px-1">
                 <div class="skeleton-line mb-2 w-50"></div>
@@ -420,7 +427,7 @@
               </div>
             </div>
             <!-- Data thật: Bài viết có video -->
-            <div v-else class="d-flex flex-column h-100 group-hover p-2 position-relative">
+            <div v-else-if="videoArticle" class="d-flex flex-column h-100 group-hover p-2 position-relative">
               <!-- Khung Thumbnail có nút Play Video -->
               <div
                 class="overflow-hidden mb-3 position-relative img-zoom-hover video-thumb-wrap"
@@ -469,9 +476,9 @@
           </div>
 
           <!-- Danh sách bài viết khác (cột phải 7 phần) -->
-          <div class="col-lg-7">
+          <div v-if="isLoadingNews || sideNews.length > 0" class="col-lg-7">
             <!-- Skeleton -->
-            <div v-if="!sideNews || sideNews.length === 0" class="d-flex flex-column justify-content-between gap-3 h-100">
+            <div v-if="isLoadingNews" class="d-flex flex-column justify-content-between gap-3 h-100">
               <div v-for="n in 3" :key="'nsk-'+n" class="d-flex align-items-start p-2">
                 <div class="skeleton-box skeleton-box-sm flex-shrink-0"></div>
                 <div class="ms-3 flex-grow-1">
