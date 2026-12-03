@@ -25,6 +25,7 @@ class LoginRequest extends FormRequest
             'login_id' => 'required|string|max:100',
             'password' => 'required|string|max:100',
             'login_channel' => 'nullable|string|in:client,portal',
+            'device_token' => 'nullable|string|max:128',
         ];
     }
 

@@ -30,7 +30,7 @@ class NhanVienSeeder extends Seeder
                 ['id_tai_khoan' => $staff->id],
                 [
                     'ma_nhan_vien' => 'NV001',
-                    'ho_ten' => 'Nhân Viên Sale',
+                    'ho_ten' => 'Nhân Viên',
                     'so_dien_thoai' => '0909876543',
                 ]
             );

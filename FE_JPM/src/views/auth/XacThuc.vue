@@ -149,25 +149,35 @@
               </form>
             </div>
 
-            <!-- BƯỚC 2: XÁC THỰC 2 LỚP (2FA OTP / MÃ DỰ PHÒNG) -->
+            <!-- BƯỚC 2: XÁC THỰC 2 LỚP (EMAIL OTP / AUTHENTICATOR 2FA) -->
             <div v-else-if="activeForm === 'two_factor'" key="two_factor">
               <div
                 class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3"
                 style="background: rgba(23, 162, 184, 0.2); border: 1px solid rgba(23, 162, 184, 0.5); color: #7dd3fc; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.6px;"
               >
-                <i class="bi bi-shield-check"></i>
-                <span>XÁC THỰC 2 LỚP (2FA)</span>
+                <i :class="twoFactorState.method === 'email' ? 'bi bi-envelope-check' : 'bi bi-shield-check'"></i>
+                <span>{{ twoFactorState.method === 'email' ? 'XÁC THỰC EMAIL (IP / THIẾT BỊ MỚI)' : 'XÁC THỰC 2 LỚP (2FA)' }}</span>
               </div>
 
-              <h2 class="text-white mb-2 auth-heading">Nhập Mã Bảo Mật</h2>
-              <p class="mb-4 auth-subtext">
+              <h2 class="text-white mb-2 auth-heading">
+                {{ twoFactorState.method === 'email' ? 'Nhập Mã Xác Thực Email' : 'Nhập Mã Bảo Mật' }}
+              </h2>
+              <p v-if="twoFactorState.method === 'email'" class="mb-4 auth-subtext">
+                Hệ thống phát hiện đăng nhập từ địa chỉ IP / thiết bị mới
+                <span v-if="twoFactorState.loginIp" class="text-white fw-semibold">({{ twoFactorState.loginIp }})</span>.
+                Vui lòng nhập mã OTP 6 chữ số vừa gửi tới email
+                <span class="text-white fw-semibold">{{ twoFactorState.maskedEmail }}</span>.
+              </p>
+              <p v-else class="mb-4 auth-subtext">
                 Mở ứng dụng <strong>Google / Microsoft Authenticator</strong> cho tài khoản
                 <span class="text-white fw-semibold">{{ twoFactorState.maskedEmail }}</span> và nhập mã 6 chữ số (hoặc mã dự phòng dạng <code>XXXX-XXXX</code>).
               </p>
 
               <form @submit.prevent="handleVerifyTwoFactor">
-                <div class="mb-4">
-                  <label class="form-label text-white auth-label">Mã xác thực 6 số / Mã dự phòng</label>
+                <div class="mb-3">
+                  <label class="form-label text-white auth-label">
+                    {{ twoFactorState.method === 'email' ? 'Mã OTP 6 số từ email' : 'Mã xác thực 6 số / Mã dự phòng' }}
+                  </label>
                   <input
                     type="text"
                     class="form-control minimal-input text-center fw-bold"
@@ -175,20 +185,47 @@
                     placeholder="000000"
                     v-model="twoFactorState.code"
                     autocomplete="one-time-code"
-                    maxlength="12"
+                    :inputmode="twoFactorState.method === 'email' ? 'numeric' : 'text'"
+                    :maxlength="twoFactorState.method === 'email' ? 6 : 12"
                     required
                   />
                 </div>
+
+                <div v-if="twoFactorState.method === 'email'" class="form-check mb-4">
+                  <input
+                    id="trustPortalDevice"
+                    v-model="twoFactorState.trustDevice"
+                    class="form-check-input"
+                    type="checkbox"
+                  />
+                  <label class="form-check-label text-white-50 small" for="trustPortalDevice">
+                    Tin cậy thiết bị này trong 30 ngày (giảm nhắc OTP khi cùng IP)
+                  </label>
+                </div>
+                <div v-else class="mb-4"></div>
 
                 <button type="submit" class="btn w-100 text-white fw-semibold hover-lift-btn auth-submit-btn mb-3" :disabled="isLoading">
                   <span v-if="isLoading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   Xác thực &amp; Đăng nhập
                 </button>
 
-                <div class="text-center">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                   <a href="#" @click.prevent="cancelTwoFactor" class="text-white text-decoration-none small opacity-75">
                     <i class="bi bi-arrow-left me-1"></i> Quay lại đăng nhập
                   </a>
+                  <button
+                    v-if="twoFactorState.method === 'email'"
+                    type="button"
+                    class="btn btn-link p-0 text-info text-decoration-none small fw-semibold"
+                    :disabled="twoFactorState.resendCooldown > 0 || resendingOtp"
+                    @click="handleResendTwoFactor"
+                  >
+                    <span v-if="resendingOtp">Đang gửi lại...</span>
+                    <span v-else-if="twoFactorState.resendCooldown > 0">
+                      Gửi lại mã ({{ twoFactorState.resendCooldown }}s)
+                    </span>
+                    <span v-else>Gửi lại mã OTP</span>
+                  </button>
                 </div>
               </form>
             </div>
@@ -339,10 +376,16 @@ export default {
 
       loginForm: { login_id: '', password: '' },
       twoFactorState: {
+        method: 'totp',
         challengeToken: '',
         maskedEmail: '',
+        loginIp: '',
         code: '',
+        trustDevice: true,
+        resendCooldown: 0,
       },
+      resendingOtp: false,
+      resendTimerId: null,
       
       registerForm: {
         ho: '', ten: '', email: '', phone: '', so_dien_thoai: '', password: '', password_confirmation: '', mat_khau: '', mat_khau_confirmation: '', role: 'user'
@@ -378,7 +421,30 @@ export default {
   mounted() {
     this.syncFormFromRoute();
   },
+  beforeUnmount() {
+    this.clearResendTimer();
+  },
   methods: {
+    clearResendTimer() {
+      if (this.resendTimerId) {
+        clearInterval(this.resendTimerId);
+        this.resendTimerId = null;
+      }
+    },
+    startResendCooldown(seconds = 60) {
+      this.clearResendTimer();
+      const total = Math.max(0, Number(seconds) || 0);
+      this.twoFactorState.resendCooldown = total;
+      if (total <= 0) return;
+      this.resendTimerId = setInterval(() => {
+        if (this.twoFactorState.resendCooldown <= 1) {
+          this.twoFactorState.resendCooldown = 0;
+          this.clearResendTimer();
+          return;
+        }
+        this.twoFactorState.resendCooldown -= 1;
+      }, 1000);
+    },
     syncFormFromRoute() {
       const path = this.$route.path || '';
       this.portalRedirectNotice = null;
@@ -397,7 +463,16 @@ export default {
       }
     },
     cancelTwoFactor() {
-      this.twoFactorState = { challengeToken: '', maskedEmail: '', code: '' };
+      this.clearResendTimer();
+      this.twoFactorState = {
+        method: 'totp',
+        challengeToken: '',
+        maskedEmail: '',
+        loginIp: '',
+        code: '',
+        trustDevice: true,
+        resendCooldown: 0,
+      };
       this.activeForm = 'login';
       this.authStore.error = null;
     },
@@ -508,11 +583,20 @@ export default {
 
       if (result?.ok && result.requires2fa) {
         this.twoFactorState = {
+          method: result.method || 'totp',
           challengeToken: result.challengeToken,
           maskedEmail: result.maskedEmail,
+          loginIp: result.loginIp || '',
           code: '',
+          trustDevice: true,
+          resendCooldown: 0,
         };
         this.activeForm = 'two_factor';
+        if (this.twoFactorState.method === 'email') {
+          this.startResendCooldown(result.resendCooldown ?? 60);
+        } else {
+          this.clearResendTimer();
+        }
         return;
       }
 
@@ -541,16 +625,37 @@ export default {
       const authStore = useAuthStore();
       const result = await authStore.verifyTwoFactor(
         this.twoFactorState.challengeToken,
-        String(this.twoFactorState.code || '').trim()
+        String(this.twoFactorState.code || '').trim(),
+        this.twoFactorState.trustDevice
       );
 
       if (result?.ok) {
+        this.clearResendTimer();
         const cartStore = useCartStore();
         await cartStore.fetchFromCloud();
         this.notify('success', "Xác thực 2 lớp & Đăng nhập thành công!");
         this.$router.push(this.resolvePostLoginTarget(authStore.isStaffOrAdmin));
       } else {
-        this.notify('error', result?.message || "Mã xác thực 2FA không chính xác.");
+        this.notify('error', result?.message || "Mã xác thực không chính xác.");
+      }
+    },
+    async handleResendTwoFactor() {
+      if (this.resendingOtp || this.twoFactorState.resendCooldown > 0) return;
+      this.resendingOtp = true;
+      try {
+        const authStore = useAuthStore();
+        const result = await authStore.resendTwoFactorCode(this.twoFactorState.challengeToken);
+        if (result?.ok) {
+          this.notify('success', result.message || "Đã gửi lại mã xác thực qua email.");
+          this.startResendCooldown(result.resendCooldown ?? 60);
+        } else {
+          if (result?.retryAfter) {
+            this.startResendCooldown(result.retryAfter);
+          }
+          this.notify('error', result?.message || "Không thể gửi lại mã OTP.");
+        }
+      } finally {
+        this.resendingOtp = false;
       }
     },
     async handleRegister() {

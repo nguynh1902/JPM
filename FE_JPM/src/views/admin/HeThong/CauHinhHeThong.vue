@@ -713,6 +713,9 @@
                       :can-clear="false"
                       placeholder="Tìm hoặc chọn ngân hàng..."
                     />
+                    <small class="text-muted d-block mt-1">
+                      Danh sách chuẩn mã BIN Napas 247 từ VietQR.io (không tự gõ tên tự do để tránh lỗi App ngân hàng không nhận diện được ngân hàng khi quét).
+                    </small>
                   </div>
 
                   <div class="row g-3 mb-3">
@@ -737,9 +740,13 @@
                         type="text"
                         id="vietqr_prefix"
                         class="form-control text-uppercase"
-                        placeholder="COC hoặc JPM"
+                        maxlength="8"
+                        placeholder="JPM hoặc COC"
                         v-model="formData.vietqr_prefix"
                       />
+                      <small class="text-muted d-block mt-1">
+                        2–8 chữ in hoa không dấu (VD: <code>JPM</code>, <code>COC</code>), không chứa <code>DH</code> hoặc <code>YCBG</code>.
+                      </small>
                     </div>
                   </div>
 
@@ -776,13 +783,21 @@
                       <span class="badge bg-label-primary">{{ formData.vietqr_bank_id || 'STB' }}</span>
                     </div>
 
-                    <div class="bg-white p-2 rounded shadow-sm border mb-3 d-inline-block">
+                    <div class="bg-white p-3 rounded shadow-sm border mb-3 d-inline-block">
                       <img
                         :src="previewQrUrl"
                         alt="Preview VietQR Napas"
                         class="img-fluid rounded"
-                        style="max-height: 240px; width: 100%; max-width: 220px; object-fit: contain;"
+                        style="max-height: 220px; width: 100%; max-width: 210px; object-fit: contain;"
                       />
+                      <div class="mt-2 lh-sm">
+                        <div class="fw-bold text-dark" style="font-size: 0.82rem;">
+                          {{ (formData.vietqr_account_name || 'NGUYEN THANH VIET').toUpperCase() }}
+                        </div>
+                        <div class="font-monospace fw-semibold text-secondary" style="font-size: 0.84rem;">
+                          {{ formData.vietqr_account_no || '0357993134' }}
+                        </div>
+                      </div>
                     </div>
 
                     <div class="text-start small bg-white p-3 rounded border w-100 mb-2">
@@ -800,7 +815,7 @@
                       </div>
                       <div class="d-flex justify-content-between py-1">
                         <span class="text-muted">Nội dung mẫu:</span>
-                        <span class="fw-bold text-danger font-monospace">{{ (formData.vietqr_prefix || 'COC').trim().toUpperCase() }} YCBG-DEMO</span>
+                        <span class="fw-bold text-danger font-monospace">{{ (formData.vietqr_prefix || 'JPM').trim().toUpperCase() }} YCBG-DEMO</span>
                       </div>
                     </div>
 
@@ -901,6 +916,8 @@ export default {
 
     const bankOptions = ref([...fallbackBankOptions]);
 
+    const popularBankOrder = ['STB', 'VCB', 'ICB', 'BIDV', 'VBA', 'MB', 'TCB', 'ACB', 'VPB', 'TPB', 'HDB', 'VIB', 'SHB', 'MSB', 'OCB'];
+
     const fetchVietQrBanks = async () => {
       try {
         const res = await fetch('https://api.vietqr.io/v2/banks');
@@ -913,7 +930,15 @@ export default {
               value: b.code,
               shortName: b.shortName || b.code,
               label: `${b.shortName || b.code} (${b.code}) - ${b.name}`,
-            }));
+            }))
+            .sort((a, b) => {
+              const idxA = popularBankOrder.indexOf(a.value);
+              const idxB = popularBankOrder.indexOf(b.value);
+              if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+              if (idxA !== -1) return -1;
+              if (idxB !== -1) return 1;
+              return a.label.localeCompare(b.label, 'vi');
+            });
           if (liveBanks.length > 0) {
             bankOptions.value = liveBanks;
           }
@@ -924,9 +949,8 @@ export default {
     };
 
     const templateOptions = [
-      { value: 'compact', label: 'Gọn sạch: Mã QR + Logo Napas & Ngân hàng (Khuyên dùng)' },
-      { value: 'compact2', label: 'Đầy đủ: Kèm Tên chủ TK, Số TK và Số tiền ở chân ảnh QR' },
-      { value: 'qr_only', label: 'Đơn giản: Chỉ hiển thị mã QR vuông' },
+      { value: 'compact', label: 'Chuẩn gọn sạch: Logo VietQR + Mã QR + Napas & Ngân hàng (Khuyên dùng)' },
+      { value: 'qr_only', label: 'Đơn giản: Chỉ hiển thị mã QR vuông (Tên & STK hiện phía dưới)' },
     ];
 
     const defaultData = {
@@ -962,7 +986,7 @@ export default {
       vietqr_account_no: '0357993134',
       vietqr_account_name: 'NGUYEN THANH VIET',
       vietqr_template: 'compact',
-      vietqr_prefix: 'COC',
+      vietqr_prefix: 'JPM',
       smtp_enabled: '0',
       smtp_host: 'smtp.gmail.com',
       smtp_port: '587',
@@ -1067,15 +1091,15 @@ export default {
       }
     });
 
-    // Live Preview VietQR
+    // Live Preview VietQR (dùng mẫu sạch không chèn dòng "Số tiền:" và mở số tiền để quét test tự do)
     const previewQrUrl = computed(() => {
       const bankId = formData.vietqr_bank_id || 'STB';
       const accountNo = (formData.vietqr_account_no || '').trim() || '0357993134';
-      const template = formData.vietqr_template || 'compact';
+      const template = formData.vietqr_template === 'qr_only' ? 'qr_only' : 'compact';
       const accountName = encodeURIComponent((formData.vietqr_account_name || 'NGUYEN THANH VIET').trim().toUpperCase());
-      const prefix = (formData.vietqr_prefix || 'COC').trim().toUpperCase();
-      const addInfo = encodeURIComponent(`${prefix} YCBG-DEMO`);
-      return `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=1000000&addInfo=${addInfo}&accountName=${accountName}`;
+      const cleanPrefix = (formData.vietqr_prefix || 'JPM').replace(/[^A-Za-z0-9]/g, '').trim().toUpperCase() || 'JPM';
+      const addInfo = encodeURIComponent(`${cleanPrefix} YCBG-DEMO`);
+      return `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?addInfo=${addInfo}&accountName=${accountName}`;
     });
 
     const { data: serverConfigs, isFetching } = useQuery({
@@ -1116,7 +1140,11 @@ export default {
             return;
           }
           if (Object.prototype.hasOwnProperty.call(formData, item.khoa_cau_hinh)) {
-            formData[item.khoa_cau_hinh] = item.gia_tri ?? '';
+            if (item.khoa_cau_hinh === 'vietqr_template') {
+              formData.vietqr_template = item.gia_tri === 'qr_only' ? 'qr_only' : 'compact';
+            } else {
+              formData[item.khoa_cau_hinh] = item.gia_tri ?? '';
+            }
           }
         });
         formData.smtp_password = '';
@@ -1240,6 +1268,14 @@ export default {
         toaster.warning('Vui lòng nhập đầy đủ Số Tài Khoản và Tên Chủ Tài Khoản VietQR.');
         return false;
       }
+      const normalizedPrefix = String(formData.vietqr_prefix || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (normalizedPrefix.length < 2 || normalizedPrefix.length > 8 || normalizedPrefix.includes('DH') || normalizedPrefix.includes('YCBG')) {
+        activeTab.value = 'vietqr';
+        toaster.warning('Tiền tố nội dung chuyển khoản phải gồm 2–8 ký tự chữ/số không dấu và không chứa "DH" hoặc "YCBG".');
+        return false;
+      }
+      formData.vietqr_prefix = normalizedPrefix;
+      formData.vietqr_template = formData.vietqr_template === 'qr_only' ? 'qr_only' : 'compact';
       return true;
     };
 

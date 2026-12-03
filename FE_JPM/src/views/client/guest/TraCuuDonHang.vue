@@ -417,7 +417,7 @@
         :show="showDepositReportModal"
         :code="result?.data?.ma_don_hang || ''"
         :amount-formatted="vietQrData?.amount_formatted || formatCurrency(result?.data?.tien_coc_yeu_cau || 0)"
-        :transfer-content="vietQrData?.transfer_content || (result?.data?.ma_don_hang ? `COC ${result.data.ma_don_hang}` : '')"
+        :transfer-content="vietQrData?.transfer_content || (result?.data?.ma_don_hang ? `JPM ${result.data.ma_don_hang}` : '')"
         :bank-name="vietQrData?.bank_name || settings?.vietqr_bank_name || ''"
         :submitting="isSubmittingReport"
         @close="showDepositReportModal = false"

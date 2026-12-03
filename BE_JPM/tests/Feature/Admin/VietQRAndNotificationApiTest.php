@@ -157,3 +157,58 @@ it('can flush and warm up catalog cache', function () {
                  ]
              ]);
 });
+
+it('coerces compact2 template to compact, omits zero amount, and resolves real order codes past bank noise', function () {
+    \App\Domain\Core\Models\CauHinh::updateOrCreate(
+        ['khoa_cau_hinh' => 'vietqr_template'],
+        ['gia_tri' => 'compact2', 'loai_gia_tri' => 'text', 'trang_thai' => 1]
+    );
+    \App\Domain\Sales\Services\VietQRService::clearBankConfigCache();
+
+    $paidOrder = DonHang::create([
+        'ma_don_hang' => 'DH-ZERO-004',
+        'tong_tien' => 1500000,
+        'tien_coc_yeu_cau' => 500000,
+        'da_thu' => 1500000,
+        'trang_thai' => 1,
+        'trang_thai_thanh_toan' => 2,
+        'khach_hang_ten' => 'Tran Thi C',
+        'khach_hang_sdt' => '0909998887',
+    ]);
+
+    $qrRes = $this->getJson('/api/public/vietqr/don-hang/' . $paidOrder->ma_don_hang);
+    $qrRes->assertStatus(200);
+    $qrUrl = (string) $qrRes->json('qr_url');
+    expect($qrUrl)->toContain('-compact.png?');
+    expect($qrUrl)->not->toContain('compact2');
+    expect($qrUrl)->not->toContain('amount=');
+
+    $pendingOrder = DonHang::create([
+        'ma_don_hang' => 'DH-NOISE-005',
+        'tong_tien' => 2000000,
+        'tien_coc_yeu_cau' => 500000,
+        'da_thu' => 0,
+        'trang_thai' => 0,
+        'trang_thai_thanh_toan' => 0,
+        'khach_hang_ten' => 'Pham Van D',
+        'khach_hang_sdt' => '0908887776',
+    ]);
+
+    $webhookToken = config('services.sepay.webhook_token');
+    $reconRes = $this->withHeaders([
+        'Authorization' => 'Apikey ' . $webhookToken,
+    ])->postJson('/api/webhooks/payment/reconciliation', [
+        'amountIn' => 500000,
+        'transactionContent' => 'MBVCB.99123.DH-FAKE-999 COCDH COC DH-NOISE-005 CHUYEN KHOAN',
+        'referenceNumber' => 'TX_NOISE_005',
+        'gateway' => 'Sacombank',
+    ]);
+
+    $reconRes->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'matched' => 'don_hang',
+            'order_code' => 'DH-NOISE-005',
+            'payment_status' => 1,
+        ]);
+});

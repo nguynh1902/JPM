@@ -170,14 +170,14 @@ class CauHinhSeeder extends Seeder
             [
                 'khoa_cau_hinh' => 'vietqr_template',
                 'gia_tri'       => 'compact',
-                'mo_ta'         => 'Kiểu hiển thị mã QR VietQR (compact, compact2, qr_only)',
+                'mo_ta'         => 'Kiểu hiển thị mã QR VietQR (compact, qr_only)',
                 'loai_gia_tri'  => 'text',
                 'trang_thai'    => 1,
             ],
             [
                 'khoa_cau_hinh' => 'vietqr_prefix',
-                'gia_tri'       => 'COC',
-                'mo_ta'         => 'Tiền tố cú pháp nội dung chuyển khoản cọc (VD: COC, JPM COC...)',
+                'gia_tri'       => 'JPM',
+                'mo_ta'         => 'Tiền tố cú pháp nội dung chuyển khoản cọc (VD: JPM, COC...)',
                 'loai_gia_tri'  => 'text',
                 'trang_thai'    => 1,
             ],

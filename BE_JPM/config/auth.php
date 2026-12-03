@@ -114,4 +114,16 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Portal Email OTP on New IP / Untrusted Device
+    |--------------------------------------------------------------------------
+    | 'auto'   : Bat khi SMTP da duoc cau hinh (an toan cho local log mailer)
+    | 'new_ip' : Luon xac thuc Email OTP khi Admin/Nhan vien dang nhap tu IP/may la
+    | 'always' : Luon yeu cau Email OTP moi lan dang nhap Portal
+    | 'off'    : Tat xac thuc Email OTP qua IP la
+    */
+    'portal_email_otp_mode' => env('PORTAL_EMAIL_OTP_MODE', 'auto'),
+    'portal_trusted_device_days' => (int) env('PORTAL_TRUSTED_DEVICE_DAYS', 30),
+
 ];

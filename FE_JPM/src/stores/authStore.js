@@ -35,7 +35,7 @@ export const useAuthStore = defineStore("auth", {
     token: localStorage.getItem("auth_token") || null, // Token của Sanctum
     loading: false, // Trạng thái đang gọi API
     error: null, // Thông báo lỗi nếu có
-    errorCode: null, // Mã lỗi nghiệp vụ (PORTAL_LOGIN_REQUIRED, ACCOUNT_LOCKED...)
+    errorCode: null, // Mã lỗi nghiệp vụ (INVALID_CREDENTIALS, ACCOUNT_LOCKED...)
   }),
 
   getters: {
@@ -142,6 +142,12 @@ export const useAuthStore = defineStore("auth", {
         };
         if (payload.login_channel) {
           body.login_channel = payload.login_channel;
+          if (payload.login_channel === "portal") {
+            const deviceToken = localStorage.getItem("jpm_portal_device_token");
+            if (deviceToken) {
+              body.device_token = deviceToken;
+            }
+          }
         }
         const response = await axiosClient.post("/login", body);
 
@@ -149,9 +155,12 @@ export const useAuthStore = defineStore("auth", {
           return {
             ok: true,
             requires2fa: true,
+            method: response.data?.method || "totp",
             challengeToken: response.data?.challenge_token || "",
             maskedEmail: response.data?.masked_email || "",
+            loginIp: response.data?.login_ip || "",
             expiresIn: response.data?.expires_in || 300,
+            resendCooldown: response.data?.resend_cooldown ?? 60,
           };
         }
 
@@ -179,7 +188,7 @@ export const useAuthStore = defineStore("auth", {
     /**
      * Bước 2 đăng nhập khi tài khoản đã bật Xác thực 2 lớp (2FA)
      */
-    async verifyTwoFactor(challengeToken, code) {
+    async verifyTwoFactor(challengeToken, code, trustDevice = true) {
       this.loading = true;
       this.error = null;
       this.errorCode = null;
@@ -188,14 +197,18 @@ export const useAuthStore = defineStore("auth", {
         const response = await axiosClient.post("/login/2fa", {
           challenge_token: challengeToken,
           code,
+          trust_device: Boolean(trustDevice),
         });
 
         if (response.success && response.data?.token && response.data?.user) {
-          const { token, user } = response.data;
+          const { token, user, trusted_device_token: trustedDeviceToken } = response.data;
           this.token = token;
           this.user = user;
           localStorage.setItem("auth_token", token);
           localStorage.setItem("auth_user", JSON.stringify(user));
+          if (trustedDeviceToken) {
+            localStorage.setItem("jpm_portal_device_token", trustedDeviceToken);
+          }
           return { ok: true };
         }
 
@@ -206,6 +219,31 @@ export const useAuthStore = defineStore("auth", {
         return { ok: false, message: this.error };
       } finally {
         this.loading = false;
+      }
+    },
+
+    /**
+     * Gửi lại mã OTP đăng nhập qua Email cho Portal Admin / Nhân viên
+     */
+    async resendTwoFactorCode(challengeToken) {
+      this.error = null;
+      try {
+        const response = await axiosClient.post("/login/2fa/resend", {
+          challenge_token: challengeToken,
+        });
+        if (response.success) {
+          return {
+            ok: true,
+            message: response.message || "Đã gửi lại mã xác thực qua email.",
+            resendCooldown: response.data?.resend_cooldown ?? 60,
+          };
+        }
+        const msg = response.message || "Không thể gửi lại mã xác thực.";
+        return { ok: false, message: msg };
+      } catch (err) {
+        const msg = err.response?.data?.message || "Không thể gửi lại mã xác thực.";
+        const retryAfter = err.response?.data?.data?.retry_after;
+        return { ok: false, message: msg, retryAfter };
       }
     },
     /**

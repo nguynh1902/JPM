@@ -80,7 +80,7 @@ class VaiTroSeeder extends Seeder
         $staff = User::firstOrCreate(
             ['email' => 'staff@jpm.com'],
             [
-                'name' => 'Nhân Viên Sale',
+                'name' => 'Nhân Viên',
                 'password' => Hash::make('12345678'),
                 'phone' => '0909876543',
                 'avatar' => $avatarUrl,

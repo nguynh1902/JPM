@@ -1,0 +1,144 @@
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+    container_name: jpm_nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    depends_on:
+      - backend
+    volumes:
+      - be_uploads:/var/www/html/public/uploads:ro
+      - be_storage:/var/www/html/storage/app:ro
+    networks:
+      - jpm_internal
+
+  backend:
+    build:
+      context: ./BE_JPM
+      dockerfile: Dockerfile
+    container_name: jpm_backend
+    restart: unless-stopped
+    env_file:
+      - ./BE_JPM/.env
+    environment:
+      RUN_MIGRATIONS: "true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - be_storage:/var/www/html/storage/app
+      - be_uploads:/var/www/html/public/uploads
+    networks:
+      - jpm_internal
+
+  queue:
+    build:
+      context: ./BE_JPM
+      dockerfile: Dockerfile
+    container_name: jpm_queue
+    restart: unless-stopped
+    env_file:
+      - ./BE_JPM/.env
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: ["php", "artisan", "queue:work", "redis", "--sleep=3", "--tries=3", "--max-time=3600"]
+    depends_on:
+      - backend
+      - mysql
+      - redis
+    volumes:
+      - be_storage:/var/www/html/storage/app
+      - be_uploads:/var/www/html/public/uploads
+    networks:
+      - jpm_internal
+
+  scheduler:
+    build:
+      context: ./BE_JPM
+      dockerfile: Dockerfile
+    container_name: jpm_scheduler
+    restart: unless-stopped
+    env_file:
+      - ./BE_JPM/.env
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      - backend
+      - mysql
+      - redis
+    volumes:
+      - be_storage:/var/www/html/storage/app
+      - be_uploads:/var/www/html/public/uploads
+    networks:
+      - jpm_internal
+
+  mysql:
+    image: mysql:8.0
+    container_name: jpm_mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-db_jpm}
+      MYSQL_USER: ${MYSQL_USER:-jpm_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in root .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in root .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - jpm_internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: jpm_redis
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in root .env}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - jpm_internal
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: jpm_meilisearch
+    profiles: ["search"]
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY must be set in root .env}
+    volumes:
+      - meili_data:/meili_data
+    networks:
+      - jpm_internal
+
+volumes:
+  mysql_data:
+  redis_data:
+  be_storage:
+  be_uploads:
+  meili_data:
+
+networks:
+  jpm_internal:
+    driver: bridge

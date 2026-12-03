@@ -11,6 +11,7 @@ use App\Domain\IAM\Controllers\SystemLogController;
 // Auth Routes (Public) - Protected by Rate Limiting
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/login/2fa', [AuthController::class, 'verifyTwoFactorLogin'])->middleware('throttle:login');
+Route::post('/login/2fa/resend', [AuthController::class, 'resendTwoFactorCode'])->middleware('throttle:login');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:login');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:login');

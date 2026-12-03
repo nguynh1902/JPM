@@ -41,14 +41,20 @@ class AuthController extends Controller
             }
 
             if (($result['status'] ?? null) === 'requires_2fa') {
+                $method = (string) ($result['method'] ?? 'totp');
                 return response()->json([
                     'success'      => true,
                     'requires_2fa' => true,
-                    'message'      => 'Vui lòng nhập mã xác thực 2 lớp (2FA) từ ứng dụng Authenticator.',
+                    'message'      => $method === 'email'
+                        ? 'Phát hiện đăng nhập từ IP/thiết bị mới. Vui lòng nhập mã OTP vừa gửi tới email của bạn.'
+                        : 'Vui lòng nhập mã xác thực 2 lớp (2FA) từ ứng dụng Authenticator.',
                     'data'         => [
+                        'method'          => $method,
                         'challenge_token' => $result['challenge_token'],
                         'masked_email'    => $result['masked_email'],
+                        'login_ip'        => $result['login_ip'] ?? null,
                         'expires_in'      => $result['expires_in'],
+                        'resend_cooldown' => $result['resend_cooldown'] ?? 60,
                     ],
                 ], 200);
             }
@@ -73,7 +79,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Bước 2 đăng nhập khi tài khoản đã kích hoạt Xác thực 2 lớp (2FA)
+     * Bước 2 đăng nhập khi tài khoản yêu cầu xác thực 2 lớp (TOTP hoặc Email OTP)
      */
     public function verifyTwoFactorLogin(Request $request)
     {
@@ -81,20 +87,56 @@ class AuthController extends Controller
             $data = $request->validate([
                 'challenge_token' => 'required|string|min:32',
                 'code'            => 'required|string|min:6|max:16',
+                'trust_device'    => 'nullable|boolean',
             ], [
-                'challenge_token.required' => 'Phiên xác thực 2FA không hợp lệ.',
+                'challenge_token.required' => 'Phiên xác thực không hợp lệ.',
                 'code.required'            => 'Vui lòng nhập mã xác thực 6 số hoặc mã dự phòng.',
             ]);
 
-            $result = $this->authService->verifyTwoFactorLogin($data['challenge_token'], $data['code']);
+            $trustDevice = array_key_exists('trust_device', $data) ? (bool) $data['trust_device'] : true;
+            $result = $this->authService->verifyTwoFactorLogin($data['challenge_token'], $data['code'], $trustDevice);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Xác thực 2 lớp thành công',
-                'data'    => [
-                    'token' => $result['token'],
-                    'user'  => new UserResource($result['user']),
-                ],
+                'message' => 'Xác thực thành công',
+                'data'    => array_filter([
+                    'token'                => $result['token'],
+                    'user'                 => new UserResource($result['user']),
+                    'trusted_device_token' => $result['trusted_device_token'] ?? null,
+                ], fn($v) => $v !== null),
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first(),
+                'errors'  => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            $code = (int) $e->getCode();
+            $statusCode = ($code >= 100 && $code <= 599) ? $code : 500;
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], $statusCode);
+        }
+    }
+
+    /**
+     * Gửi lại mã Email OTP cho phiên đăng nhập Portal
+     */
+    public function resendTwoFactorCode(Request $request)
+    {
+        try {
+            $data = $request->validate([
+                'challenge_token' => 'required|string|min:32',
+            ]);
+
+            $result = $this->authService->resendEmailOtpChallenge($data['challenge_token']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã gửi lại mã xác thực tới email ' . ($result['masked_email'] ?? ''),
+                'data'    => $result,
             ], 200);
         } catch (ValidationException $e) {
             return response()->json([

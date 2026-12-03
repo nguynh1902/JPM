@@ -72,9 +72,20 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
-        // Login Rate Limiter: 5 lần thử/phút theo IP + email
-        // Chống Brute Force & Peak Login Spikes
+        // Login Rate Limiter: 5 lần thử/phút theo IP + email; phiên 2FA/OTP tối đa 10 req/phút theo challenge
         RateLimiter::for('login', function (Request $request) {
+            $challengeToken = trim((string) $request->input('challenge_token', ''));
+            if ($challengeToken !== '') {
+                $key = '2fa:' . substr(hash('sha256', $challengeToken), 0, 16) . '|' . $request->ip();
+                return Limit::perMinute(10)->by($key)->response(function (Request $req, array $headers) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Quá nhiều lần thử xác thực. Vui lòng thử lại sau ít phút.',
+                        'retry_after' => $headers['Retry-After'] ?? 60,
+                    ], 429, $headers);
+                });
+            }
+
             $identifier = strtolower(trim((string) ($request->input('login_id') ?: $request->input('email') ?: 'guest')));
             $key = 'login:' . $identifier . '|' . $request->ip();
             return Limit::perMinute(5)->by($key)->response(function (Request $req, array $headers) {

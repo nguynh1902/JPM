@@ -1409,7 +1409,7 @@ const isSubmittingDepositReport = ref(false);
 const openDepositReportModal = (order) => {
   if (!order) return;
   depositReportTarget.value = order;
-  depositReportTransferContent.value = vietQrData.value?.transfer_content || `COC ${order.code}`;
+  depositReportTransferContent.value = vietQrData.value?.transfer_content || `JPM ${order.code}`;
 };
 
 const submitDepositReport = async (file) => {

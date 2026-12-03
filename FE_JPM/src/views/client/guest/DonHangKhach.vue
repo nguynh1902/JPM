@@ -526,7 +526,7 @@
         :show="showDepositReportModal"
         :code="order?.ma_don_hang || ''"
         :amount-formatted="vietQrData?.amount_formatted || formatCurrency(order?.tien_coc_yeu_cau || order?.tong_tien || 0)"
-        :transfer-content="vietQrData?.transfer_content || (order?.ma_don_hang ? `COC ${order.ma_don_hang}` : '')"
+        :transfer-content="vietQrData?.transfer_content || (order?.ma_don_hang ? `JPM ${order.ma_don_hang}` : '')"
         :bank-name="vietQrData?.bank_name || settings?.vietqr_bank_name || ''"
         :submitting="isSubmittingReport"
         @close="showDepositReportModal = false"

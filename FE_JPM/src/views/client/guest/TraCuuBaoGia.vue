@@ -580,7 +580,7 @@
         :show="showDepositReportModal"
         :code="quote?.ma_yeu_cau || ''"
         :amount-formatted="formatCurrency(quote?.tien_coc_yeu_cau || quote?.tong_tien || 0)"
-        :transfer-content="vietQrData?.transfer_content || (quote?.ma_yeu_cau ? `COC ${quote.ma_yeu_cau}` : '')"
+        :transfer-content="vietQrData?.transfer_content || (quote?.ma_yeu_cau ? `JPM ${quote.ma_yeu_cau}` : '')"
         :bank-name="vietQrData?.bank_name || settings?.vietqr_bank_name || ''"
         :submitting="isSubmitting"
         @close="showDepositReportModal = false"

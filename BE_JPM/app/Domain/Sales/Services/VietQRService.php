@@ -40,19 +40,45 @@ class VietQRService
             }
         });
 
+        $rawTemplate = !empty($dbConfigs['vietqr_template']) ? trim((string) $dbConfigs['vietqr_template']) : (string) config('services.vietqr.template', 'compact');
+        $template = in_array($rawTemplate, ['compact', 'qr_only'], true) ? $rawTemplate : 'compact';
+
+        $rawPrefix = !empty($dbConfigs['vietqr_prefix']) ? (string) $dbConfigs['vietqr_prefix'] : 'JPM';
+        $prefix = preg_replace('/[^A-Z0-9]/', '', strtoupper(trim($rawPrefix))) ?: 'JPM';
+
         return [
             'bank_id'      => !empty($dbConfigs['vietqr_bank_id']) ? $dbConfigs['vietqr_bank_id'] : config('services.vietqr.bank_id', 'STB'),
             'bank_name'    => !empty($dbConfigs['vietqr_bank_name']) ? $dbConfigs['vietqr_bank_name'] : config('services.vietqr.bank_name', 'Sacombank'),
             'account_no'   => !empty($dbConfigs['vietqr_account_no']) ? $dbConfigs['vietqr_account_no'] : config('services.vietqr.account_no', '0357993134'),
             'account_name' => !empty($dbConfigs['vietqr_account_name']) ? $dbConfigs['vietqr_account_name'] : config('services.vietqr.account_name', 'NGUYEN THANH VIET'),
-            'template'     => !empty($dbConfigs['vietqr_template']) ? $dbConfigs['vietqr_template'] : config('services.vietqr.template', 'compact'),
-            'prefix'       => !empty($dbConfigs['vietqr_prefix']) ? trim($dbConfigs['vietqr_prefix']) : 'COC',
+            'template'     => $template,
+            'prefix'       => $prefix,
         ];
     }
 
     public static function clearBankConfigCache(): void
     {
         Cache::forget('vietqr_bank_config');
+    }
+
+    private function buildQrUrl(array $bankCfg, float $amount, string $transferContent): string
+    {
+        $query = [
+            'addInfo'     => $transferContent,
+            'accountName' => $bankCfg['account_name'],
+        ];
+        $intAmount = (int) round($amount);
+        if ($intAmount > 0) {
+            $query = ['amount' => $intAmount] + $query;
+        }
+
+        return sprintf(
+            'https://img.vietqr.io/image/%s-%s-%s.png?%s',
+            $bankCfg['bank_id'],
+            $bankCfg['account_no'],
+            $bankCfg['template'],
+            http_build_query($query, '', '&', PHP_QUERY_RFC3986)
+        );
     }
 
     /**
@@ -65,7 +91,6 @@ class VietQRService
         $bankName = $bankCfg['bank_name'];
         $accountNo = $bankCfg['account_no'];
         $accountName = $bankCfg['account_name'];
-        $template = $bankCfg['template'];
 
         $shippingFee = $donHang->khach_tu_tra_cuoc ? 0 : (float)($donHang->phi_van_chuyen ?? 0);
         $totalOrder = (float)($donHang->tong_tien + $shippingFee);
@@ -73,7 +98,7 @@ class VietQRService
         $tienCoc = (float)($donHang->tien_coc_yeu_cau ?? 0);
 
         $isDeposit = false;
-        $prefix = !empty($bankCfg['prefix']) ? trim($bankCfg['prefix']) : 'COC';
+        $prefix = $bankCfg['prefix'];
         if ($type === 'deposit' || ($type === 'auto' && $tienCoc > 0 && $daThu < $tienCoc)) {
             $amount = max(0, $tienCoc - $daThu);
             $isDeposit = true;
@@ -83,15 +108,7 @@ class VietQRService
             $transferContent = "{$prefix} " . $donHang->ma_don_hang;
         }
 
-        $qrUrl = sprintf(
-            "https://img.vietqr.io/image/%s-%s-%s.png?amount=%d&addInfo=%s&accountName=%s",
-            $bankId,
-            $accountNo,
-            $template,
-            (int)$amount,
-            urlencode($transferContent),
-            urlencode($accountName)
-        );
+        $qrUrl = $this->buildQrUrl($bankCfg, $amount, $transferContent);
 
         $isPaid = ($daThu >= $totalOrder && $totalOrder > 0);
         $isDepositPaid = ($daThu >= $tienCoc && $tienCoc > 0);
@@ -129,7 +146,6 @@ class VietQRService
         $bankName = $bankCfg['bank_name'];
         $accountNo = $bankCfg['account_no'];
         $accountName = $bankCfg['account_name'];
-        $template = $bankCfg['template'];
 
         $tienCoc = (float)($quote->tien_coc_yeu_cau ?? 0);
         $shippingFee = $quote->khach_tu_tra_cuoc ? 0.0 : (float)($quote->phi_van_chuyen ?? 0);
@@ -138,18 +154,10 @@ class VietQRService
         $targetAmount = $tienCoc > 0 ? $tienCoc : $tongTien;
         $amount = max(0, $targetAmount - $daThu);
 
-        $prefix = !empty($bankCfg['prefix']) ? trim($bankCfg['prefix']) : 'COC';
+        $prefix = $bankCfg['prefix'];
         $transferContent = "{$prefix} " . $quote->ma_yeu_cau;
 
-        $qrUrl = sprintf(
-            "https://img.vietqr.io/image/%s-%s-%s.png?amount=%d&addInfo=%s&accountName=%s",
-            $bankId,
-            $accountNo,
-            $template,
-            (int)$amount,
-            urlencode($transferContent),
-            urlencode($accountName)
-        );
+        $qrUrl = $this->buildQrUrl($bankCfg, $amount, $transferContent);
 
         $isDepositPaid = ((int)$quote->trang_thai === 2 || ($quote->tien_coc_yeu_cau > 0 && ($quote->da_thu ?? 0) >= $quote->tien_coc_yeu_cau));
 
@@ -190,18 +198,7 @@ class VietQRService
         }
 
         // Bóc tách mã Đơn hàng (DH...) hoặc Mã Yêu cầu báo giá (YCBG...) từ nội dung chuyển khoản
-        $matchedOrderCode = null;
-        $matchedQuoteCode = null;
-
-        // Pattern 1: Đơn hàng (VD: DH20261018001, DH-12345, JPM DH...)
-        if (preg_match('/DH[0-9A-Z_-]+/i', $content, $m)) {
-            $matchedOrderCode = strtoupper($m[0]);
-        }
-
-        // Pattern 2: Báo giá (VD: YCBG20261018001, COC YCBG...)
-        if (preg_match('/YCBG[0-9A-Z_-]+/i', $content, $m2)) {
-            $matchedQuoteCode = strtoupper($m2[0]);
-        }
+        [$matchedOrderCode, $matchedQuoteCode] = $this->resolveMatchedDocumentCodes($content);
 
         $notifyOrder = null;
 
@@ -344,5 +341,46 @@ class VietQRService
         }
 
         return $result;
+    }
+
+    /**
+     * Bóc tách an toàn mã Đơn hàng (DH...) hoặc Yêu cầu báo giá (YCBG...) từ nội dung sao kê.
+     * Yêu cầu ranh giới từ và có ít nhất 1 chữ số để không bắt nhầm tiền tố hoặc chữ rác ngân hàng.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    protected function resolveMatchedDocumentCodes(string $content): array
+    {
+        $matchedOrderCode = null;
+        if (preg_match_all('/(?<![A-Z0-9])(DH[0-9A-Z_-]*\d[0-9A-Z_-]*)/i', $content, $orderMatches)) {
+            $candidates = array_values(array_unique(array_filter(array_map(
+                fn ($raw) => trim(strtoupper((string) $raw), '-_'),
+                $orderMatches[1] ?? []
+            ))));
+            foreach ($candidates as $candidate) {
+                if (DonHang::where('ma_don_hang', $candidate)->exists()) {
+                    $matchedOrderCode = $candidate;
+                    break;
+                }
+            }
+            $matchedOrderCode ??= ($candidates[0] ?? null);
+        }
+
+        $matchedQuoteCode = null;
+        if (preg_match_all('/(?<![A-Z0-9])(YCBG[0-9A-Z_-]*\d[0-9A-Z_-]*)/i', $content, $quoteMatches)) {
+            $candidates = array_values(array_unique(array_filter(array_map(
+                fn ($raw) => trim(strtoupper((string) $raw), '-_'),
+                $quoteMatches[1] ?? []
+            ))));
+            foreach ($candidates as $candidate) {
+                if (YeuCauBaoGia::where('ma_yeu_cau', $candidate)->exists()) {
+                    $matchedQuoteCode = $candidate;
+                    break;
+                }
+            }
+            $matchedQuoteCode ??= ($candidates[0] ?? null);
+        }
+
+        return [$matchedOrderCode, $matchedQuoteCode];
     }
 }
