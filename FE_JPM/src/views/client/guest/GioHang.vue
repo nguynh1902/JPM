@@ -176,7 +176,7 @@
                           <strong class="addr-recipient-name">{{ selectedAddress.ten_nguoi_nhan }}</strong>
                           <span v-if="selectedAddress.la_mac_dinh" class="addr-default-badge">Mặc định</span>
                         </div>
-                        <button type="button" class="btn btn-link p-0 text-decoration-none address-change-link flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addressModal" @click="modalState = 'list'">
+                        <button type="button" class="btn btn-link p-0 text-decoration-none address-change-link flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addressModal" @click="resetAddressForm">
                           Thay đổi <i class="bi bi-chevron-right ms-1"></i>
                         </button>
                       </div>
@@ -194,7 +194,7 @@
                     <div v-else class="no-address-box p-3 text-center">
                       <i class="bi bi-geo-alt fs-4 mb-1 d-block text-secondary"></i>
                       <p class="text-muted small mb-2">Bạn chưa có địa chỉ nào trong Sổ địa chỉ.</p>
-                      <button type="button" class="btn btn-outline-danger btn-sm btn-rounded-8" data-bs-toggle="modal" data-bs-target="#addressModal" @click.prevent="openAddAddress">
+                      <button type="button" class="btn btn-outline-danger btn-sm btn-rounded-8" data-bs-toggle="modal" data-bs-target="#addressModal" @click="resetAddressForm">
                         <i class="bi bi-plus-lg me-1"></i> Thêm địa chỉ ngay
                       </button>
                     </div>
@@ -279,91 +279,154 @@
     </section>
 
     <!-- ========================================================
-         MODAL SỔ ĐỊA CHỈ GIAO HÀNG (Chuẩn Bootstrap 5 & Bo góc 12px)
+         MODAL SỔ ĐỊA CHỈ GIAO HÀNG (2 CỘT: TRÁI THÊM MỚI | PHẢI CHỌN ĐỊA CHỈ)
          ======================================================== -->
     <Teleport to="body">
       <div class="modal fade" id="addressModal" tabindex="-1" aria-labelledby="addressModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-lg address-modal-dialog">
           <div class="modal-content custom-modal-content">
             <div class="modal-header border-bottom px-4 py-3">
-              <h5 class="modal-title fw-bold text-dark fs-5" id="addressModalLabel">
-                {{ modalState === 'list' ? 'Sổ địa chỉ giao hàng' : (editingAddressId ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ mới') }}
+              <h5 class="modal-title fw-bold text-dark fs-5 mb-0" id="addressModalLabel">
+                Địa chỉ giao hàng
               </h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4">
-              <!-- Danh sách địa chỉ đã lưu -->
-              <div v-if="modalState === 'list'" class="address-list">
-                <div v-if="addresses.length === 0" class="text-center py-4 text-muted small">
-                  Chưa có địa chỉ nào được lưu.
-                </div>
-                <div v-for="addr in addresses" :key="addr.id" class="address-item p-3 mb-3 border position-relative d-flex align-items-start gap-3" :class="{'selected-addr': selectedAddressId === addr.id}" style="cursor: pointer;" @click="selectedAddressId = addr.id">
-                  <div class="radio-wrap mt-1 flex-shrink-0">
-                    <input class="form-check-input custom-radio" type="radio" :name="'address_radio'" :value="addr.id" v-model="selectedAddressId">
+              <div class="row g-4 align-items-stretch">
+                <!-- CỘT TRÁI: THÊM MỚI / CẬP NHẬT ĐỊA CHỈ -->
+                <div class="col-12 col-lg-5 address-col-form">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                    <h6 class="address-col-heading mb-0">
+                      {{ editingAddressId ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ mới' }}
+                    </h6>
+                    <span v-if="editingAddressId" class="address-editing-pill">Đang chỉnh sửa</span>
                   </div>
-                  <div class="flex-grow-1 min-w-0">
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                      <div class="d-flex align-items-center flex-wrap gap-2">
-                        <span class="fw-bold text-dark">{{ addr.ten_nguoi_nhan }}</span>
-                        <span v-if="addr.la_mac_dinh" class="addr-default-badge">Mặc định</span>
-                      </div>
-                      <a href="#" class="text-decoration-none small fw-semibold flex-shrink-0" style="color: var(--jpm-color-red-marine, #F82249);" @click.stop.prevent="openEditAddress(addr)">Sửa</a>
-                    </div>
-                    <div class="addr-meta-row mb-1">
-                      <i class="bi bi-telephone"></i>
-                      <span>{{ addr.so_dien_thoai }}</span>
-                    </div>
-                    <div class="addr-meta-row">
-                      <i class="bi bi-geo-alt"></i>
-                      <span>{{ addr.dia_chi_cu_the }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- Form thêm / sửa địa chỉ mới -->
-              <div v-else class="address-form-inline">
-                <form @submit.prevent="saveAddress">
-                  <div class="mb-3">
-                    <label class="form-label field-label">Họ và tên người nhận<span class="text-danger">*</span></label>
-                    <input type="text" class="form-control custom-form-input" v-model="addressForm.ten_nguoi_nhan" required placeholder="Nhập họ và tên người nhận...">
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label field-label">Số điện thoại / Zalo<span class="text-danger">*</span></label>
-                    <input type="tel" class="form-control custom-form-input" v-model="addressForm.so_dien_thoai" required placeholder="Nhập SĐT / Zalo...">
-                  </div>
-                  <div class="mb-3">
-                    <label class="form-label field-label">Địa chỉ nhận hàng / Chành xe<span class="text-danger">*</span></label>
-                    <textarea class="form-control custom-form-input custom-textarea" v-model="addressForm.dia_chi_cu_the" required rows="3" placeholder="Số nhà, đường, tỉnh/thành phố hoặc tên bến chành xe..."></textarea>
-                  </div>
-                  <div class="mb-3 modal-check-row">
-                    <input type="checkbox" class="form-check-input custom-checkbox modal-checkbox-input" id="laMacDinh" v-model="addressForm.la_mac_dinh">
-                    <label class="form-check-label small fw-medium text-secondary cursor-pointer mb-0" for="laMacDinh">Đặt làm địa chỉ nhận hàng mặc định</label>
-                  </div>
+
                   <div
-                    v-if="!editingAddressId && (addressForm.ten_nguoi_nhan || addressForm.so_dien_thoai)"
-                    class="d-flex align-items-start gap-2 mb-3 px-3 py-2 rounded-2"
-                    style="background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1; font-size: 12.5px; line-height: 1.5;"
+                    v-if="!editingAddressId && isAddressLimitReached"
+                    class="address-limit-banner d-flex align-items-start gap-2 mb-3 px-3 py-2 rounded-2"
                   >
-                    <i class="bi bi-info-circle-fill flex-shrink-0" style="margin-top: 2px;"></i>
-                    <span>Đã gợi ý Họ tên &amp; SĐT từ tài khoản của bạn — có thể sửa nếu người khác nhận hàng.</span>
+                    <i class="bi bi-exclamation-circle-fill flex-shrink-0" style="margin-top: 2px;"></i>
+                    <span>Mỗi tài khoản lưu tối đa <strong>{{ maxAddresses }} địa chỉ</strong>. Hãy bấm <strong>Sửa</strong> hoặc <strong>Xóa</strong> bớt địa chỉ ở cột bên phải.</span>
                   </div>
-                  <div class="d-flex justify-content-end gap-2 pt-3 mt-3 border-top">
-                    <button type="button" class="btn btn-outline-secondary px-4 btn-rounded-8" @click="cancelAddressForm">Hủy</button>
-                    <button type="submit" class="btn btn-danger px-4 btn-rounded-8" :disabled="isSavingAddress">
-                      <span v-if="isSavingAddress" class="spinner-border spinner-border-sm me-2"></span>
-                      Lưu địa chỉ
-                    </button>
+
+                  <form @submit.prevent="saveAddress">
+                    <div class="mb-3">
+                      <label class="form-label field-label">Họ và tên người nhận<span class="text-danger">*</span></label>
+                      <input type="text" class="form-control custom-form-input" v-model="addressForm.ten_nguoi_nhan" :disabled="!editingAddressId && isAddressLimitReached" required placeholder="Nhập họ và tên người nhận...">
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label field-label">Số điện thoại / Zalo<span class="text-danger">*</span></label>
+                      <input type="tel" class="form-control custom-form-input" v-model="addressForm.so_dien_thoai" :disabled="!editingAddressId && isAddressLimitReached" required placeholder="Nhập SĐT / Zalo...">
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label field-label">Địa chỉ nhận hàng / Chành xe<span class="text-danger">*</span></label>
+                      <textarea class="form-control custom-form-input custom-textarea" v-model="addressForm.dia_chi_cu_the" :disabled="!editingAddressId && isAddressLimitReached" required rows="3" placeholder="Số nhà, đường, tỉnh/thành phố hoặc tên bến chành xe..."></textarea>
+                    </div>
+                    <div class="mb-3 modal-check-row">
+                      <input type="checkbox" class="form-check-input custom-checkbox modal-checkbox-input" id="laMacDinh" v-model="addressForm.la_mac_dinh" :disabled="!editingAddressId && isAddressLimitReached">
+                      <label class="form-check-label small fw-medium text-secondary cursor-pointer mb-0" for="laMacDinh">Đặt làm địa chỉ nhận hàng mặc định</label>
+                    </div>
+                    <div
+                      v-if="!editingAddressId && !isAddressLimitReached && (addressForm.ten_nguoi_nhan || addressForm.so_dien_thoai)"
+                      class="d-flex align-items-start gap-2 mb-3 px-3 py-2 rounded-2"
+                      style="background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1; font-size: 12px; line-height: 1.45;"
+                    >
+                      <i class="bi bi-info-circle-fill flex-shrink-0" style="margin-top: 2px;"></i>
+                      <span>Đã gợi ý Họ tên &amp; SĐT từ tài khoản — có thể sửa nếu người khác nhận hàng.</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 pt-2">
+                      <button
+                        v-if="editingAddressId"
+                        type="button"
+                        class="btn btn-outline-secondary px-3 btn-rounded-8 flex-shrink-0"
+                        @click="resetAddressForm"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-address-save px-4 btn-rounded-8"
+                        :class="editingAddressId ? 'flex-grow-1' : 'w-100'"
+                        :disabled="isSavingAddress || (!editingAddressId && isAddressLimitReached)"
+                      >
+                        <span v-if="isSavingAddress" class="spinner-border spinner-border-sm me-2"></span>
+                        {{ editingAddressId ? 'Lưu thay đổi' : 'Lưu địa chỉ mới' }}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <!-- CỘT PHẢI: CHỌN ĐỊA CHỈ GIAO HÀNG -->
+                <div class="col-12 col-lg-7 address-col-list d-flex flex-column">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                    <h6 class="address-col-heading mb-0">Chọn địa chỉ giao hàng</h6>
+                    <span class="address-count-pill">{{ addresses.length }}/{{ maxAddresses }} địa chỉ</span>
                   </div>
-                </form>
+
+                  <div class="address-list custom-scrollbar flex-grow-1">
+                    <div v-if="addresses.length === 0" class="address-empty-box text-center py-5 px-3">
+                      <i class="bi bi-geo-alt fs-3 text-secondary d-block mb-2"></i>
+                      <div class="fw-semibold text-dark small mb-1">Chưa có địa chỉ nào được lưu</div>
+                      <div class="text-muted" style="font-size: 0.82rem;">Điền thông tin ở cột bên trái để thêm địa chỉ nhận hàng đầu tiên.</div>
+                    </div>
+
+                    <div
+                      v-for="addr in addresses"
+                      :key="addr.id"
+                      class="address-item p-3 mb-2 border position-relative d-flex align-items-start gap-3"
+                      :class="{
+                        'selected-addr': selectedAddressId === addr.id,
+                        'is-editing-addr': editingAddressId === addr.id
+                      }"
+                      style="cursor: pointer;"
+                      @click="selectedAddressId = addr.id"
+                    >
+                      <div class="radio-wrap mt-1 flex-shrink-0">
+                        <input class="form-check-input custom-radio" type="radio" :name="'address_radio'" :value="addr.id" v-model="selectedAddressId">
+                      </div>
+                      <div class="flex-grow-1 min-w-0">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                          <div class="d-flex align-items-center flex-wrap gap-2">
+                            <span class="fw-bold text-dark">{{ addr.ten_nguoi_nhan }}</span>
+                            <span v-if="addr.la_mac_dinh" class="addr-default-badge">Mặc định</span>
+                            <span v-if="editingAddressId === addr.id" class="address-editing-badge">Đang sửa</span>
+                          </div>
+                          <div class="d-inline-flex align-items-center gap-2 flex-shrink-0">
+                            <button
+                              type="button"
+                              class="btn btn-link p-0 text-decoration-none small fw-semibold address-action-edit"
+                              @click.stop="openEditAddress(addr)"
+                            >
+                              Sửa
+                            </button>
+                            <span class="text-muted opacity-50" style="font-size: 0.72rem;">|</span>
+                            <button
+                              type="button"
+                              class="btn btn-link p-0 text-decoration-none small fw-semibold address-action-delete"
+                              :disabled="deletingAddressId === addr.id"
+                              @click.stop="deleteAddress(addr)"
+                            >
+                              {{ deletingAddressId === addr.id ? 'Đang xóa...' : 'Xóa' }}
+                            </button>
+                          </div>
+                        </div>
+                        <div class="addr-meta-row mb-1">
+                          <i class="bi bi-telephone"></i>
+                          <span>{{ addr.so_dien_thoai }}</span>
+                        </div>
+                        <div class="addr-meta-row">
+                          <i class="bi bi-geo-alt"></i>
+                          <span>{{ addr.dia_chi_cu_the }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="modal-footer border-top px-4 py-3 d-flex justify-content-between align-items-center gap-2" v-if="modalState === 'list'">
-              <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 px-3 btn-rounded-8" @click.prevent="openAddAddress">
-                <i class="bi bi-plus-lg"></i>
-                <span>Thêm địa chỉ mới</span>
-              </button>
-              <button type="button" class="btn btn-danger px-4 btn-rounded-8" data-bs-dismiss="modal">
+            <div class="modal-footer border-top px-4 py-3 d-flex justify-content-end align-items-center gap-2">
+              <button type="button" class="btn btn-danger px-4 btn-rounded-8 flex-shrink-0" data-bs-dismiss="modal">
                 Xác nhận
               </button>
             </div>
@@ -514,8 +577,9 @@ export default {
       hasEditedCheckoutEmail: false,
       addresses: [],
       selectedAddressId: null,
-      modalState: 'list', // 'list' | 'form'
       editingAddressId: null,
+      deletingAddressId: null,
+      maxAddresses: 5,
       addressForm: {
         ten_nguoi_nhan: '',
         so_dien_thoai: '',
@@ -563,6 +627,9 @@ export default {
       if (this.selectedItems.length === 0) return this.formatPrice(0)
       if (!this.hasPricedItems) return 'Liên hệ báo giá'
       return this.formatPrice(this.pricedTotalAmount)
+    },
+    isAddressLimitReached() {
+      return (this.addresses?.length || 0) >= this.maxAddresses
     },
     selectedAddress() {
       return this.addresses.find(a => a.id === this.selectedAddressId) || null
@@ -703,7 +770,7 @@ export default {
         if (instance) instance.hide()
       }
     },
-    openAddAddress() {
+    resetAddressForm() {
       this.editingAddressId = null
       this.addressForm = {
         ten_nguoi_nhan: this.getRegisteredName(),
@@ -711,27 +778,27 @@ export default {
         dia_chi_cu_the: '',
         la_mac_dinh: this.addresses.length === 0
       }
-      this.modalState = 'form'
-    },
-    cancelAddressForm() {
-      if (this.addresses.length === 0) {
-        this.hideAddressModal()
-      } else {
-        this.modalState = 'list'
-      }
     },
     openEditAddress(addr) {
       this.editingAddressId = addr.id
-      this.addressForm = { 
-        ten_nguoi_nhan: addr.ten_nguoi_nhan, 
-        so_dien_thoai: addr.so_dien_thoai, 
-        dia_chi_cu_the: addr.dia_chi_cu_the, 
-        la_mac_dinh: addr.la_mac_dinh == 1 
+      this.addressForm = {
+        ten_nguoi_nhan: addr.ten_nguoi_nhan,
+        so_dien_thoai: addr.so_dien_thoai,
+        dia_chi_cu_the: addr.dia_chi_cu_the,
+        la_mac_dinh: addr.la_mac_dinh == 1
       }
-      this.modalState = 'form'
     },
     async saveAddress() {
       if (this.isSavingAddress) return
+      if (!this.editingAddressId && this.isAddressLimitReached) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Đã đạt giới hạn địa chỉ',
+          text: `Mỗi tài khoản chỉ được lưu tối đa ${this.maxAddresses} địa chỉ giao hàng. Vui lòng sửa hoặc xóa bớt địa chỉ cũ.`,
+          confirmButtonColor: '#f82249'
+        })
+        return
+      }
       const payload = {
         ...this.addressForm,
         ten_nguoi_nhan: String(this.addressForm.ten_nguoi_nhan || '').trim(),
@@ -747,7 +814,6 @@ export default {
         return
       }
       this.isSavingAddress = true
-      const hadNoAddresses = this.addresses.length === 0
       try {
         let createdAddressId = null
         if (this.editingAddressId) {
@@ -763,16 +829,49 @@ export default {
         if (createdAddressId) {
           this.selectedAddressId = createdAddressId
         }
-        if (hadNoAddresses && !this.editingAddressId) {
-          this.hideAddressModal()
-        } else {
-          this.modalState = 'list'
-        }
+        this.resetAddressForm()
       } catch (error) {
         console.error(error)
-        Swal.fire({ icon: 'error', title: 'Lỗi', text: 'Không thể lưu địa chỉ. Vui lòng thử lại!', confirmButtonColor: '#f82249' })
+        const serverMsg = error.response?.data?.message
+        Swal.fire({ icon: 'error', title: 'Không thể lưu địa chỉ', text: serverMsg || 'Vui lòng thử lại!', confirmButtonColor: '#f82249' })
       } finally {
         this.isSavingAddress = false
+      }
+    },
+    async deleteAddress(addr) {
+      if (!addr || this.deletingAddressId) return
+      const result = await Swal.fire({
+        title: 'Xóa địa chỉ này?',
+        text: `Địa chỉ nhận hàng của "${addr.ten_nguoi_nhan}" sẽ bị xóa khỏi sổ địa chỉ.`,
+        icon: 'warning',
+        showCancelButton: true,
+        reverseButtons: true,
+        confirmButtonColor: '#f82249',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Xóa địa chỉ',
+        cancelButtonText: 'Hủy',
+      })
+      if (!result.isConfirmed) return
+
+      this.deletingAddressId = addr.id
+      try {
+        await axiosClient.delete(`/client/profile/addresses/${addr.id}`)
+        if (this.editingAddressId === addr.id) {
+          this.resetAddressForm()
+        }
+        const wasSelected = this.selectedAddressId === addr.id
+        this.queryClient.invalidateQueries({ queryKey: ['clientAddresses'] })
+        await this.fetchAddresses()
+        if (wasSelected) {
+          const fallback = this.addresses.find(a => a.la_mac_dinh == 1) || this.addresses[0] || null
+          this.selectedAddressId = fallback ? fallback.id : null
+        }
+        this.toaster.success('Đã xóa địa chỉ!')
+      } catch (error) {
+        console.error(error)
+        Swal.fire({ icon: 'error', title: 'Lỗi', text: error.response?.data?.message || 'Không thể xóa địa chỉ.', confirmButtonColor: '#f82249' })
+      } finally {
+        this.deletingAddressId = null
       }
     },
     async fetchAddresses() {
@@ -1619,11 +1718,79 @@ export default {
   transform: translateX(4px);
 }
 
-/* ===== ADDRESS MODAL ===== */
+/* ===== ADDRESS MODAL (2 CỘT: TRÁI THÊM MỚI | PHẢI CHỌN ĐỊA CHỈ) ===== */
+.address-modal-dialog {
+  max-width: 880px;
+}
+
 .custom-modal-content {
   border-radius: var(--jpm-radius-card, 12px) !important;
   border: 1px solid #e2e8f0;
   box-shadow: 0 20px 45px -10px rgba(10, 17, 40, 0.2);
+}
+
+.address-col-heading {
+  font-family: var(--heading-font, var(--jpm-font-family));
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--jpm-color-navy-dark, #0A1128);
+}
+
+.address-count-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: var(--jpm-radius-badge, 6px);
+}
+
+@media (min-width: 992px) {
+  .address-col-form {
+    padding-right: 1.25rem;
+    border-right: 1px solid #e2e8f0;
+  }
+  .address-col-list {
+    padding-left: 1.25rem;
+  }
+}
+
+.address-list {
+  max-height: 390px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+@supports (-moz-appearance: none) {
+  .address-list {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+}
+.address-list::-webkit-scrollbar {
+  width: 5px;
+}
+.address-list::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.address-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.address-list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+}
+.address-list::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.address-empty-box {
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--jpm-radius-control, 8px);
+  background: #f8fafc;
 }
 
 .address-item {
@@ -1645,6 +1812,72 @@ export default {
 .address-item.selected-addr {
   border-color: var(--jpm-color-red-marine, #F82249) !important;
   background: rgba(248, 34, 73, 0.02);
+}
+
+.address-item.is-editing-addr {
+  background: #f8fafc;
+}
+
+.address-editing-pill,
+.address-editing-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  background: #e2e8f0;
+  padding: 2px 7px;
+  border-radius: var(--jpm-radius-badge, 6px);
+}
+
+.address-limit-banner {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.address-action-edit {
+  color: var(--jpm-color-navy-dark, #0A1128);
+}
+
+.address-action-edit:hover {
+  color: var(--jpm-color-red-marine, #F82249);
+}
+
+.address-action-delete {
+  color: #64748b;
+}
+
+.address-action-delete:hover {
+  color: #dc2626;
+}
+
+.btn-address-save {
+  background-color: var(--jpm-color-blue-electric, #0284C7);
+  border: 1px solid var(--jpm-color-blue-electric, #0284C7);
+  color: #ffffff;
+  font-weight: 600;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.btn-address-save:hover:not(:disabled),
+.btn-address-save:focus:not(:disabled) {
+  background-color: var(--jpm-btn-blue-hover, #0369A1);
+  border-color: var(--jpm-btn-blue-hover, #0369A1);
+  color: #ffffff;
+}
+
+.btn-address-save:active:not(:disabled) {
+  background-color: var(--jpm-btn-blue-active, #075985);
+  border-color: var(--jpm-btn-blue-active, #075985);
+  color: #ffffff;
+}
+
+.btn-address-save:disabled {
+  background-color: #cbd5e1;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 0.85;
 }
 
 .custom-radio {

@@ -121,6 +121,8 @@ class ProfileController extends Controller
     }
 
     // --- Addresses ---
+    private const MAX_ADDRESSES_PER_USER = 5;
+
     public function getAddresses(Request $request)
     {
         $addresses = DiaChi::where('id_tai_khoan', $request->user()->id)->orderBy('la_mac_dinh', 'desc')->get();
@@ -144,9 +146,19 @@ class ProfileController extends Controller
 
         try {
             DB::beginTransaction();
+            $currentCount = DiaChi::where('id_tai_khoan', $user->id)->lockForUpdate()->count();
+            if ($currentCount >= self::MAX_ADDRESSES_PER_USER) {
+                DB::rollBack();
+                $limitMsg = 'Mỗi tài khoản chỉ được lưu tối đa ' . self::MAX_ADDRESSES_PER_USER . ' địa chỉ giao hàng. Vui lòng sửa hoặc xóa bớt địa chỉ cũ.';
+                return response()->json([
+                    'message' => $limitMsg,
+                    'errors' => ['address' => [$limitMsg]],
+                ], 422);
+            }
+
             $laMacDinh = $request->input('la_mac_dinh', false);
 
-            if (DiaChi::where('id_tai_khoan', $user->id)->lockForUpdate()->count() === 0) {
+            if ($currentCount === 0) {
                 $laMacDinh = true;
             }
 

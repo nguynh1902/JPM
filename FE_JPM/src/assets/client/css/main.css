@@ -2433,13 +2433,13 @@ section[aria-label^="Notifications"] {
   margin-bottom: 0 !important;
 }
 
-/* Deep Navy Solid Primary Button (Đồng bộ Khám phá cửa hàng & Editorial UI) */
+/* Primary Blue Solid Button (Đồng bộ màu Primary #0284C7 chuẩn Client) */
 .btn-navy-primary {
   height: var(--jpm-control-height, 37px) !important;
   min-height: var(--jpm-control-height, 37px) !important;
   padding: 0 18px !important;
-  background-color: var(--jpm-color-navy-dark, #0A1128) !important;
-  border: 1px solid var(--jpm-color-navy-dark, #0A1128) !important;
+  background-color: var(--jpm-color-blue-electric, #0284C7) !important;
+  border: 1px solid var(--jpm-color-blue-electric, #0284C7) !important;
   color: #ffffff !important;
   font-family: var(--default-font, 'Inter', sans-serif) !important;
   font-size: 0.875rem !important;
@@ -2457,17 +2457,25 @@ section[aria-label^="Notifications"] {
 }
 
 .btn-navy-primary:hover:not(:disabled) {
-  background-color: var(--jpm-btn-navy-hover, #1B2852) !important;
-  border-color: var(--jpm-btn-navy-hover, #1B2852) !important;
+  background-color: var(--jpm-btn-blue-hover, #0369A1) !important;
+  border-color: var(--jpm-btn-blue-hover, #0369A1) !important;
   color: #ffffff !important;
   transform: translateY(-1px) !important;
   box-shadow: none !important;
 }
 
 .btn-navy-primary:active:not(:disabled) {
-  background-color: var(--jpm-btn-navy-active, #060B1A) !important;
-  border-color: var(--jpm-btn-navy-active, #060B1A) !important;
+  background-color: var(--jpm-btn-blue-active, #075985) !important;
+  border-color: var(--jpm-btn-blue-active, #075985) !important;
   transform: translateY(0) !important;
+}
+
+.btn-navy-primary:disabled {
+  background-color: #cbd5e1 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+  opacity: 0.85 !important;
+  cursor: not-allowed !important;
 }
 
 /* Clean Architectural Empty State Box (Đồng bộ toàn Client) */

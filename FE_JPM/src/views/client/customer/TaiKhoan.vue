@@ -102,11 +102,20 @@
          ======================================================== -->
     <div class="card border-0 jpm-card">
       <div class="card-header jpm-card-header flex-wrap gap-2">
-        <h5 class="jpm-card-title">Địa chỉ giao hàng</h5>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="jpm-card-title mb-0">Địa chỉ giao hàng</h5>
+          <span class="badge bg-light text-secondary border" style="font-size: 0.75rem;">{{ addresses.length }}/5</span>
+        </div>
         <!-- Nút Thêm mới chuẩn Deep Navy đồng bộ Editorial UI -->
-        <button type="button" class="btn btn-navy-primary btn-add-address" @click="openAddAddressModal">
+        <button
+          type="button"
+          class="btn btn-navy-primary btn-add-address"
+          :disabled="addresses.length >= 5"
+          :title="addresses.length >= 5 ? 'Mỗi tài khoản lưu tối đa 5 địa chỉ' : 'Thêm địa chỉ giao hàng mới'"
+          @click="openAddAddressModal"
+        >
           <i class="bi bi-plus-lg"></i>
-          <span>Thêm địa chỉ mới</span>
+          <span>{{ addresses.length >= 5 ? 'Đã đạt tối đa 5 địa chỉ' : 'Thêm địa chỉ mới' }}</span>
         </button>
       </div>
       <div class="card-body px-4 py-3">
@@ -465,6 +474,10 @@ onMounted(() => {
 });
 
 const openAddAddressModal = () => {
+  if ((addresses.value?.length || 0) >= 5) {
+    toaster.error('Mỗi tài khoản chỉ được lưu tối đa 5 địa chỉ giao hàng!');
+    return;
+  }
   isEditingAddress.value = false;
   addressForm.value = { 
     id: null, 
