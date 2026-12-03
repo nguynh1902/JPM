@@ -18,25 +18,11 @@ class DatabaseSeeder extends Seeder
         $this->call([
             VaiTroSeeder::class,
             NhanVienSeeder::class,
-            KhachHangSeeder::class,
             ThuongHieuSeeder::class,
-            LoaiDongCoSeeder::class,
-            DongCoModelSeeder::class,
-            NhomPhuTungSeeder::class,
-            PhuTungSeeder::class,
-            SoDoPhuTungSeeder::class,
-            ChiTietSoDoSeeder::class,
-            DanhMucSanPhamSeeder::class,
-            SanPhamSeeder::class,
             ChuyenMucSeeder::class,
             FaqSeeder::class,
-            NhaCungCapSeeder::class,
             KhoSeeder::class,
             CauHinhSeeder::class,
-            DiaChiSeeder::class,
-            DashboardSeeder::class,
-            NotificationSeeder::class,
-            SystemLogSeeder::class,
         ]);
     }
 }

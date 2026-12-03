@@ -525,15 +525,6 @@ export default {
         return;
       }
 
-      if (result?.errorCode === 'PORTAL_LOGIN_REQUIRED') {
-        this.portalRedirectNotice = {
-          message: result.message || 'Tài khoản Quản trị / Nhân sự vui lòng đăng nhập qua Cổng Quản Trị Nội Bộ.',
-          targetPath: '/portal/login',
-          buttonLabel: 'Mở Cổng Quản Trị',
-        };
-        return;
-      }
-
       if (result?.errorCode === 'CLIENT_ACCOUNT_ON_PORTAL') {
         this.portalRedirectNotice = {
           message: result.message || 'Tài khoản Khách hàng không có quyền truy cập Cổng Quản Trị Nội Bộ.',

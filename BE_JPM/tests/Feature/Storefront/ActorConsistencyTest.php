@@ -177,12 +177,14 @@ it('enforces cross-actor boundaries, portal/client login separation, and custom 
     ]);
     $warehouseUser->assignRole($warehouseRole);
 
-    // Staff cannot login via client storefront login channel
-    $this->postJson('/api/login', [
+    // Staff cannot login via client storefront login channel and must not leak portal hint
+    $staffOnClientRes = $this->postJson('/api/login', [
         'login_id' => 'kho@jpm.vn',
         'password' => 'Secret@123',
         'login_channel' => 'client',
     ])->assertStatus(403);
+    expect($staffOnClientRes->json('error_code'))->not->toBe('PORTAL_LOGIN_REQUIRED');
+    expect((string) $staffOnClientRes->json('message'))->not->toContain('Cổng Quản Trị');
 
     $this->actingAs($warehouseUser)->getJson('/api/admin/dashboard/stats')->assertStatus(200);
     $this->actingAs($warehouseUser)->getJson('/api/admin/san-pham')->assertStatus(200);

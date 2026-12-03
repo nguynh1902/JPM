@@ -169,12 +169,12 @@ class AuthService
         }
 
         if ($channel === 'client' && $isStaffOrAdmin) {
-            $this->recordSecurityLog($user->id, 'LOGIN_PORTAL_DENIED', "Tài khoản nội bộ ({$user->email}) nhập vào cổng khách hàng — điều hướng sang /portal/login");
+            $this->recordSecurityLog($user->id, 'LOGIN_PORTAL_DENIED', "Tài khoản nội bộ ({$user->email}) thử đăng nhập tại cổng khách hàng");
             return [
                 'status'     => 'rejected',
                 'http_code'  => 403,
-                'error_code' => 'PORTAL_LOGIN_REQUIRED',
-                'message'    => 'Tài khoản Quản trị / Nhân sự vui lòng đăng nhập qua Cổng Quản Trị Nội Bộ.',
+                'error_code' => 'INVALID_LOGIN_CHANNEL',
+                'message'    => 'Email/SĐT hoặc mật khẩu không chính xác.',
             ];
         }
 

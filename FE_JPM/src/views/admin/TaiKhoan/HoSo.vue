@@ -284,7 +284,7 @@ const updateProfileMutation = useMutation({
 
 const { isPending: isSubmitting } = updateProfileMutation;
 
-const saveChanges = () => {
+const saveChanges = async () => {
   if (!profile.value.name || profile.value.name.length > 100) {
     toaster.error("Vui lòng nhập Họ và Tên (Tối đa 100 ký tự)!");
     return;
@@ -301,9 +301,34 @@ const saveChanges = () => {
     return;
   }
 
+  const oldEmail = String(authStore.user?.email || '').trim().toLowerCase();
+  const newEmail = String(profile.value.email || '').trim().toLowerCase();
+  let currentPassword = '';
+
+  if (oldEmail && newEmail !== oldEmail) {
+    const { value: pwd, isConfirmed } = await Swal.fire({
+      title: 'Xác nhận đổi E-mail',
+      text: 'Vui lòng nhập mật khẩu hiện tại để xác nhận thay đổi địa chỉ email đăng nhập.',
+      input: 'password',
+      inputPlaceholder: 'Nhập mật khẩu hiện tại...',
+      showCancelButton: true,
+      reverseButtons: true,
+      confirmButtonText: 'Xác nhận',
+      cancelButtonText: 'Hủy',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'Vui lòng nhập mật khẩu hiện tại!';
+        }
+      },
+    });
+    if (!isConfirmed || !pwd) return;
+    currentPassword = pwd;
+  }
+
   const payload = new FormData();
-  payload.append('name', profile.value.name);
-  payload.append('email', profile.value.email);
+  payload.append('name', profile.value.name.trim());
+  payload.append('email', profile.value.email.trim());
+  if (currentPassword) payload.append('current_password', currentPassword);
   if (profile.value.phone) payload.append('phone', profile.value.phone);
   if (avatarFile.value) payload.append('avatar', avatarFile.value);
 
