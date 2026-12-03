@@ -11,7 +11,7 @@ class SeoBotController extends Controller
 {
     protected function getFrontendUrl(): string
     {
-        return rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        return rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
     }
 
     /**

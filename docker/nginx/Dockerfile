@@ -13,7 +13,8 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 
-RUN rm -f /etc/nginx/conf.d/default.conf
+RUN rm -f /etc/nginx/conf.d/default.conf && mkdir -p /etc/nginx/snippets
+COPY docker/nginx/laravel-php.conf /etc/nginx/snippets/laravel-php.conf
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend_build /app/dist /usr/share/nginx/html
 

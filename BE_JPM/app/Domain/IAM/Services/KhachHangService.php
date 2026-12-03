@@ -147,6 +147,8 @@ class KhachHangService
                 if ($newStatus === 0) {
                     $kh->user->tokens()->delete();
                     CachedSanctumPersonalAccessToken::invalidateUserTokens($kh->user->id);
+                } else {
+                    \App\Domain\IAM\Services\AuthService::clearAccountLockout($kh->user->id);
                 }
             }
 
@@ -175,6 +177,7 @@ class KhachHangService
                 // Revoke tokens + invalidate Redis cache so they are forced to re-login immediately
                 $kh->user->tokens()->delete();
                 CachedSanctumPersonalAccessToken::invalidateUserTokens($kh->user->id);
+                \App\Domain\IAM\Services\AuthService::clearAccountLockout($kh->user->id);
                 $kh->user->save();
                 \App\Domain\IAM\Models\SystemLog::create([
                     'user_id' => auth()->id(),

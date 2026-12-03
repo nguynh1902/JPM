@@ -51,6 +51,7 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
   && chmod +x /usr/local/bin/entrypoint.sh \
   && composer dump-autoload --no-dev --optimize --no-scripts \
+  && php artisan package:discover --ansi --no-interaction || true \
   && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs public/uploads bootstrap/cache \
   && chown -R www-data:www-data storage public/uploads bootstrap/cache
 

@@ -187,3 +187,86 @@ it('ignores spoofed user_id on publicStore, rejects fake base64 payloads, and ca
     $prodRes->assertStatus(200);
     expect($prodRes->json('data.per_page'))->toBeLessThanOrEqual(100);
 });
+
+it('clears 15-minute account lockout immediately on self-service email password reset and admin reset or unlock', function () {
+    $customerRole = Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
+    $customer = User::factory()->create([
+        'email' => 'locked.customer@jpm.vn',
+        'password' => Hash::make('OldPass#2026'),
+        'status' => 1,
+    ]);
+    $customer->assignRole($customerRole);
+    $kh = \App\Domain\IAM\Models\KhachHang::create([
+        'id_tai_khoan' => $customer->id,
+        'ho_ten' => 'Locked Customer',
+        'so_dien_thoai' => '0901239999',
+    ]);
+
+    // Trigger 5 failed password attempts from rotating IPs -> account-level 423 lockout
+    for ($i = 1; $i <= 5; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => "10.20.0.{$i}"])
+            ->postJson('/api/login', [
+                'login_id' => $customer->email,
+                'password' => 'WrongPass!' . $i,
+                'login_channel' => 'client',
+            ]);
+    }
+
+    // Even with correct password, account is locked (423)
+    $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.50'])
+        ->postJson('/api/login', [
+            'login_id' => $customer->email,
+            'password' => 'OldPass#2026',
+            'login_channel' => 'client',
+        ])
+        ->assertStatus(423);
+
+    // Self-service reset via password_reset_tokens unlocks immediately
+    $rawToken = \Illuminate\Support\Str::random(64);
+    \Illuminate\Support\Facades\DB::table('password_reset_tokens')->updateOrInsert(
+        ['email' => $customer->email],
+        ['token' => Hash::make($rawToken), 'created_at' => now()]
+    );
+
+    $this->postJson('/api/reset-password', [
+        'email' => $customer->email,
+        'token' => $rawToken,
+        'password' => 'NewPass#2026!',
+        'password_confirmation' => 'NewPass#2026!',
+    ])->assertStatus(200);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.51'])
+        ->postJson('/api/login', [
+            'login_id' => $customer->email,
+            'password' => 'NewPass#2026!',
+            'login_channel' => 'client',
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true);
+
+    // Trigger lockout again, then confirm Admin resetPassword clears lockout immediately
+    for ($i = 1; $i <= 5; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => "10.30.0.{$i}"])
+            ->postJson('/api/login', [
+                'login_id' => $customer->email,
+                'password' => 'WrongAgain!' . $i,
+                'login_channel' => 'client',
+            ]);
+    }
+
+    $admin = User::factory()->create(['status' => 1]);
+    $admin->assignRole($this->adminRole);
+
+    $adminReset = $this->actingAs($admin)->postJson("/api/admin/khach-hang/{$kh->id}/reset-password");
+    $adminReset->assertStatus(200);
+    $tempPassword = (string) $adminReset->json('temporary_password');
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.30.0.50'])
+        ->postJson('/api/login', [
+            'login_id' => $customer->email,
+            'password' => $tempPassword,
+            'login_channel' => 'client',
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true);
+});

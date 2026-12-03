@@ -422,10 +422,10 @@
                     type="email"
                     id="smtp_username"
                     class="form-control"
-                    placeholder="VD: congty@gmail.com"
+                    placeholder="Nhập tài khoản Gmail gửi mail (VD: congty@gmail.com)..."
                     v-model="formData.smtp_username"
                   />
-                  <div class="form-text">Đồng bộ theo <strong>Email Liên Hệ</strong> ở trên (hoặc nhập Gmail khác nếu muốn gửi riêng).</div>
+                  <div class="form-text">Nhập Gmail dùng để gửi Phiếu Báo Giá &amp; Hóa Đơn cho khách (có thể đổi bất cứ lúc nào).</div>
                 </div>
 
                 <div class="col-md-6">
@@ -490,7 +490,7 @@
                   @click="showAdvancedSmtp = !showAdvancedSmtp"
                 >
                   <i class="bx me-1" :class="showAdvancedSmtp ? 'bx-chevron-up' : 'bx-chevron-down'"></i>
-                  Cấu hình máy chủ nâng cao (Mặc định: Gmail <span class="fw-semibold text-dark">smtp.gmail.com:587</span>)
+                  <span>Cấu hình máy chủ nâng cao (Mặc định Gmail: <strong class="fw-semibold text-dark">smtp.gmail.com:587</strong>)</span>
                 </button>
 
                 <div v-if="showAdvancedSmtp" class="row g-3 mt-1 pt-2 border-top">
@@ -1124,14 +1124,6 @@ export default {
       previewVideoId.value = extractYoutubeId(formData.homepage_youtube_url);
     };
 
-    watch(() => formData.company_email, (newEmail, oldEmail) => {
-      const currentSmtp = String(formData.smtp_username || '').trim();
-      const prevEmail = String(oldEmail || '').trim();
-      if (!currentSmtp || currentSmtp === prevEmail) {
-        formData.smtp_username = String(newEmail || '').trim();
-      }
-    });
-
     watch(serverConfigs, (newConfigs) => {
       if (Array.isArray(newConfigs) && newConfigs.length > 0) {
         newConfigs.forEach((item) => {
@@ -1148,9 +1140,6 @@ export default {
           }
         });
         formData.smtp_password = '';
-        if (!String(formData.smtp_username || '').trim() && String(formData.company_email || '').trim()) {
-          formData.smtp_username = String(formData.company_email).trim();
-        }
         if (!testEmailRecipient.value && formData.company_email) {
           testEmailRecipient.value = formData.company_email;
         }
@@ -1256,6 +1245,17 @@ export default {
         }
       }
       if (String(formData.smtp_enabled) === '1') {
+        const smtpMail = String(formData.smtp_username || '').trim();
+        if (!smtpMail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(smtpMail)) {
+          activeTab.value = 'email';
+          toaster.warning('Vui lòng nhập Tài Khoản Gmail Gửi Mail hợp lệ trước khi bật gửi mail.');
+          return false;
+        }
+        if (!smtpPasswordConfigured.value && !String(formData.smtp_password || '').trim()) {
+          activeTab.value = 'email';
+          toaster.warning('Vui lòng nhập Mật Khẩu Ứng Dụng Gmail (App Password 16 ký tự) trước khi bật gửi mail.');
+          return false;
+        }
         const port = Number(formData.smtp_port);
         if (!Number.isInteger(port) || port < 1 || port > 65535) {
           activeTab.value = 'email';

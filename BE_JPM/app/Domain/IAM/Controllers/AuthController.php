@@ -284,6 +284,7 @@ class AuthController extends Controller
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             $user->tokens()->delete();
             \App\Domain\IAM\Services\CachedSanctumPersonalAccessToken::invalidateUserTokens($user->id);
+            \App\Domain\IAM\Services\AuthService::clearAccountLockout($user->id);
 
             return response()->json([
                 'success' => true,

@@ -34,6 +34,7 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
 fi
 
 if [ "${APP_ENV:-production}" != "local" ]; then
+  php artisan package:discover --ansi --no-interaction
   php artisan config:cache
   php artisan route:cache
   php artisan view:cache

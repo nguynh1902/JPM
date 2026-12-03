@@ -126,10 +126,11 @@ export default {
   background: #a8b1bb;
 }
 
-/* Ép kiểu chữ Sentence Case (không in hoa toàn bộ) cho các Label trong Modal Admin */
+/* Đồng bộ chữ Sentence Case và cỡ chữ 11px (0.846rem trên root 13px) cho toàn bộ Label trong Modal Admin */
 .modal .form-label {
   text-transform: none !important;
-  font-size: 0.85rem !important; /* Điều chỉnh lại size cho dễ đọc khi không in hoa */
+  font-size: 0.846rem !important;
+  font-weight: 600;
   letter-spacing: normal !important;
 }
 

@@ -16,12 +16,12 @@ class SitemapController extends Controller
 {
     protected function getFrontendUrl(): string
     {
-        return rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/');
+        return rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
     }
 
     protected function getBackendUrl(): string
     {
-        return rtrim(config('app.url', 'http://127.0.0.1:8000'), '/');
+        return rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/');
     }
 
     /**

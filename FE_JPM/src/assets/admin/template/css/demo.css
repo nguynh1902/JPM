@@ -604,6 +604,9 @@ input:focus::-moz-placeholder {
 #admin-layout .form-label {
   font-size: 0.846rem;
   font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  margin-bottom: 0.4rem;
 }
 
 #admin-layout .btn:not(.btn-sm):not(.btn-xs):not(.btn-close):not(.btn-link):not(.action-btn) {

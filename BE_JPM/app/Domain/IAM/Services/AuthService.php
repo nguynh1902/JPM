@@ -377,7 +377,13 @@ class AuthService
         if ($mode === 'auto') {
             $mailCtx = $this->mailService()->resolveCompanyMailContext();
             $defaultMailer = strtolower((string) config('mail.default', 'log'));
-            $hasRealMailer = ($mailCtx['is_dynamic_smtp_ready'] ?? false) || !in_array($defaultMailer, ['log', 'array', ''], true);
+            $envMailerReady = match ($defaultMailer) {
+                'smtp' => trim((string) config('mail.mailers.smtp.username', '')) !== ''
+                    && trim((string) config('mail.mailers.smtp.password', '')) !== '',
+                'log', 'array', '' => false,
+                default => true,
+            };
+            $hasRealMailer = ($mailCtx['is_dynamic_smtp_ready'] ?? false) || $envMailerReady;
             if (!$hasRealMailer) {
                 return false;
             }
@@ -602,14 +608,30 @@ class AuthService
         return substr($local, 0, 2) . str_repeat('*', min(5, max(2, $len - 2))) . '@' . $domain;
     }
 
-    private function accountFailKey(int $userId): string
+    public static function clearAccountLockout(int $userId): void
+    {
+        Cache::forget(self::loginLockCacheKey($userId));
+        Cache::forget(self::loginFailCacheKey($userId));
+    }
+
+    private static function loginFailCacheKey(int $userId): string
     {
         return "auth:login_fail:user:{$userId}";
     }
 
-    private function accountLockKey(int $userId): string
+    private static function loginLockCacheKey(int $userId): string
     {
         return "auth:login_lock:user:{$userId}";
+    }
+
+    private function accountFailKey(int $userId): string
+    {
+        return self::loginFailCacheKey($userId);
+    }
+
+    private function accountLockKey(int $userId): string
+    {
+        return self::loginLockCacheKey($userId);
     }
 
     private function twoFactorChallengeKey(string $token): string

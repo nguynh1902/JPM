@@ -213,8 +213,13 @@ it('respects auto mode and prioritizes Authenticator TOTP when user already enab
 
     $user = createPortalStaffUser('staff.auto@jpm-company.vn');
 
-    // In auto mode with mail.default=array and no dynamic SMTP, login proceeds directly
-    config(['auth.portal_email_otp_mode' => 'auto', 'mail.default' => 'array']);
+    // In auto mode with mail.default=array OR smtp without credentials and no dynamic SMTP, login proceeds directly
+    config([
+        'auth.portal_email_otp_mode' => 'auto',
+        'mail.default' => 'smtp',
+        'mail.mailers.smtp.username' => '',
+        'mail.mailers.smtp.password' => '',
+    ]);
     $autoRes = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.88'])
         ->postJson('/api/login', [
             'login_id' => $user->email,

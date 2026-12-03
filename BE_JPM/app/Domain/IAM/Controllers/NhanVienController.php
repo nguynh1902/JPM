@@ -262,6 +262,8 @@ class NhanVienController extends Controller
                 if ($newStatus === 0) {
                     $nv->user->tokens()->delete();
                     CachedSanctumPersonalAccessToken::invalidateUserTokens($nv->user->id);
+                } else {
+                    \App\Domain\IAM\Services\AuthService::clearAccountLockout($nv->user->id);
                 }
             }
             DB::commit();
@@ -348,6 +350,7 @@ class NhanVienController extends Controller
                 // Revoke tokens + invalidate Redis token cache to force immediate logout
                 $nv->user->tokens()->delete();
                 CachedSanctumPersonalAccessToken::invalidateUserTokens($nv->user->id);
+                \App\Domain\IAM\Services\AuthService::clearAccountLockout($nv->user->id);
                 \App\Domain\IAM\Models\SystemLog::create([
                     'user_id' => auth()->id(),
                     'action' => 'UPDATE',
