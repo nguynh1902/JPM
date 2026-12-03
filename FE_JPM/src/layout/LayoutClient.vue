@@ -67,8 +67,11 @@ window.Swiper = Swiper
 // Singleton Dynamic CSS Loader - Tải trước & cô lập 100% tài nguyên Client
 import { loadClientCSS, unloadClientCSS } from '../utils/clientCssLoader';
 
-import '../assets/client/vendor/bootstrap/js/bootstrap.bundle.min.js'
-import '../assets/client/vendor/glightbox/js/glightbox.min.js'
+import * as bootstrapModule from '../assets/client/vendor/bootstrap/js/bootstrap.bundle.min.js'
+const clientBootstrap = bootstrapModule?.Modal ? bootstrapModule : (bootstrapModule?.default || window.bootstrap)
+if (clientBootstrap && !window.bootstrap) {
+  window.bootstrap = clientBootstrap
+}
 
 import { useSiteSettings } from '../composables/useSiteSettings'
 

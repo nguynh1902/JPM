@@ -55,7 +55,7 @@ axiosClient.interceptors.response.use(
       localStorage.removeItem("auth_token");
       localStorage.removeItem("auth_user");
       const path = window.location.pathname || "";
-      const isPortalPath = path.startsWith("/portal") || path.startsWith("/admin");
+      const isPortalPath = path.startsWith("/portal") || path.startsWith("/admin") || path.startsWith("/staff");
       const isProtectedPath = isPortalPath || path.startsWith("/tai-khoan") || path.startsWith("/garage") || path.startsWith("/lich-su") || path.startsWith("/vat-tu-thuong-mua");
       const isLoginPage = path === "/dang-nhap" || path === "/portal/login" || path === "/admin/login";
       if ((hadToken || isProtectedPath) && !isLoginPage) {

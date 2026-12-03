@@ -123,6 +123,9 @@ class CauHinhService
         DB::beginTransaction();
         try {
             $shouldClearSmtpPassword = ((string) ($settings['smtp_clear_password'] ?? '0')) === '1';
+            if ($shouldClearSmtpPassword && !array_key_exists('smtp_password', $settings)) {
+                $settings['smtp_password'] = '';
+            }
 
             // Nếu gửi company_branches nhưng thiếu company_address/company_map_embed, tự đồng bộ từ trụ sở chính
             if (array_key_exists('company_branches', $settings)) {

@@ -115,7 +115,6 @@ const logout = async () => {
 
   if (result.isConfirmed) {
     authStore.logout();
-    router.push("/");
   }
 };
 </script>

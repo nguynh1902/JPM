@@ -1,10 +1,12 @@
 .git
 .gitignore
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.docker.example
 !BE_JPM/.env.example
+!BE_JPM/.env.local.example
 !FE_JPM/.env.example
+!FE_JPM/.env.local.example
 
 **/node_modules
 **/vendor
@@ -12,13 +14,17 @@ FE_JPM/dist
 FE_JPM/.vite
 
 # Template & audit artifacts
+.agents
+BE_JPM/.agents
 sneat-1.0.0
 theevent-1.0.0
-audit_admin_search.cjs
-deep_audit.cjs
+FE_JPM/audit_admin_search.cjs
+FE_JPM/deep_audit.cjs
 B1_Doc_DuAn.txt
 BE_JPM/tests
 BE_JPM/phpunit.xml
+BE_JPM/public/uploads/*
+!BE_JPM/public/uploads/.htaccess
 BE_JPM/storage/logs/*.log
 BE_JPM/storage/framework/cache/*
 BE_JPM/storage/framework/sessions/*

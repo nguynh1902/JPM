@@ -298,7 +298,7 @@ export const useAuthStore = defineStore("auth", {
      * Hàm xử lý Đăng Xuất
      */
     async logout() {
-      const wasPortalUser = this.isStaffOrAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/portal') || window.location.pathname.startsWith('/admin')));
+      const wasPortalUser = this.isStaffOrAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/portal') || window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/staff')));
       try {
         if (this.token) {
           await axiosClient.post("/logout");

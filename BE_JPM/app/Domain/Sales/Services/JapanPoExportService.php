@@ -418,7 +418,7 @@ class JapanPoExportService
             $brand = 'San pham pho thong';
             $stockKey = $item->id_san_pham ? ('san_pham:' . $item->id_san_pham) : null;
         } elseif ($matchedPart) {
-            $brand = (string) ($matchedPart->thuongHieu?->ten_thuong_hieu ?? 'Chua phan hang');
+            $brand = (string) ($matchedPart->thuongHieu?->name ?? 'Chua phan hang');
             $stockKey = 'phu_tung:' . $matchedPart->id;
         } else {
             $brand = 'Chua phan hang';

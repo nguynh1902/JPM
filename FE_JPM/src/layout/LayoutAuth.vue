@@ -20,9 +20,11 @@ window.Swiper = Swiper
 // Singleton Dynamic CSS Loader
 import { loadClientCSS, unloadClientCSS } from '../utils/clientCssLoader';
 
-import '../assets/client/vendor/bootstrap/js/bootstrap.bundle.min.js'
-import '../assets/client/vendor/glightbox/js/glightbox.min.js'
-import '../assets/client/vendor/php-email-form/validate.js'
+import * as bootstrapModule from '../assets/client/vendor/bootstrap/js/bootstrap.bundle.min.js'
+const authBootstrap = bootstrapModule?.Modal ? bootstrapModule : (bootstrapModule?.default || window.bootstrap)
+if (authBootstrap && !window.bootstrap) {
+  window.bootstrap = authBootstrap
+}
 
 export default {
   name: 'LayoutAuth',

@@ -115,7 +115,7 @@ class DongCoModel extends Model
         $array = $this->toArray();
 
         $array['thuong_hieu_ten'] = $this->thuongHieu ? $this->thuongHieu->name : null;
-        $array['loai_dong_co_ten'] = $this->loaiDongCo ? $this->loaiDongCo->name : null;
+        $array['loai_dong_co_ten'] = $this->loaiDongCo ? $this->loaiDongCo->ten_loai_dong_co : null;
 
         return $array;
     }

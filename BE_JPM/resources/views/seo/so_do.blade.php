@@ -41,7 +41,7 @@
             <li><strong>Thương hiệu:</strong> {{ $brandName }}</li>
             <li><strong>Mã Model:</strong> {{ $dongCo->ma_model }}</li>
             <li><strong>Tên Model:</strong> {{ $dongCo->ten_model }}</li>
-            <li><strong>Loại động cơ:</strong> {{ $dongCo->loaiDongCo?->ten_loai ?? 'Động cơ thủy' }}</li>
+            <li><strong>Loại động cơ:</strong> {{ $dongCo->loaiDongCo?->ten_loai_dong_co ?? 'Động cơ thủy' }}</li>
             @if($dongCo->nam_san_xuat)
             <li><strong>Năm sản xuất / Đời máy:</strong> {{ $dongCo->nam_san_xuat }}</li>
             @endif

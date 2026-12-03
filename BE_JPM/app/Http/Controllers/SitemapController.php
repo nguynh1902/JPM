@@ -240,6 +240,7 @@ class SitemapController extends Controller
         $content .= "Allow: /ho-tro\n\n";
 
         $content .= "Disallow: /admin/\n";
+        $content .= "Disallow: /portal/\n";
         $content .= "Disallow: /tai-khoan\n";
         $content .= "Disallow: /gio-hang\n";
         $content .= "Disallow: /thanh-toan\n";

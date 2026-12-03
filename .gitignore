@@ -1,0 +1,16 @@
+# Root Docker / Local Environment Secrets
+.env
+.env.*
+!.env.docker.example
+!BE_JPM/.env.example
+!BE_JPM/.env.local.example
+!FE_JPM/.env.example
+!FE_JPM/.env.local.example
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# Scratch / Audit temporary outputs
+scratch_audit_results.json

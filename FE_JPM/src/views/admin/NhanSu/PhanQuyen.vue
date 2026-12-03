@@ -466,9 +466,8 @@ export default {
               this.$toast.success(this.isEditMode ? 'Cập nhật Vai trò thành công!' : 'Đã thêm Vai trò mới!');
             }
             this.closeModal();
-            this.isSubmitting = false;
           },
-          onError: () => {
+          onSettled: () => {
             this.isSubmitting = false;
           }
         }

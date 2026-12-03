@@ -10,6 +10,7 @@ Allow: /tin-tuc
 Allow: /ho-tro
 
 Disallow: /admin/
+Disallow: /portal/
 Disallow: /tai-khoan
 Disallow: /gio-hang
 Disallow: /thanh-toan
@@ -17,4 +18,4 @@ Disallow: /garage
 Disallow: /lich-su-don-hang
 Disallow: /api/
 
-Sitemap: http://localhost:8000/sitemap.xml
+Sitemap: /sitemap.xml

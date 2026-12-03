@@ -271,6 +271,7 @@ import { useAuthStore } from '../../../stores/authStore';
 import JpmSelect from '../../../components/client/JpmSelect.vue';
 import JpmEmptyState from '../../../components/common/JpmEmptyState.vue';
 import { matchesSearchQuery } from '../../../utils/searchMatch';
+import { getImageUrl } from '../../../utils/imageUrl';
 
 const route = useRoute();
 const router = useRouter();
@@ -359,10 +360,8 @@ const strokesList = computed(() => catalogData.value?.strokes || []);
 const brandLogo = computed(() => {
   const p = catalogData.value?.brand?.logo_path;
   if (!p) return null;
-  if (p.startsWith('http') || p.startsWith('data:')) return p;
   if (p.startsWith('/client/')) return p;
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '') : 'http://localhost:8000';
-  return `${baseUrl}/storage/${p.replace(/^\//, '')}`;
+  return getImageUrl(p) || null;
 });
 
 

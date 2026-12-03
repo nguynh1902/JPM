@@ -341,7 +341,7 @@ class YeuCauBaoGiaController extends Controller
                     'id_khach_hang'         => $idKhachHang,
                     'khach_hang_ten'        => trim($request->khach_hang_ten),
                     'khach_hang_sdt'        => trim($request->khach_hang_sdt),
-                    'khach_hang_email'      => trim($request->khach_hang_email),
+                    'khach_hang_email'      => $request->filled('khach_hang_email') ? trim((string) $request->khach_hang_email) : null,
                     'dia_chi_text'          => $request->dia_chi_giao_hang,
                     'ghi_chu_khach_hang'    => $request->ghi_chu_khach_hang,
                     'ten_don_vi_van_chuyen' => null,
@@ -866,7 +866,7 @@ class YeuCauBaoGiaController extends Controller
 
                 // Kiểm tra nếu báo giá đã quá 72h khi đang chờ chốt thì không cho chốt giá cũ
                 $validHours = 72;
-                if ((int) $quote->trang_thai === 1 && $quote->updated_at && now()->diffInHours($quote->updated_at) > $validHours) {
+                if ((int) $quote->trang_thai === 1 && $quote->updated_at && $quote->updated_at->copy()->addHours($validHours)->isPast()) {
                     $quote->trang_thai = 3;
                     $quote->save();
                     DB::commit();
@@ -959,7 +959,7 @@ class YeuCauBaoGiaController extends Controller
                 }
 
                 $validHours = 72;
-                if ((int) $quote->trang_thai === 1 && $quote->updated_at && now()->diffInHours($quote->updated_at) > $validHours) {
+                if ((int) $quote->trang_thai === 1 && $quote->updated_at && $quote->updated_at->copy()->addHours($validHours)->isPast()) {
                     $quote->trang_thai = 3;
                     $quote->save();
                     DB::commit();
