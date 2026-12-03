@@ -682,11 +682,13 @@ const setDefault = (id) => {
   font-weight: 400 !important;
 }
 
-/* Nút Thêm địa chỉ mới kế thừa chiều cao 37px & màu Deep Navy từ .btn-navy-primary */
+/* Nút Thêm địa chỉ mới gọn chuẩn header Card (30px khớp 58px header và các nút action) */
 .btn-add-address {
-  font-size: 0.85rem !important;
-  padding: 0 14px !important;
-  gap: 6px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  font-size: 0.8rem !important;
+  padding: 0 12px !important;
+  gap: 5px !important;
 }
 
 .tk-modal-check-row {
