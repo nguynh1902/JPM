@@ -119,30 +119,23 @@
 
                     <!-- Danh mục 2 cấp lấy từ API -->
                     <div v-for="parent in parentCategories" :key="parent.id" class="catalog-parent-group">
-                      <div class="catalog-parent-row d-flex align-items-center">
-                        <button
-                          type="button"
-                          class="catalog-nav-btn flex-grow-1"
-                          :class="{
-                            active: selectedCategories.includes(parent.slug),
-                            'is-parent-active': !selectedCategories.includes(parent.slug) && isParentOrChildActive(parent)
-                          }"
-                          @click="selectParentCategory(parent)"
-                        >
-                          <span class="catalog-nav-text" :title="parent.ten_danh_muc">{{ parent.ten_danh_muc }}</span>
-                          <i v-if="parent.children.length === 0" class="bi bi-chevron-right catalog-nav-arrow ms-auto"></i>
-                        </button>
-                        <button
+                      <button
+                        type="button"
+                        class="catalog-parent-row"
+                        :class="{
+                          active: selectedCategories.includes(parent.slug),
+                          'is-parent-active': !selectedCategories.includes(parent.slug) && isParentOrChildActive(parent)
+                        }"
+                        @click="selectParentCategory(parent)"
+                      >
+                        <span class="catalog-nav-text" :title="parent.ten_danh_muc">{{ parent.ten_danh_muc }}</span>
+                        <i
                           v-if="parent.children.length > 0"
-                          type="button"
-                          class="catalog-expand-btn"
+                          class="bi bi-chevron-down catalog-parent-chevron ms-auto"
                           :class="{ expanded: isParentExpanded(parent) }"
-                          @click.stop="toggleParentExpand(parent.id)"
-                          :title="isParentExpanded(parent) ? 'Thu gọn danh mục con' : 'Mở rộng danh mục con'"
-                        >
-                          <i class="bi bi-chevron-down"></i>
-                        </button>
-                      </div>
+                        ></i>
+                        <i v-else class="bi bi-chevron-right catalog-nav-arrow ms-auto"></i>
+                      </button>
 
                       <div v-if="parent.children.length > 0 && isParentExpanded(parent)" class="catalog-child-list">
                         <button
@@ -405,13 +398,6 @@ const parentCategories = computed(() => {
 });
 
 const expandedParents = ref({});
-const toggleParentExpand = (parentId) => {
-  expandedParents.value[parentId] = !isParentExpandedById(parentId);
-};
-const isParentExpandedById = (parentId) => {
-  const parent = parentCategories.value.find(p => p.id === parentId);
-  return parent ? isParentExpanded(parent) : false;
-};
 const isParentExpanded = (parent) => {
   if (expandedParents.value[parent.id] !== undefined) {
     return expandedParents.value[parent.id];
@@ -499,14 +485,19 @@ watch(
   { immediate: true }
 );
 
-const updateUrl = debounce(() => {
+const syncUrl = () => {
   const query = { ...route.query };
-  
+
   if (searchKeyword.value) query.keyword = searchKeyword.value;
   else delete query.keyword;
 
-  if (selectedCategories.value.length > 0) query.danh_muc = selectedCategories.value;
-  else delete query.danh_muc;
+  if (selectedCategories.value.length === 1) {
+    query.danh_muc = selectedCategories.value[0];
+  } else if (selectedCategories.value.length > 1) {
+    query.danh_muc = [...selectedCategories.value];
+  } else {
+    delete query.danh_muc;
+  }
 
   if (sortBy.value !== 'newest') query.sort = sortBy.value;
   else delete query.sort;
@@ -515,26 +506,21 @@ const updateUrl = debounce(() => {
   else delete query.page;
 
   router.replace({ query });
-  
-  if (!isGroupedMode.value) {
-      refetch();
-  }
-}, 500);
+};
 
 watch([searchKeyword, selectedCategories, sortBy], () => {
   currentPage.value = 1;
-  updateUrl();
+  syncUrl();
 });
 
 watch(currentPage, () => {
-  updateUrl();
+  syncUrl();
 });
 
 watch(() => route.query.danh_muc, (newVal) => {
-  if (newVal) {
-    selectedCategories.value = Array.isArray(newVal) ? newVal : [newVal];
-  } else {
-    selectedCategories.value = [];
+  const incoming = newVal ? (Array.isArray(newVal) ? newVal : [newVal]) : [];
+  if (JSON.stringify(incoming) !== JSON.stringify(selectedCategories.value)) {
+    selectedCategories.value = incoming;
   }
 });
 
@@ -550,6 +536,7 @@ const resetFilters = () => {
   searchInput.value = '';
   searchKeyword.value = '';
   selectedCategories.value = [];
+  expandedParents.value = {};
   sortBy.value = 'newest';
   currentPage.value = 1;
 };
@@ -567,25 +554,19 @@ const viewCategory = (slug) => {
 
 const selectAllCategories = () => {
   selectedCategories.value = [];
+  expandedParents.value = {};
 };
 
 const selectCategory = (slug) => {
-  if (selectedCategories.value.includes(slug)) {
-    selectedCategories.value = [];
-  } else {
-    selectedCategories.value = [slug];
-  }
+  selectedCategories.value = [slug];
 };
 
 const selectParentCategory = (parent) => {
-  if (selectedCategories.value.includes(parent.slug)) {
-    selectedCategories.value = [];
-  } else {
-    selectedCategories.value = [parent.slug];
-    if (parent.children && parent.children.length > 0) {
-      expandedParents.value[parent.id] = true;
-    }
+  const hasChildren = Array.isArray(parent.children) && parent.children.length > 0;
+  if (hasChildren) {
+    expandedParents.value[parent.id] = !isParentExpanded(parent);
   }
+  selectedCategories.value = [parent.slug];
 };
 
 const getCategoryName = (catIdOrSlug) => {
@@ -754,54 +735,89 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
   max-height: calc(100vh - 106px);
 }
 
+.shop-catalog-page .catalog-nav-btn:hover,
+.shop-catalog-page .catalog-nav-btn.active:hover {
+  transform: none;
+}
+
 .catalog-parent-group {
   display: flex;
   flex-direction: column;
 }
 
 .catalog-parent-row {
-  gap: 4px;
-}
-
-.catalog-nav-btn.is-parent-active {
-  color: #f82249;
-  font-weight: 600;
-  background: rgba(248, 34, 73, 0.05);
-}
-
-.catalog-expand-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  border-radius: 6px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.2s ease, background-color 0.15s ease, color 0.15s ease;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--jpm-radius-control, 8px);
+  color: #475569;
+  font-family: var(--default-font, 'Inter', sans-serif);
+  font-weight: 500;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
-.catalog-expand-btn:hover {
+.catalog-parent-row:hover {
   background: #f1f5f9;
-  color: #0A1128;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  font-weight: 600;
 }
 
-.catalog-expand-btn.expanded i {
-  transform: rotate(180deg);
+.catalog-parent-row.is-parent-active {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: var(--jpm-color-navy-dark, #0A1128);
+  font-weight: 700;
 }
 
-.catalog-expand-btn i {
+.catalog-parent-row.active,
+.catalog-parent-row.active:hover {
+  background: rgba(248, 34, 73, 0.08);
+  border-color: rgba(248, 34, 73, 0.2);
+  color: var(--accent-color, #F82249);
+  font-weight: 700;
+}
+
+.catalog-parent-row:hover .catalog-nav-arrow {
+  opacity: 0.6;
+  transform: translateX(0);
+}
+
+.catalog-parent-row.active .catalog-nav-arrow {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--accent-color, #F82249) !important;
+}
+
+.catalog-parent-chevron {
   font-size: 0.78rem;
-  transition: transform 0.2s ease;
+  color: inherit;
+  opacity: 0.72;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, opacity 0.15s ease;
+}
+
+.catalog-parent-row:hover .catalog-parent-chevron,
+.catalog-parent-row.active .catalog-parent-chevron {
+  opacity: 1;
+}
+
+.catalog-parent-chevron.expanded {
+  transform: rotate(180deg);
 }
 
 .catalog-child-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 6px 14px;
+  gap: 3px;
+  margin: 4px 0 6px 14px;
   padding-left: 10px;
   border-left: 1.5px solid #e2e8f0;
 }
@@ -813,24 +829,26 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
   width: 100%;
   text-align: left;
   background: transparent;
-  border: none;
-  border-radius: 7px;
-  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--jpm-radius-control, 8px);
+  padding: 7px 12px;
   font-size: 0.85rem;
   font-weight: 500;
   color: #475569;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .catalog-child-btn:hover {
-  background: #f8fafc;
+  background: #f1f5f9;
   color: #0A1128;
+  font-weight: 600;
 }
 
 .catalog-child-btn.active {
   background: rgba(248, 34, 73, 0.08);
+  border-color: rgba(248, 34, 73, 0.2);
   color: #f82249;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .catalog-child-dot {
@@ -840,6 +858,10 @@ const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useH
   background: currentColor;
   opacity: 0.55;
   flex-shrink: 0;
+}
+
+.catalog-child-btn.active .catalog-child-dot {
+  opacity: 1;
 }
 
 /* ── LUXURY EMPTY STATE ── */
