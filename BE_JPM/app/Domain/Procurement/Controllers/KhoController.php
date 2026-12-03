@@ -11,7 +11,7 @@ class KhoController extends Controller
 {
     public function index()
     {
-        $khos = Kho::orderBy('id', 'desc')->get();
+        $khos = Kho::orderBy('id', 'asc')->get();
         return response()->json([
             'success' => true,
             'data' => $khos
@@ -39,7 +39,7 @@ class KhoController extends Controller
 
         $nextNum = (int) (Kho::withTrashed()->max('id') ?? 0) + 1;
         do {
-            $maKho = 'KHO' . str_pad($nextNum, 3, '0', STR_PAD_LEFT);
+            $maKho = 'KHO' . str_pad((string) $nextNum, 2, '0', STR_PAD_LEFT);
             $nextNum++;
         } while (Kho::withTrashed()->where('ma_kho', $maKho)->exists());
 

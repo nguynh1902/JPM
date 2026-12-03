@@ -608,6 +608,7 @@ input:focus::-moz-placeholder {
 
 #admin-layout .btn:not(.btn-sm):not(.btn-xs):not(.btn-close):not(.btn-link):not(.action-btn) {
   min-height: 34px;
+  font-size: 0.923rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -615,8 +616,46 @@ input:focus::-moz-placeholder {
 }
 
 #admin-layout .btn {
-  font-size: 0.923rem;
   font-weight: 600;
+}
+
+#admin-layout .btn.btn-sm:not(.btn-icon):not(.btn-link):not(.action-btn):not(.py-0) {
+  min-height: 28px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.846rem !important;
+  line-height: 1.35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#admin-layout .btn.btn-sm.py-0,
+#admin-layout .btn.btn-sm.btn-icon:not(.action-btn),
+#admin-layout .btn.btn-link.btn-sm {
+  font-size: 0.846rem !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#admin-layout .btn.btn-xs:not(.btn-link):not(.action-btn) {
+  min-height: 24px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.77rem !important;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#admin-layout .btn.btn-xs.btn-link {
+  font-size: 0.77rem !important;
+}
+
+#admin-layout .btn.btn-sm i,
+#admin-layout .btn.btn-xs i {
+  font-size: 0.95rem;
+  line-height: 1;
 }
 
 #admin-layout .btn:not(.rounded-circle):not(.rounded-pill) {

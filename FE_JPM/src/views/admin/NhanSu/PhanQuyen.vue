@@ -193,14 +193,14 @@
                     <div class="d-flex align-items-center gap-2">
                       <button 
                         type="button" 
-                        class="btn btn-sm btn-outline-primary py-1 px-2" 
+                        class="btn btn-sm btn-outline-primary" 
                         @click="selectAllPermissions"
                       >
                         <i class="bx bx-check-double me-1"></i> Chọn tất cả
                       </button>
                       <button 
                         type="button" 
-                        class="btn btn-sm btn-outline-secondary py-1 px-2" 
+                        class="btn btn-sm btn-outline-secondary" 
                         @click="deselectAllPermissions"
                       >
                         <i class="bx bx-x me-1"></i> Bỏ chọn tất cả

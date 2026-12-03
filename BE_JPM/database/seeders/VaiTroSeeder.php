@@ -45,15 +45,9 @@ class VaiTroSeeder extends Seeder
             Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
         }
 
-        // 2. Tạo Roles (Vai trò) và gán quyền
+        // 2. Tạo Roles (Vai trò) mặc định: Admin & Nhân viên (staff) + vai trò khách (customer)
         $roleSuperAdmin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         $roleSuperAdmin->syncPermissions(Permission::all());
-
-        $roleNhanVien = Role::firstOrCreate(['name' => 'Nhân viên PIM', 'guard_name' => 'web']);
-        $roleNhanVien->syncPermissions([
-            'Xem Phụ tùng', 'Thêm Phụ tùng', 'Sửa Phụ tùng', 'Xóa Phụ tùng',
-            'Xem Động cơ & Thương hiệu', 'Thêm Động cơ & Thương hiệu', 'Sửa Động cơ & Thương hiệu'
-        ]);
 
         $roleStaff = Role::firstOrCreate(['name' => 'staff', 'guard_name' => 'web']);
         $roleStaff->syncPermissions([
@@ -67,10 +61,9 @@ class VaiTroSeeder extends Seeder
             'Xem Tin tức & CMS'
         ]);
 
-        $roleKhachHang = Role::firstOrCreate(['name' => 'customer']);
-        // Khách hàng mặc định chưa có quyền quản trị
+        Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
 
-        // 3. Tạo User mẫu để test đăng nhập
+        // 3. Tạo User nội bộ mặc định (Admin & Nhân viên)
         $avatarUrl = 'https://imgs.search.brave.com/Tuuaec6b4bnBCERP1mrixq3iANwRwsLWmVGN-fgKsxU/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9tZWRp/YS5pc3RvY2twaG90/by5jb20vaWQvMTYy/MzI0OTQxL3ZpL2Fu/aC9tJUUxJUJCJTk5/dC1jaGklRTElQkEl/QkZjLWR1LXRodXkl/RTElQkIlODFuLW0l/QzMlQTB1LXRyJUUx/JUJBJUFGbmctcyVF/MSVCQiU4RGMteGFu/aC1jaCVFMSVCQSVB/MXktcXUlQzMlQTEt/dCVFMSVCQiU5MWMt/JUM0JTkxJUUxJUJC/JTk5LXRyJUMzJUFB/bi1iaSVFMSVCQiU4/M24uanBnP3M9NjEy/eDYxMiZ3PTAmaz0y/MCZjPWo0QVc2aWxC/OThPc1Qwc2k2WEJa/RWdZeG1lV042cTE1/YjItdFd1SDlQUnM9';
         $admin = User::firstOrCreate(
             ['email' => 'admin@jpm.com'],
@@ -94,7 +87,6 @@ class VaiTroSeeder extends Seeder
                 'status' => 1
             ]
         );
-        $staff->assignRole('Nhân viên PIM');
         $staff->assignRole('staff');
     }
 }

@@ -228,7 +228,7 @@ export default {
           if (newRecord.id) {
             return list.map(item => item.id === newRecord.id ? { ...item, ...newRecord } : item);
           }
-          return [{ ...newRecord, id: optimisticId, ma_kho: 'Đang tạo...' }, ...list];
+          return [...list, { ...newRecord, id: optimisticId, ma_kho: 'Đang tạo...' }];
         });
         return { previousData, optimisticId };
       },

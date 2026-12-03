@@ -50,7 +50,18 @@ it('validates unique warehouse names, blocks deleting stocked warehouses, and pr
     ]);
     $createRes->assertStatus(200)->assertJsonPath('success', true);
     $khoId = $createRes->json('data.id');
-    expect($createRes->json('data.ma_kho'))->toBe('KHO001');
+    expect($createRes->json('data.ma_kho'))->toBe('KHO01');
+
+    // Second warehouse gets KHO02 and appears after KHO01 (newest at bottom)
+    $secondRes = $this->actingAs($this->admin)->postJson('/api/admin/kho', [
+        'ten_kho' => 'Kho Binh Duong',
+        'trang_thai' => 1,
+    ])->assertStatus(200);
+    expect($secondRes->json('data.ma_kho'))->toBe('KHO02');
+
+    $listRes = $this->actingAs($this->admin)->getJson('/api/admin/kho')->assertStatus(200);
+    expect($listRes->json('data.0.ma_kho'))->toBe('KHO01');
+    expect($listRes->json('data.1.ma_kho'))->toBe('KHO02');
 
     // Duplicate name (case-insensitive) -> 422
     $this->actingAs($this->admin)->postJson('/api/admin/kho', [
