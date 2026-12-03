@@ -61,6 +61,7 @@ export const useCartStore = defineStore('cart', () => {
     if (!localStorage.getItem('auth_token')) return Promise.resolve()
 
     const currentSeq = ++syncSeq
+    const mutSeqAtSync = mutationSeq
     const snapshot = items.value.slice(0, MAX_CART_ITEMS)
 
     const runSync = () => {
@@ -68,6 +69,15 @@ export const useCartStore = defineStore('cart', () => {
       if (currentSeq !== syncSeq) return Promise.resolve()
       return axiosClient
         .post('/client/profile/cart', { cart_data: snapshot })
+        .then((res) => {
+          if (currentSeq === syncSeq && mutationSeq === mutSeqAtSync && Array.isArray(res?.cart_data)) {
+            if (res.cart_data.length !== items.value.length) {
+              items.value = res.cart_data.slice(0, MAX_CART_ITEMS)
+              persist({ syncCloud: false })
+            }
+          }
+          return res
+        })
         .catch(e => console.error('Lỗi sync giỏ hàng', e))
     }
 
@@ -233,6 +243,28 @@ export const useCartStore = defineStore('cart', () => {
     persist({ syncCloud: false })
   }
 
+  async function validateLocalCart() {
+    if (items.value.length === 0) return
+
+    if (localStorage.getItem('auth_token')) {
+      return fetchFromCloud()
+    }
+
+    const seqBefore = mutationSeq
+    try {
+      const res = await axiosClient.post('/public/cart/validate', {
+        cart_data: items.value.slice(0, MAX_CART_ITEMS),
+      })
+      if (mutationSeq !== seqBefore || !Array.isArray(res?.cart_data)) return
+      if (res.cart_data.length !== items.value.length) {
+        items.value = res.cart_data.slice(0, MAX_CART_ITEMS)
+        persist({ syncCloud: false })
+      }
+    } catch (error) {
+      console.error('Lỗi kiểm tra giỏ hàng', error)
+    }
+  }
+
   return {
     items,
     totalItems,
@@ -244,5 +276,6 @@ export const useCartStore = defineStore('cart', () => {
     clearCart,
     resetLocal,
     fetchFromCloud,
+    validateLocalCart,
   }
 })

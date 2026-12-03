@@ -72,6 +72,8 @@ export default {
     if (this.authStore.token) {
       this.authStore.fetchProfile();
       useCartStore().fetchFromCloud();
+    } else {
+      useCartStore().validateLocalCart();
     }
   },
   watch: {

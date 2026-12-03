@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Domain\IAM\Models\KhachHang;
 use App\Domain\IAM\Models\DiaChi;
+use App\Domain\CMS\Models\SanPham;
+use App\Domain\PIM\Models\PhuTung;
 use App\Domain\Core\Services\ImageUploadService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -278,11 +280,150 @@ class ProfileController extends Controller
         }
     }
 
+    /**
+     * Loại bỏ các sản phẩm / phụ tùng không còn tồn tại trong danh mục khỏi dữ liệu giỏ hàng.
+     */
+    private function filterValidCartItems(array $items): array
+    {
+        if (empty($items)) {
+            return [];
+        }
+
+        $sanPhamIds = [];
+        $sanPhamCodes = [];
+        $phuTungIds = [];
+        $phuTungCodes = [];
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $id = isset($item['id']) && is_numeric($item['id']) ? (int) $item['id'] : null;
+            $code = trim((string) ($item['ma_phu_tung'] ?? $item['ma_san_pham'] ?? ''));
+            if ($id === null && $code === '') {
+                continue;
+            }
+
+            $type = (string) ($item['loai_san_pham'] ?? '');
+            if ($type === 'san_pham' || $type === '') {
+                if ($id !== null) {
+                    $sanPhamIds[] = $id;
+                }
+                if ($code !== '') {
+                    $sanPhamCodes[] = $code;
+                }
+            }
+            if ($type !== 'san_pham') {
+                if ($id !== null) {
+                    $phuTungIds[] = $id;
+                }
+                if ($code !== '') {
+                    $phuTungCodes[] = $code;
+                }
+            }
+        }
+
+        $spById = [];
+        $spByCode = [];
+        if (!empty($sanPhamIds) || !empty($sanPhamCodes)) {
+            $sanPhams = SanPham::query()
+                ->where(function ($q) use ($sanPhamIds, $sanPhamCodes) {
+                    if (!empty($sanPhamIds)) {
+                        $q->whereIn('id', array_values(array_unique($sanPhamIds)));
+                    }
+                    if (!empty($sanPhamCodes)) {
+                        $method = empty($sanPhamIds) ? 'whereIn' : 'orWhereIn';
+                        $q->{$method}('ma_san_pham', array_values(array_unique($sanPhamCodes)));
+                    }
+                })
+                ->get(['id', 'ma_san_pham']);
+
+            foreach ($sanPhams as $sp) {
+                $spCode = trim((string) $sp->ma_san_pham);
+                $spById[(int) $sp->id] = $spCode;
+                if ($spCode !== '') {
+                    $spByCode[mb_strtolower($spCode, 'UTF-8')] = true;
+                }
+            }
+        }
+
+        $ptById = [];
+        $ptByCode = [];
+        if (!empty($phuTungIds) || !empty($phuTungCodes)) {
+            $phuTungs = PhuTung::query()
+                ->where(function ($q) use ($phuTungIds, $phuTungCodes) {
+                    if (!empty($phuTungIds)) {
+                        $q->whereIn('id', array_values(array_unique($phuTungIds)));
+                    }
+                    if (!empty($phuTungCodes)) {
+                        $method = empty($phuTungIds) ? 'whereIn' : 'orWhereIn';
+                        $q->{$method}('ma_phu_tung', array_values(array_unique($phuTungCodes)));
+                    }
+                })
+                ->get(['id', 'ma_phu_tung']);
+
+            foreach ($phuTungs as $pt) {
+                $ptCode = trim((string) $pt->ma_phu_tung);
+                $ptById[(int) $pt->id] = $ptCode;
+                if ($ptCode !== '') {
+                    $ptByCode[mb_strtolower($ptCode, 'UTF-8')] = true;
+                }
+            }
+        }
+
+        $matchesCatalog = static function (?int $id, string $code, array $byId, array $byCode): bool {
+            $codeKey = mb_strtolower($code, 'UTF-8');
+            if ($id !== null && $code !== '') {
+                return isset($byId[$id]) && mb_strtolower($byId[$id], 'UTF-8') === $codeKey;
+            }
+            if ($id !== null) {
+                return isset($byId[$id]);
+            }
+            return $code !== '' && isset($byCode[$codeKey]);
+        };
+
+        $valid = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $id = isset($item['id']) && is_numeric($item['id']) ? (int) $item['id'] : null;
+            $code = trim((string) ($item['ma_phu_tung'] ?? $item['ma_san_pham'] ?? ''));
+            if ($id === null && $code === '') {
+                continue;
+            }
+
+            $type = (string) ($item['loai_san_pham'] ?? '');
+            $exists = match ($type) {
+                'san_pham' => $matchesCatalog($id, $code, $spById, $spByCode),
+                'phu_tung' => $matchesCatalog($id, $code, $ptById, $ptByCode),
+                default => $matchesCatalog($id, $code, $ptById, $ptByCode) || $matchesCatalog($id, $code, $spById, $spByCode),
+            };
+
+            if ($exists) {
+                $valid[] = $item;
+            }
+        }
+
+        return $valid;
+    }
+
     public function getCart(Request $request)
     {
         $user = $request->user();
+        $rawCart = $user->cart_data ? json_decode($user->cart_data, true) : [];
+        if (!is_array($rawCart)) {
+            $rawCart = [];
+        }
+
+        $validCart = $this->filterValidCartItems($rawCart);
+        if (count($validCart) !== count($rawCart)) {
+            $user->cart_data = empty($validCart) ? null : json_encode($validCart);
+            $user->save();
+        }
+
         return response()->json([
-            'cart_data' => $user->cart_data ? json_decode($user->cart_data) : []
+            'cart_data' => $validCart,
         ]);
     }
 
@@ -292,10 +433,27 @@ class ProfileController extends Controller
             'cart_data' => 'present|array|max:200',
         ]);
 
+        $validCart = $this->filterValidCartItems($validated['cart_data']);
+
         $user = $request->user();
-        $user->cart_data = json_encode($validated['cart_data']);
+        $user->cart_data = empty($validCart) ? null : json_encode($validCart);
         $user->save();
-        return response()->json(['message' => 'Cart updated successfully.']);
+
+        return response()->json([
+            'message'   => 'Cart updated successfully.',
+            'cart_data' => $validCart,
+        ]);
+    }
+
+    public function validatePublicCart(Request $request)
+    {
+        $validated = $request->validate([
+            'cart_data' => 'present|array|max:200',
+        ]);
+
+        return response()->json([
+            'cart_data' => $this->filterValidCartItems($validated['cart_data']),
+        ]);
     }
 
     public function getNotifications(Request $request)

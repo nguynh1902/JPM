@@ -57,6 +57,7 @@ Route::prefix('public')->middleware(['throttle:public-api'])->group(function () 
     Route::post('/yeu-cau-bao-gia', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'publicStore']);
     Route::get('/yeu-cau-bao-gia/{token}', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'showByToken']);
     Route::post('/yeu-cau-bao-gia/{token}/action', [\App\Domain\Sales\Controllers\YeuCauBaoGiaController::class, 'customerAction']);
+    Route::post('/cart/validate', [\App\Domain\Storefront\Controllers\ProfileController::class, 'validatePublicCart']);
     Route::post('/don-hang/{code}/bao-chuyen-khoan', [\App\Domain\Sales\Controllers\DonHangController::class, 'reportDeposit']);
 
     // VietQR Payment Info (Public, Miễn phí chuẩn Napas)

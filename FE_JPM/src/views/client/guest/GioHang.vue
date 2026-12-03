@@ -680,10 +680,13 @@ export default {
       if (user && token) {
         this.applyAuthenticatedProfile(user)
         this.fetchAddresses()
+        this.cartStore.fetchFromCloud()
         // Đảm bảo có đủ SĐT từ hồ sơ mới nhất để gợi ý khi bấm Thêm địa chỉ mới
         if (!this.getRegisteredPhone(user)) {
           this.fetchFreshClientProfile()
         }
+      } else {
+        this.cartStore.validateLocalCart()
       }
     } catch (e) {
       console.warn('Cannot parse user info', e)
