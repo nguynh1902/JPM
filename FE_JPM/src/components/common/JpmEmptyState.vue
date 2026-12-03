@@ -28,6 +28,33 @@
         <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
       </svg>
 
+      <!-- GIỎ HÀNG TRỐNG -->
+      <svg v-else-if="variant === 'cart'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M52 24C56 17 65 17 68 23C71 28 80 27 84 20" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="24" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="30" cy="65" r="1.5" fill="#CBD5E1" />
+        <path d="M35 28L31 24M41 24L39 19" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Tay đẩy & khung xe đẩy giỏ hàng tối giản -->
+        <path d="M23 30H35L42 74H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <rect x="21" y="27.5" width="14" height="4.5" rx="2.25" fill="#5B6476" />
+        <path d="M37 39H92L86 67H41" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" stroke-linejoin="round" />
+        <!-- 3 vạch bên trong giỏ -->
+        <path d="M52 46V60" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M64 46V60" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <path d="M76 46V60" stroke="#CBD5E1" stroke-width="3.4" stroke-linecap="round" />
+        <!-- Bánh xe & đường nền -->
+        <circle cx="46" cy="80.5" r="4" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <circle cx="46" cy="80.5" r="1.4" fill="#5B6476" />
+        <circle cx="77" cy="80.5" r="4" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <circle cx="77" cy="80.5" r="1.4" fill="#5B6476" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <!-- Huy hiệu nhỏ góc phải (1 điểm nhấn màu duy nhất) -->
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
       <!-- VẬT TƯ / PHỤ TÙNG TRỐNG -->
       <svg v-else-if="variant === 'parts'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M54 20C57 12 69 12 72 19C75 25 84 24 87 18" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
@@ -156,7 +183,7 @@
 defineProps({
   variant: {
     type: String,
-    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'search' | 'diagram' | 'news'
+    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'search' | 'diagram' | 'news' | 'cart'
   },
   title: {
     type: String,

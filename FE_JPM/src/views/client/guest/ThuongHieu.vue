@@ -190,13 +190,7 @@
                             :compact="true"
                             title="Không tìm thấy model phù hợp"
                             description="Vui lòng điều chỉnh hoặc xóa bớt tiêu chí lọc"
-                          >
-                            <template #action>
-                              <button class="btn btn-outline-secondary btn-sm px-3 py-1" @click="clearFilters">
-                                <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa tất cả bộ lọc
-                              </button>
-                            </template>
-                          </JpmEmptyState>
+                          />
                         </td>
                       </tr>
 

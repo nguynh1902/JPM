@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import JpmEmptyState from '@/components/common/JpmEmptyState.vue';
 
 describe('JpmEmptyState.vue', () => {
-  it.each(['garage', 'parts', 'orders', 'address', 'search', 'diagram', 'news'])(
+  it.each(['garage', 'parts', 'orders', 'address', 'search', 'diagram', 'news', 'cart'])(
     'renders unified monochrome slate line-art SVG for variant "%s"',
     (variant) => {
       const wrapper = mount(JpmEmptyState, {

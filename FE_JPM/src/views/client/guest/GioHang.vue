@@ -12,14 +12,14 @@
             <span>Tiếp tục mua sắm</span>
           </router-link>
         </div>
-        <!-- TRƯỜNG HỢP 1: GIỎ HÀNG CÓ SẢN PHẨM -->
-        <div class="row gy-4" v-if="cartItems.length > 0">
+        <!-- BỐ CỤC GIỎ HÀNG 2 CỘT (LUÔN HIỂN THỊ BẢNG & FORM ĐỒNG BỘ TRANG THƯƠNG HIỆU) -->
+        <div class="row gy-4 align-items-stretch">
           
           <!-- CỘT TRÁI (COL-LG-7 COL-XL-8): DANH SÁCH PHỤ TÙNG & QUY TRÌNH TIẾP NHẬN -->
-          <div class="col-lg-7 col-xl-8">
+          <div class="col-lg-7 col-xl-8 d-flex flex-column">
             
             <!-- 1. Thẻ Bảng Danh Sách Phụ Tùng Đã Chọn -->
-            <div class="card catalog-cart-card mb-4">
+            <div class="card catalog-cart-card h-100 d-flex flex-column">
               <div class="card-header bg-white px-4 py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div class="d-flex align-items-center">
                   <h5 class="mb-0 jpm-card-title">Danh sách phụ tùng đã chọn</h5>
@@ -32,13 +32,13 @@
                 </div>
               </div>
               
-              <div class="card-body p-0">
+              <div class="card-body p-0 d-flex flex-column flex-grow-1">
                 <div class="table-responsive">
                   <table class="table align-middle mb-0 custom-cart-table">
                     <thead>
                       <tr>
                         <th class="text-center th-check">
-                          <input class="form-check-input custom-checkbox" type="checkbox" v-model="selectAll" title="Chọn tất cả">
+                          <input class="form-check-input custom-checkbox" type="checkbox" v-model="selectAll" :disabled="cartItems.length === 0" title="Chọn tất cả">
                         </th>
                         <th class="text-center th-thumb">Ảnh</th>
                         <th class="text-start">Mã &amp; tên phụ tùng</th>
@@ -47,7 +47,7 @@
                         <th class="text-center th-action">Thao tác</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody v-if="cartItems.length > 0">
                       <tr v-for="item in cartItems" :key="getItemKey(item)" class="table-row-hover">
                         <!-- Cột Checkbox (căn lề thẳng hàng với Card Header px-4) -->
                         <td class="text-center th-check">
@@ -99,6 +99,16 @@
                       </tr>
                     </tbody>
                   </table>
+                </div>
+
+                <!-- Trạng thái trống giãn đều theo chiều cao card bên phải -->
+                <div v-if="cartItems.length === 0" class="cart-empty-body flex-grow-1 d-flex align-items-center justify-content-center px-3">
+                  <JpmEmptyState
+                    variant="cart"
+                    :compact="true"
+                    title="Giỏ hàng của bạn đang trống"
+                    description="Hãy tìm kiếm phụ tùng bạn cần và thêm vào giỏ hàng nhé!"
+                  />
                 </div>
               </div>
             </div>
@@ -248,32 +258,6 @@
             </div>
           </div>
 
-        </div>
-
-        <!-- Empty Cart (Chuẩn Client JPM Design System) -->
-        <div class="empty-cart-container text-center py-5" v-else data-aos="fade-up">
-          <div class="empty-cart-illustration mb-3">
-            <img 
-              src="https://cdn-icons-png.flaticon.com/512/11329/11329060.png" 
-              alt="Giỏ hàng trống" 
-              class="empty-cart-img"
-              @error="$event.target.style.display='none'; $event.target.nextElementSibling.style.display='inline-flex'"
-            >
-            <div class="empty-icon-fallback" style="display: none; align-items: center; justify-content: center;">
-              <i class="bi bi-cart-x" style="font-size: 6.5rem; color: var(--jpm-neutral-400, #94A3B8);"></i>
-            </div>
-          </div>
-          <h3 class="empty-cart-title mb-2">Giỏ hàng của bạn đang trống</h3>
-          <p class="empty-cart-desc mx-auto mb-4">
-            Hãy tìm kiếm phụ tùng bạn cần và thêm vào giỏ hàng nhé!
-          </p>
-          <router-link 
-            to="/san-pham" 
-            class="btn btn-empty-cart-action text-decoration-none"
-          >
-            <span>Khám phá phụ tùng tàu thuyền</span>
-            <i class="bi bi-arrow-right"></i>
-          </router-link>
         </div>
 
       </div>
@@ -539,9 +523,13 @@ import { useQueryClient } from '@tanstack/vue-query'
 import Swal from 'sweetalert2'
 import { createToaster } from '../../../utils/notify'
 import { isValidPhone, isValidEmail } from '../../../utils/validators'
+import JpmEmptyState from '../../../components/common/JpmEmptyState.vue'
 
 export default {
   name: 'GioHang',
+  components: {
+    JpmEmptyState,
+  },
   setup() {
     const cartStore = useCartStore()
     const authStore = useAuthStore()
@@ -1220,6 +1208,11 @@ export default {
   --bs-table-accent-bg: transparent !important;
 }
 
+.cart-empty-body {
+  min-height: 240px;
+  background-color: #ffffff;
+}
+
 .custom-checkbox {
   width: 17px;
   height: 17px;
@@ -1636,87 +1629,6 @@ export default {
 .security-guarantee-text {
   font-size: 0.775rem;
   color: #64748b;
-}
-
-/* ===== EMPTY CART STATE CHUẨN CLIENT JPM ===== */
-.empty-cart-container {
-  padding: 3.5rem 1rem 5rem;
-}
-
-.empty-cart-illustration {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.empty-cart-img {
-  width: 175px;
-  max-width: 100%;
-  height: auto;
-  object-fit: contain;
-  opacity: 0.92;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
-}
-
-.empty-cart-container:hover .empty-cart-img {
-  opacity: 1;
-}
-
-.empty-cart-title {
-  font-family: var(--heading-font, var(--jpm-font-family));
-  font-size: 1.6rem;
-  font-weight: 700;
-  color: var(--heading-color, #0A1128);
-  letter-spacing: -0.3px;
-  line-height: 1.35;
-}
-
-.empty-cart-desc {
-  font-family: var(--default-font, 'Roboto', sans-serif);
-  font-size: 0.95rem;
-  color: var(--jpm-neutral-500, #64748B);
-  max-width: 460px;
-  line-height: 1.6;
-}
-
-.btn-empty-cart-action {
-  font-family: var(--default-font, 'Roboto', sans-serif);
-  font-size: 0.95rem;
-  font-weight: 600;
-  padding: 12px 28px;
-  border-radius: var(--jpm-radius-control, 8px) !important;
-  background-color: var(--jpm-color-red-marine, #F82249) !important;
-  border: 1px solid var(--jpm-color-red-marine, #F82249) !important;
-  color: #ffffff !important;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: none;
-}
-
-.btn-empty-cart-action:hover {
-  background-color: var(--jpm-btn-red-hover, #D9163A) !important;
-  border-color: var(--jpm-btn-red-hover, #D9163A) !important;
-  color: #ffffff !important;
-  transform: translateY(-1px) !important;
-  box-shadow: none !important;
-}
-
-.btn-empty-cart-action:active {
-  background-color: var(--jpm-btn-red-active, #D9163A) !important;
-  border-color: var(--jpm-btn-red-active, #D9163A) !important;
-  transform: translateY(0) !important;
-  box-shadow: none !important;
-}
-
-.btn-empty-cart-action i {
-  transition: transform 0.2s ease;
-  font-size: 1.05rem;
-}
-
-.btn-empty-cart-action:hover i {
-  transform: translateX(4px);
 }
 
 /* ===== ADDRESS MODAL (2 CỘT: TRÁI THÊM MỚI | PHẢI CHỌN ĐỊA CHỈ) ===== */

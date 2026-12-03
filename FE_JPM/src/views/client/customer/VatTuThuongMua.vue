@@ -6,16 +6,24 @@
         <h5 class="jpm-card-title mb-0">Vật tư thường mua</h5>
       </div>
       
-      <!-- Loading State -->
-      <div class="card-body px-4 py-3 text-center d-flex flex-column justify-content-center flex-grow-1" v-if="isLoading">
-        <div class="spinner-border text-danger mt-4" role="status"></div>
-        <p class="mt-2 text-muted">Đang tải danh sách vật tư...</p>
-      </div>
+      <div class="card-body px-4 py-3 d-flex flex-column flex-grow-1">
+        <!-- Loading Skeleton (đồng bộ Garage & Đơn hàng, không dùng spinner tròn) -->
+        <div v-if="isLoading">
+          <div v-for="i in 2" :key="i" class="p-3 border rounded-3 d-flex align-items-center gap-3 mb-2 bg-white">
+            <div class="placeholder-glow rounded-2 flex-shrink-0" style="width: 72px; height: 72px;">
+              <div class="placeholder w-100 h-100 rounded-2"></div>
+            </div>
+            <div class="placeholder-glow flex-grow-1">
+              <div class="placeholder col-4 mb-2" style="height: 14px;"></div>
+              <br>
+              <div class="placeholder col-6" style="height: 16px;"></div>
+            </div>
+          </div>
+        </div>
 
-      <div class="card-body px-4 py-3 d-flex flex-column flex-grow-1" v-else>
         <!-- Empty State -->
         <JpmEmptyState
-          v-if="items.length === 0"
+          v-else-if="items.length === 0"
           variant="parts"
           title="Danh sách vật tư trống"
           description="Bạn chưa lưu sản phẩm nào. Hãy bấm biểu tượng lưu trên trang sản phẩm để theo dõi phụ tùng thường mua."
