@@ -1,18 +1,19 @@
 <template>
   <div class="cua-hang-hub-page main-page">
-    <!-- HERO BANNER CỬA HÀNG THỐNG NHẤT (CỐ ĐỊNH KHÔNG CHỚP KHI CHUYỂN TAB) -->
-    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !storeBannerUrl }">
+    <!-- HERO BANNER CỬA HÀNG / TRA CỨU TỰ ĐỘNG ĐỔI THEO TAB ĐANG CHỌN -->
+    <div class="store-hero-banner position-relative overflow-hidden" :class="{ 'banner-no-img': !activeBannerUrl }">
       <img
-        v-if="storeBannerUrl"
-        :src="storeBannerUrl"
+        v-if="activeBannerUrl"
+        :key="activeBannerUrl"
+        :src="activeBannerUrl"
         alt=""
         aria-hidden="true"
         class="store-banner-bg-img"
-        @error="onStoreBannerError"
+        @error="onActiveBannerError"
       />
       <div class="store-banner-overlay"></div>
 
-      <div v-if="!storeBannerUrl" class="banner-placeholder-pattern">
+      <div v-if="!activeBannerUrl" class="banner-placeholder-pattern">
         <i class="bi bi-compass"></i>
       </div>
 
@@ -21,22 +22,44 @@
           <div class="col-12 col-md-9 col-lg-7 store-banner-content py-4 py-lg-0">
             <div class="d-inline-flex align-items-center gap-2 store-banner-badge mb-2">
               <span class="badge-dot"></span>
-              <span>JPM MARINE STORE</span>
-              <span class="badge-divider">•</span>
-              <span class="badge-sub">CHÍNH HÃNG NHẬT BẢN</span>
+              <template v-if="activeMode === 'oem'">
+                <span>JPM MARINE DIAGNOSTICS</span>
+                <span class="badge-divider">•</span>
+                <span class="badge-sub">TRA CỨU &amp; SƠ ĐỒ RÃ MÁY</span>
+              </template>
+              <template v-else>
+                <span>JPM MARINE STORE</span>
+                <span class="badge-divider">•</span>
+                <span class="badge-sub">CHÍNH HÃNG NHẬT BẢN</span>
+              </template>
             </div>
 
             <h1 class="store-banner-title mb-2">
-              <template v-if="settings?.store_banner_title">
-                {{ settings.store_banner_title }}
+              <template v-if="activeMode === 'oem'">
+                <template v-if="settings?.lookup_banner_title">
+                  {{ settings.lookup_banner_title }}
+                </template>
+                <template v-else>
+                  Tra cứu <span class="text-danger">phụ tùng</span>
+                </template>
               </template>
               <template v-else>
-                Cửa hàng <span class="text-danger">phụ tùng</span>
+                <template v-if="settings?.store_banner_title">
+                  {{ settings.store_banner_title }}
+                </template>
+                <template v-else>
+                  Cửa hàng <span class="text-danger">phụ tùng</span>
+                </template>
               </template>
             </h1>
 
             <p class="store-banner-subtitle mb-0">
-              {{ settings?.store_banner_subtitle || 'Khám phá hệ sinh thái sản phẩm phổ thông, phụ tùng động cơ thủy và sơ đồ kỹ thuật chính hãng từ các thương hiệu dẫn đầu.' }}
+              <template v-if="activeMode === 'oem'">
+                {{ settings?.lookup_banner_subtitle || 'Tra cứu chính xác phụ tùng thay thế, sơ đồ rã máy chi tiết và mã kỹ thuật tiêu chuẩn cho từng model động cơ thủy của bạn.' }}
+              </template>
+              <template v-else>
+                {{ settings?.store_banner_subtitle || 'Khám phá hệ sinh thái sản phẩm phổ thông, phụ tùng động cơ thủy và vật tư hàng hải chính hãng từ các thương hiệu dẫn đầu.' }}
+              </template>
             </p>
           </div>
         </div>
@@ -79,6 +102,11 @@ const { settings } = useSiteSettings();
 const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useHeroBanner(
   settings,
   'store_banner_image',
+  '/client/image/shop_banner.png'
+);
+const { bannerUrl: lookupBannerUrl, onBannerImgError: onLookupBannerError } = useHeroBanner(
+  settings,
+  'lookup_banner_image',
   '/client/image/tracuu_banner.png'
 );
 
@@ -88,6 +116,18 @@ const activeMode = computed(() => {
   }
   return 'products';
 });
+
+const activeBannerUrl = computed(() =>
+  activeMode.value === 'oem' ? lookupBannerUrl.value : storeBannerUrl.value
+);
+
+const onActiveBannerError = () => {
+  if (activeMode.value === 'oem') {
+    onLookupBannerError();
+  } else {
+    onStoreBannerError();
+  }
+};
 
 const hubState = reactive({
   keyword: String(route.query.keyword || ''),

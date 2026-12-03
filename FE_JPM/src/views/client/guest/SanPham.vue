@@ -585,7 +585,7 @@ watch(searchInput, debounce((newVal) => {
 const { bannerUrl: storeBannerUrl, onBannerImgError: onStoreBannerError } = useHeroBanner(
   settings,
   'store_banner_image',
-  '/client/image/tracuu_banner.png'
+  '/client/image/shop_banner.png'
 );
 </script>
 
