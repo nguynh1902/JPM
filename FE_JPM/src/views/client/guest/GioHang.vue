@@ -176,8 +176,9 @@
                           <strong class="addr-recipient-name">{{ selectedAddress.ten_nguoi_nhan }}</strong>
                           <span v-if="selectedAddress.la_mac_dinh" class="addr-default-badge">Mặc định</span>
                         </div>
-                        <button type="button" class="btn btn-link p-0 text-decoration-none address-change-link flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addressModal" @click="resetAddressForm">
-                          Thay đổi <i class="bi bi-chevron-right ms-1"></i>
+                        <button type="button" class="jpm-more-link address-change-link flex-shrink-0" data-bs-toggle="modal" data-bs-target="#addressModal" @click="resetAddressForm">
+                          <span>Thay đổi</span>
+                          <i class="bi bi-chevron-right"></i>
                         </button>
                       </div>
                       <div class="addr-meta-row mb-1">
@@ -395,7 +396,7 @@
                           <div class="d-inline-flex align-items-center gap-2 flex-shrink-0">
                             <button
                               type="button"
-                              class="btn btn-link p-0 text-decoration-none small fw-semibold address-action-edit"
+                              class="address-action-btn address-action-edit"
                               @click.stop="openEditAddress(addr)"
                             >
                               Sửa
@@ -403,7 +404,7 @@
                             <span class="text-muted opacity-50" style="font-size: 0.72rem;">|</span>
                             <button
                               type="button"
-                              class="btn btn-link p-0 text-decoration-none small fw-semibold address-action-delete"
+                              class="address-action-btn address-action-delete"
                               :disabled="deletingAddressId === addr.id"
                               @click.stop="deleteAddress(addr)"
                             >
@@ -1544,15 +1545,12 @@ export default {
 }
 
 .address-change-link {
-  color: var(--jpm-color-red-marine, #F82249);
-  font-weight: 600;
-  font-size: 0.82rem;
-  line-height: 1.3;
+  font-size: 0.84rem !important;
+  gap: 4px !important;
 }
 
-.address-change-link:hover {
-  text-decoration: underline !important;
-  transform: none !important;
+.address-change-link i {
+  font-size: 0.78rem !important;
 }
 
 .no-address-box {
@@ -1836,11 +1834,28 @@ export default {
   line-height: 1.45;
 }
 
+.address-action-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.address-action-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .address-action-edit {
   color: var(--jpm-color-navy-dark, #0A1128);
 }
 
-.address-action-edit:hover {
+.address-action-edit:hover:not(:disabled) {
   color: var(--jpm-color-red-marine, #F82249);
 }
 
@@ -1848,7 +1863,7 @@ export default {
   color: #64748b;
 }
 
-.address-action-delete:hover {
+.address-action-delete:hover:not(:disabled) {
   color: #dc2626;
 }
 
