@@ -194,3 +194,84 @@ it('clears stored SMTP password when smtp_clear_password is sent without smtp_pa
 
     expect(CauHinh::where('khoa_cau_hinh', 'smtp_password')->value('gia_tri'))->toBe('');
 });
+
+it('renders Quote and Invoice emails matching JPM web sheet layout without QR block', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+
+    $quote = YeuCauBaoGia::create([
+        'ma_yeu_cau' => 'YCBG-MAIL-001',
+        'loai_yeu_cau' => 'quote',
+        'khach_hang_ten' => 'Admin Manager',
+        'khach_hang_sdt' => '0901234567',
+        'khach_hang_email' => 'customer@jpm.vn',
+        'dia_chi_giao_hang' => 'K266/50/1 Da Nang',
+        'ghi_chu_khach_hang' => 'Hello Admin',
+        'tong_tien' => 2081750,
+        'tien_coc_yeu_cau' => 500000,
+        'trang_thai' => 1,
+        'token' => Str::random(32),
+    ]);
+    ChiTietBaoGia::create([
+        'yeu_cau_bao_gia_id' => $quote->id,
+        'ten_phu_tung' => 'FISHTRAX PORTABLE VOI BIEU TUONG DSPLY',
+        'ma_phu_tung' => 'FT1P',
+        'so_luong' => 1,
+        'don_gia' => 2081750,
+    ]);
+
+    $order = DonHang::create([
+        'ma_don_hang' => 'DH-261129-5B44',
+        'khach_hang_ten' => 'Admin Manager',
+        'khach_hang_sdt' => '0901234567',
+        'khach_hang_email' => 'customer@jpm.vn',
+        'dia_chi_text' => 'K266/50/1 Da Nang',
+        'ten_don_vi_van_chuyen' => 'ViettelPost',
+        'ma_van_don' => '056685677867',
+        'ghi_chu_khach_hang' => 'Hello Admin',
+        'tong_tien' => 2081750,
+        'trang_thai' => 2,
+        'trang_thai_thanh_toan' => 2,
+        'da_thu' => 2081750,
+    ]);
+    ChiTietDonHang::create([
+        'id_don_hang' => $order->id,
+        'id_san_pham' => null,
+        'loai_san_pham' => 'custom',
+        'ten_phu_tung' => 'FISHTRAX PORTABLE VOI BIEU TUONG DSPLY',
+        'ma_phu_tung' => 'FT1P',
+        'so_luong' => 1,
+        'don_gia' => 2081750,
+        'thanh_tien' => 2081750,
+    ]);
+
+    $mailService = app(\App\Domain\Communication\Services\DocumentMailService::class);
+    expect($mailService->sendQuoteEmail($quote))->toBeTrue();
+    expect($mailService->sendInvoiceEmail($order, 'deposit_confirmed'))->toBeTrue();
+
+    \Illuminate\Support\Facades\Mail::assertSent(\App\Domain\Communication\Mail\SalesDocumentMail::class, 2);
+
+    $sent = \Illuminate\Support\Facades\Mail::sent(\App\Domain\Communication\Mail\SalesDocumentMail::class);
+    $quoteHtml = $sent[0]->render();
+    $invoiceHtml = $sent[1]->render();
+
+    expect($quoteHtml)
+        ->toContain('BẢNG BÁO GIÁ PHỤ TÙNG')
+        ->toContain('YCBG-MAIL-001')
+        ->toContain('TỔNG HỢP CHI PHÍ')
+        ->toContain('GHI CHÚ:')
+        ->toContain('ĐƠN VỊ BÁO GIÁ')
+        ->toContain('data:image/png;base64,')
+        ->not->toContain('vietqr')
+        ->not->toContain('Thông tin chuyển khoản thanh toán');
+
+    expect($invoiceHtml)
+        ->toContain('HÓA ĐƠN BÁN HÀNG')
+        ->toContain('DH-261129-5B44')
+        ->toContain('056685677867')
+        ->toContain('TỔNG HỢP CHI PHÍ')
+        ->toContain('Tổng giá trị hóa đơn')
+        ->toContain('ĐƠN VỊ BÁN HÀNG')
+        ->toContain('data:image/png;base64,')
+        ->not->toContain('vietqr')
+        ->not->toContain('Thông tin chuyển khoản thanh toán');
+});

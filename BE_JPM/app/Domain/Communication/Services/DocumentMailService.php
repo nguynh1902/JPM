@@ -110,28 +110,38 @@ class DocumentMailService
         }
 
         $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
+        $companyHeading = $this->formatCompanyHeading($company['name']);
+        $now = now();
         $payload = [
-            'isQuote'      => true,
-            'docTitle'     => 'PHIẾU BÁO GIÁ MẪU (KIỂM THỬ)',
-            'docCode'      => 'YCBG-TEST-' . date('His'),
-            'issuedAt'     => now()->format('d/m/Y H:i'),
-            'introMessage' => "Đây là email kiểm thử hệ thống gửi Báo giá & Hóa đơn tự động từ {$company['name']}. Nếu bạn nhận được email này trong hộp thư, kết nối Gmail SMTP miễn phí đã hoạt động hoàn hảo!",
-            'statusBadge'  => [
-                'label'  => 'Kết nối SMTP thành công',
-                'bg'     => '#ecfdf5',
-                'color'  => '#047857',
-                'border' => '#a7f3d0',
+            'isQuote'        => true,
+            'docTitle'       => 'BẢNG BÁO GIÁ PHỤ TÙNG',
+            'docCodeLabel'   => 'Mã Báo Giá:',
+            'docCode'        => 'YCBG-TEST-' . date('His'),
+            'issuedAt'       => $now->format('d/m/Y H:i'),
+            'createdDate'    => $now->format('d/m/Y'),
+            'signatureDate'  => $this->formatSignatureDate($now),
+            'expiresAt'      => $now->copy()->addHours(72)->format('d/m/Y H:i'),
+            'quoteStatus'    => 1,
+            'isPaidFull'     => false,
+            'companyHeading' => $companyHeading,
+            'siteHost'       => $frontendUrl,
+            'logoPath'       => resource_path('assets/emails/jpm-logo-circle.png'),
+            'signaturePath'  => resource_path('assets/emails/signature-jpm.png'),
+            'inlineStatus'   => [
+                'text'  => 'Kết nối SMTP thành công — Hiệu lực bảo lưu giá đến ' . $now->copy()->addHours(72)->format('d/m/Y H:i'),
+                'color' => '#16a34a',
             ],
-            'company'      => $company,
-            'bank'         => $company['bank'],
-            'customer'     => [
+            'company'        => $company,
+            'customer'       => [
                 'name'    => 'Quản trị viên (Kiểm thử)',
                 'phone'   => $company['hotline'],
                 'email'   => $toEmail,
                 'address' => $company['address'] ?: 'TP. Hồ Chí Minh',
             ],
-            'shipping'     => ['carrier' => '', 'tracking' => ''],
-            'items'        => [
+            'customerNote'   => 'Email kiểm thử giao diện Báo giá & Hóa đơn chuẩn JPM Marine.',
+            'techNote'       => '',
+            'shipping'       => ['carrier' => '', 'tracking' => ''],
+            'items'          => [
                 [
                     'name'     => 'Lọc nhớt động cơ thủy Yamaha OEM (Mẫu kiểm thử)',
                     'code'     => '5GH-13440-71',
@@ -141,17 +151,18 @@ class DocumentMailService
                     'subtotal' => 700000,
                 ],
             ],
-            'summary'      => [
+            'totalQuantity'  => 2,
+            'summary'        => [
                 'subtotal'         => 700000,
                 'freight_collect'  => false,
                 'shipping_fee'     => 0,
                 'grand_total'      => 700000,
                 'deposit_required' => 200000,
                 'paid'             => 0,
-                'remaining'        => 700000,
+                'remaining'        => 500000,
             ],
-            'ctaLabel'     => 'Mở Website JPM Marine',
-            'ctaUrl'       => $frontendUrl,
+            'ctaLabel'       => 'Mở Website JPM Marine',
+            'ctaUrl'         => $frontendUrl,
         ];
 
         $subject = "[{$company['name']}] Kiểm thử kết nối Email Báo Giá & Hóa Đơn";
@@ -210,43 +221,63 @@ class DocumentMailService
 
         $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
         $ctaUrl = !empty($quote->token) ? "{$frontendUrl}/bao-gia/{$quote->token}" : "{$frontendUrl}/tra-cuu-don-hang";
+        $createdAt = $quote->created_at ?? now();
+        $issuedAt = $quote->updated_at ?? $createdAt;
+        $expiresAt = $issuedAt->copy()->addHours(72)->format('d/m/Y H:i');
+        $quoteStatus = (int) ($quote->trang_thai ?? 1);
+        $totalQuantity = array_reduce($items, fn($carry, $i) => $carry + $i['qty'], 0);
+        $remainingCod = max(0.0, $grandTotal - ($paid > 0 ? $paid : $depositRequired));
+
+        $inlineStatus = match ($quoteStatus) {
+            0 => ['text' => 'Kỹ thuật viên đang kiểm tra tồn kho & lập đơn giá...', 'color' => '#b45309'],
+            1 => ['text' => "Hiệu lực bảo lưu giá đến {$expiresAt}", 'color' => '#2563eb'],
+            2 => ['text' => 'Quý khách đã xác nhận chốt đơn. Kho JPM đang xử lý.', 'color' => '#16a34a'],
+            4 => ['text' => 'Đơn hàng từ báo giá này đã giao thành công & hoàn tất thanh toán.', 'color' => '#16a34a'],
+            default => ['text' => 'Báo giá đã hết hiệu lực hoặc đã hủy.', 'color' => '#dc2626'],
+        };
 
         $payload = [
-            'isQuote'      => true,
-            'docTitle'     => 'PHIẾU BÁO GIÁ PHỤ TÙNG',
-            'docCode'      => (string) $quote->ma_yeu_cau,
-            'issuedAt'     => ($quote->updated_at ?? $quote->created_at ?? now())->format('d/m/Y H:i'),
-            'introMessage' => "Kỹ thuật viên {$company['name']} đã hoàn tất kiểm tra mã phụ tùng OEM và gửi tới Quý khách bảng báo giá chi tiết dưới đây. Quý khách có thể bấm nút bên dưới để xem đầy đủ báo giá và xác nhận đặt hàng trực tuyến.",
-            'statusBadge'  => [
-                'label'  => 'Đã phát hành báo giá',
-                'bg'     => '#eff6ff',
-                'color'  => '#1d4ed8',
-                'border' => '#bfdbfe',
-            ],
-            'company'      => $company,
-            'bank'         => $company['bank'],
-            'customer'     => [
+            'isQuote'        => true,
+            'docTitle'       => 'BẢNG BÁO GIÁ PHỤ TÙNG',
+            'docCodeLabel'   => 'Mã Báo Giá:',
+            'docCode'        => (string) $quote->ma_yeu_cau,
+            'issuedAt'       => $issuedAt->format('d/m/Y H:i'),
+            'createdDate'    => $createdAt->format('d/m/Y'),
+            'signatureDate'  => $this->formatSignatureDate($createdAt),
+            'expiresAt'      => $quoteStatus === 1 ? $expiresAt : '',
+            'quoteStatus'    => $quoteStatus,
+            'isPaidFull'     => $quoteStatus === 4,
+            'companyHeading' => $this->formatCompanyHeading($company['name']),
+            'siteHost'       => $frontendUrl,
+            'logoPath'       => resource_path('assets/emails/jpm-logo-circle.png'),
+            'signaturePath'  => resource_path('assets/emails/signature-jpm.png'),
+            'inlineStatus'   => $inlineStatus,
+            'company'        => $company,
+            'customer'       => [
                 'name'    => (string) ($quote->khach_hang_ten ?? ''),
                 'phone'   => (string) ($quote->khach_hang_sdt ?? ''),
                 'email'   => $recipientEmail,
                 'address' => (string) ($quote->dia_chi_giao_hang ?? ''),
             ],
-            'shipping'     => [
+            'customerNote'   => $this->cleanCustomerNote((string) ($quote->ghi_chu_khach_hang ?? '')),
+            'techNote'       => trim((string) ($quote->ghi_chu_zalo ?? '')),
+            'shipping'       => [
                 'carrier'  => (string) ($quote->ten_don_vi_van_chuyen ?? ''),
                 'tracking' => (string) ($quote->ma_van_don ?? ''),
             ],
-            'items'        => $items,
-            'summary'      => [
+            'items'          => $items,
+            'totalQuantity'  => $totalQuantity,
+            'summary'        => [
                 'subtotal'         => $subtotal,
                 'freight_collect'  => $freightCollect,
                 'shipping_fee'     => $shippingFee,
                 'grand_total'      => $grandTotal,
                 'deposit_required' => $depositRequired,
                 'paid'             => $paid,
-                'remaining'        => max(0.0, $grandTotal - $paid),
+                'remaining'        => $remainingCod,
             ],
-            'ctaLabel'     => 'Xem & Xác Nhận Báo Giá Trực Tuyến',
-            'ctaUrl'       => $ctaUrl,
+            'ctaLabel'       => 'Xem & Xác Nhận Báo Giá Trực Tuyến',
+            'ctaUrl'         => $ctaUrl,
         ];
 
         $subject = "[{$company['name']}] Phiếu Báo Giá Phụ Tùng #{$quote->ma_yeu_cau}";
@@ -295,54 +326,104 @@ class DocumentMailService
         $remaining = max(0.0, $grandTotal - $paid);
 
         $isCompleted = $stage === 'completed' || (int) $order->trang_thai === 3;
-        $statusBadge = $isCompleted
-            ? ['label' => 'Hoàn thành — Đã thanh toán đủ', 'bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0']
-            : ['label' => 'Đã xác nhận cọc & Đang xử lý', 'bg' => '#ecfeff', 'color' => '#0e7490', 'border' => '#a5f3fc'];
+        $orderStatus = $isCompleted ? 3 : (int) ($order->trang_thai ?? 1);
+        $effectivePaid = ($isCompleted || (int) ($order->trang_thai_thanh_toan ?? 0) === 2)
+            ? max($paid, $grandTotal)
+            : $paid;
+        $remaining = max(0.0, $grandTotal - $effectivePaid);
+        $isPaidFull = $isCompleted || ($grandTotal > 0 && $effectivePaid >= $grandTotal);
+        $totalQuantity = array_reduce($items, fn($carry, $i) => $carry + $i['qty'], 0);
 
-        $introMessage = $isCompleted
-            ? "Cảm ơn Quý khách đã tin tưởng lựa chọn {$company['name']}. Đơn hàng #{$order->ma_don_hang} đã hoàn tất giao hàng và thanh toán đầy đủ. Dưới đây là Hóa Đơn Bán Hàng chi tiết để Quý khách lưu trữ và đối chiếu bảo hành."
-            : "Chúng tôi đã xác nhận khoản thanh toán đặt cọc cho đơn hàng #{$order->ma_don_hang} và đang tiến hành chuẩn bị phụ tùng. Dưới đây là biên nhận & hóa đơn chi tiết đơn hàng của Quý khách.";
+        $inlineStatus = match ($orderStatus) {
+            3 => ['text' => 'Đơn hàng đã giao thành công & hoàn tất thanh toán.', 'color' => '#16a34a'],
+            4 => ['text' => 'Đơn hàng đã hủy.', 'color' => '#dc2626'],
+            2 => ['text' => 'Đơn hàng đang trên đường giao đến Quý khách.', 'color' => '#2563eb'],
+            1 => [
+                'text'  => ($effectivePaid > 0 && $remaining > 0)
+                    ? ('Đã nhận cọc ' . number_format($effectivePaid, 0, ',', '.') . ' đ. Kho JPM đang xử lý.')
+                    : 'Đã xác nhận đơn hàng. Kho JPM đang xử lý.',
+                'color' => '#16a34a',
+            ],
+            default => ['text' => 'Đơn hàng đang chờ xác nhận thanh toán / tiền cọc.', 'color' => '#b45309'],
+        };
 
         $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5173'), '/');
         $ctaUrl = "{$frontendUrl}/don-hang/{$order->ma_don_hang}";
+        $createdAt = $order->created_at ?? now();
 
         $payload = [
-            'isQuote'      => false,
-            'docTitle'     => 'HÓA ĐƠN BÁN HÀNG',
-            'docCode'      => (string) $order->ma_don_hang,
-            'issuedAt'     => ($order->updated_at ?? $order->created_at ?? now())->format('d/m/Y H:i'),
-            'introMessage' => $introMessage,
-            'statusBadge'  => $statusBadge,
-            'company'      => $company,
-            'bank'         => $company['bank'],
-            'customer'     => [
+            'isQuote'        => false,
+            'docTitle'       => 'HÓA ĐƠN BÁN HÀNG',
+            'docCodeLabel'   => 'Mã Đơn Hàng:',
+            'docCode'        => (string) $order->ma_don_hang,
+            'issuedAt'       => ($order->updated_at ?? $createdAt)->format('d/m/Y H:i'),
+            'createdDate'    => $createdAt->format('d/m/Y'),
+            'signatureDate'  => $this->formatSignatureDate($createdAt),
+            'expiresAt'      => '',
+            'quoteStatus'    => null,
+            'isPaidFull'     => $isPaidFull,
+            'companyHeading' => $this->formatCompanyHeading($company['name']),
+            'siteHost'       => $frontendUrl,
+            'logoPath'       => resource_path('assets/emails/jpm-logo-circle.png'),
+            'signaturePath'  => resource_path('assets/emails/signature-jpm.png'),
+            'inlineStatus'   => $inlineStatus,
+            'company'        => $company,
+            'customer'       => [
                 'name'    => (string) ($order->khach_hang_ten ?? ''),
                 'phone'   => (string) ($order->khach_hang_sdt ?? ''),
                 'email'   => $recipientEmail,
                 'address' => (string) ($order->dia_chi_text ?? ''),
             ],
-            'shipping'     => [
+            'customerNote'   => $this->cleanCustomerNote((string) ($order->ghi_chu_khach_hang ?? '')),
+            'techNote'       => trim((string) ($order->ghi_chu_zalo ?? $order->yeuCauBaoGia?->ghi_chu_zalo ?? '')),
+            'shipping'       => [
                 'carrier'  => (string) ($order->ten_don_vi_van_chuyen ?? ''),
                 'tracking' => (string) ($order->ma_van_don ?? ''),
             ],
-            'items'        => $items,
-            'summary'      => [
+            'items'          => $items,
+            'totalQuantity'  => $totalQuantity,
+            'summary'        => [
                 'subtotal'         => $subtotal,
                 'freight_collect'  => $freightCollect,
                 'shipping_fee'     => $shippingFee,
                 'grand_total'      => $grandTotal,
                 'deposit_required' => $depositRequired,
-                'paid'             => $paid,
+                'paid'             => $effectivePaid,
                 'remaining'        => $remaining,
             ],
-            'ctaLabel'     => 'Xem Chi Tiết & In Hóa Đơn',
-            'ctaUrl'       => $ctaUrl,
+            'ctaLabel'       => 'Xem Chi Tiết & In Hóa Đơn',
+            'ctaUrl'         => $ctaUrl,
         ];
 
         $subjectPrefix = $isCompleted ? 'Hóa Đơn Hoàn Thành Đơn Hàng' : 'Xác Nhận Cọc & Hóa Đơn Đơn Hàng';
         $subject = "[{$company['name']}] {$subjectPrefix} #{$order->ma_don_hang}";
 
         return $this->dispatchMail($recipientEmail, $subject, $company, $payload);
+    }
+
+    private function formatCompanyHeading(string $companyName): string
+    {
+        $clean = trim($companyName);
+        if ($clean === '') {
+            return 'JPM MARINE — LINH KIỆN CANO - TÀU THUYỀN NHẬT BẢN';
+        }
+        $upper = mb_strtoupper($clean, 'UTF-8');
+        if (str_contains($upper, 'LINH KIỆN') || str_contains($upper, 'TÀU THUYỀN')) {
+            return $upper;
+        }
+        return "{$upper} — LINH KIỆN CANO - TÀU THUYỀN NHẬT BẢN";
+    }
+
+    private function formatSignatureDate(\DateTimeInterface $date): string
+    {
+        return 'Ngày ' . $date->format('d') . ' tháng ' . $date->format('m') . ' năm ' . $date->format('Y');
+    }
+
+    private function cleanCustomerNote(string $note): string
+    {
+        $cleaned = preg_replace('/\[?Chuyển từ Báo giá #[A-Z0-9-]+\]?\s*\|?\s*/iu', '', $note);
+        $cleaned = preg_replace('/Báo giá #[A-Z0-9-]+\s*[-|:]?\s*/iu', '', (string) $cleaned);
+        return trim((string) $cleaned);
     }
 
     private function resolveMailerInstance(array $company)
