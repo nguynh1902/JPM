@@ -145,7 +145,7 @@
     <section id="top-destinations" class="py-4 py-md-5" :class="{ 'border-top': featuredMainStory }">
       <div class="container">
         <!-- Header Toolbar: Tiêu Đề & Tabs Danh Mục (Ẩn khi chưa có bài viết nào) -->
-        <template v-if="isFetching || allNews.length > 0">
+        <template v-if="allNews.length > 0">
           <div class="mb-3">
             <h2 class="section-editorial-title m-0">Khám Phá Theo Chuyên Mục</h2>
             <p class="section-editorial-subtitle mt-1 mb-0">Lọc bài viết theo danh mục kỹ thuật và công nghệ hàng hải</p>
@@ -179,14 +179,23 @@
           </div>
         </template>
 
-        <!-- Empty State if no articles yet or search/tab has no results -->
+        <!-- Loading ban đầu -->
+        <div v-if="isFetching && allNews.length === 0" class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4 py-2">
+          <div class="col" v-for="n in 4" :key="'news-sk-' + n">
+            <div class="bg-light rounded-3 mb-2" style="aspect-ratio: 4/3;"></div>
+            <div class="bg-light rounded mb-2" style="height: 12px; width: 40%;"></div>
+            <div class="bg-light rounded" style="height: 18px; width: 85%;"></div>
+          </div>
+        </div>
+
+        <!-- Empty State đồng bộ chuẩn Client (không đóng khung hộp thô) -->
         <JpmEmptyState
-          v-if="!isFetching && displayedTopCategoryArticles.length === 0"
-          :variant="allNews.length === 0 ? 'empty' : 'search'"
-          :compact="true"
+          v-else-if="!isFetching && displayedTopCategoryArticles.length === 0"
+          :variant="allNews.length === 0 ? 'news' : 'search'"
+          :compact="allNews.length > 0"
           :title="allNews.length === 0 ? 'Chưa có bài viết nào được đăng tải' : 'Không tìm thấy bài viết phù hợp'"
           :description="allNews.length === 0 ? 'Bản tin và cẩm nang kỹ thuật đang được JPM Marine cập nhật.' : 'Không tìm thấy bài viết nào khớp với bộ lọc hiện tại.'"
-          class="bg-light rounded-3 my-2 border px-3"
+          class="my-4"
         >
           <template v-if="allNews.length > 0" #action>
             <button type="button" class="btn btn-outline-action" @click="resetFilters">Xem tất cả bài viết</button>

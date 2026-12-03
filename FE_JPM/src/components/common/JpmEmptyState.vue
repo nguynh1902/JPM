@@ -108,6 +108,25 @@
         <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
       </svg>
 
+      <!-- TIN TỨC / CẨM NANG TRỐNG -->
+      <svg v-else-if="variant === 'news'" viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M54 17C57 11 69 11 72 18C74 23 83 22 86 16" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
+        <circle cx="25" cy="76" r="2.2" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="31" cy="64" r="1.5" fill="#CBD5E1" />
+        <path d="M31 32L26 28M37 27L35 22" stroke="#5B6476" stroke-width="1.6" stroke-linecap="round" />
+
+        <!-- Trang báo / cẩm nang tối giản -->
+        <rect x="37" y="24" width="52" height="58" rx="6" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <rect x="46" y="34" width="34" height="14" rx="3" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" />
+        <path d="M46 57H80" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M46 65H74" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M46 73H66" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M26 85H86" stroke="#5B6476" stroke-width="1.9" stroke-linecap="round" />
+
+        <circle cx="94" cy="72" r="13.5" fill="#FFFFFF" stroke="#5B6476" stroke-width="1.9" />
+        <path d="M89.5 67.5L98.5 76.5M98.5 67.5L89.5 76.5" stroke="#E58E26" stroke-width="2.6" stroke-linecap="round" />
+      </svg>
+
       <!-- SỔ ĐỊA CHỈ TRỐNG -->
       <svg v-else viewBox="0 0 132 106" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M54 18C57 12 69 12 72 18" stroke="#CBD5E1" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 4" />
@@ -137,7 +156,7 @@
 defineProps({
   variant: {
     type: String,
-    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'search' | 'diagram'
+    default: 'parts', // 'garage' | 'parts' | 'orders' | 'address' | 'search' | 'diagram' | 'news'
   },
   title: {
     type: String,
@@ -156,21 +175,21 @@ defineProps({
 
 <style scoped>
 .jpm-empty-state {
-  min-height: 280px;
+  min-height: 260px;
 }
 .jpm-empty-compact {
   min-height: 190px;
 }
 .jpm-empty-art {
-  width: 132px;
-  height: 106px;
+  width: 108px;
+  height: 88px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .jpm-empty-art.is-compact {
-  width: 104px;
-  height: 84px;
+  width: 86px;
+  height: 70px;
 }
 .jpm-empty-art svg {
   width: 100%;
@@ -178,18 +197,18 @@ defineProps({
 }
 .jpm-empty-title {
   font-family: var(--heading-font, var(--jpm-font-family));
-  font-size: 1.05rem;
+  font-size: 1.18rem;
   font-weight: 700;
   color: var(--jpm-color-navy-dark, #0A1128);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 .jpm-empty-title.is-compact {
-  font-size: 0.96rem;
+  font-size: 1.05rem;
 }
 .jpm-empty-desc {
-  font-size: 0.86rem;
+  font-size: 0.96rem;
   color: #64748b;
-  max-width: 440px;
+  max-width: 460px;
   line-height: 1.6;
 }
 </style>
