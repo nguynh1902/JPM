@@ -163,7 +163,7 @@ export default { name: 'ThuongHieu' }
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useAuthStore } from '../../../stores/authStore';
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';

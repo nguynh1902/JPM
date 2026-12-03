@@ -251,7 +251,7 @@
                     id="ghi_chu"
                     class="form-control"
                     v-model.trim="formData.ghi_chu"
-                    :placeholder="isEditMode ? 'VD: Kiểm kê thực tế, hàng hư hỏng...' : 'VD: Khởi tạo tồn kho đầu kỳ...'"
+                    :placeholder="isEditMode ? 'Nhập lý do điều chỉnh' : 'Nhập ghi chú khởi tạo'"
                     maxlength="255"
                   />
                 </div>
@@ -279,7 +279,7 @@
 </template>
 
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';

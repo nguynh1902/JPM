@@ -27,7 +27,7 @@
                   type="text"
                   id="ten_nhom"
                   class="form-control"
-                  placeholder="VD: Nhóm Động Cơ (Engine)"
+                  placeholder="Nhập tên nhóm phụ tùng"
                   v-model="formData.ten_nhom"
                   
                   required
@@ -139,7 +139,7 @@
 </template>
 
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import { computed } from 'vue';
   import { useAuthStore } from '../../../stores/authStore';

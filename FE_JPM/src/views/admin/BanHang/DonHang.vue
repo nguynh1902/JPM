@@ -1460,19 +1460,19 @@
               <div class="row g-3">
                 <div class="col-md-6">
                   <label class="form-label fw-bold">Tên Nhà Xe / Chành Xe <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control" v-model="shippingForm.ten_nha_xe" placeholder="VD: Chành xe Tô Châu, Phương Trang..." required>
+                  <input type="text" class="form-control" v-model="shippingForm.ten_nha_xe" placeholder="Nhập tên nhà xe / chành xe" required>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-bold">Biển Số Xe <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control" v-model="shippingForm.bien_so_xe" placeholder="VD: 68C-123.45">
+                  <input type="text" class="form-control" v-model="shippingForm.bien_so_xe" placeholder="Nhập biển số xe">
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-bold">Tên Tài Xế <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control" v-model="shippingForm.ten_tai_xe" placeholder="VD: Bác tài Nguyễn Văn Hùng">
+                  <input type="text" class="form-control" v-model="shippingForm.ten_tai_xe" placeholder="Nhập tên tài xế">
                 </div>
                 <div class="col-md-6">
                   <label class="form-label fw-bold">Số Điện Thoại Tài Xế <span class="text-danger">*</span></label>
-                  <input type="tel" class="form-control" v-model="shippingForm.sdt_tai_xe" placeholder="VD: 0918123456">
+                  <input type="tel" class="form-control" v-model="shippingForm.sdt_tai_xe" placeholder="Nhập số điện thoại tài xế">
                 </div>
                 <div class="col-md-4">
                   <label class="form-label fw-bold">Số Kiện Hàng <span class="text-danger">*</span></label>
@@ -1480,7 +1480,7 @@
                 </div>
                 <div class="col-md-8">
                   <label class="form-label fw-bold">Địa Điểm / Bến Trả Hàng <span class="text-danger">*</span></label>
-                  <input type="text" class="form-control" v-model="shippingForm.dia_diem_tra_hang" placeholder="VD: Cảng cá Tắc Cậu, Rạch Giá, Kiên Giang">
+                  <input type="text" class="form-control" v-model="shippingForm.dia_diem_tra_hang" placeholder="Nhập địa điểm / bến trả hàng">
                 </div>
               </div>
 
@@ -1534,12 +1534,12 @@
 
               <div class="mb-3">
                 <label class="form-label fw-bold">Đơn Vị Vận Chuyển <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" v-model="viettelPostForm.ten_don_vi_van_chuyen" placeholder="VD: ViettelPost, Giao Hàng Nhanh, Chành xe...">
+                <input type="text" class="form-control" v-model="viettelPostForm.ten_don_vi_van_chuyen" placeholder="Nhập đơn vị vận chuyển">
               </div>
 
               <div class="mb-3">
                 <label class="form-label fw-bold">Mã Vận Đơn / Ghi Chú Chành Xe <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" v-model="viettelPostForm.ma_van_don" placeholder="VD: VP123456789VN, GHN987654, Chành xe Tô Châu...">
+                <input type="text" class="form-control" v-model="viettelPostForm.ma_van_don" placeholder="Nhập mã vận đơn / tên chành xe">
                 <small class="text-muted">Nhập mã vận đơn hoặc số xe/chành xe (hoặc để trống nếu tự giao).</small>
               </div>
 
@@ -1775,7 +1775,7 @@
                                 type="text" 
                                 class="form-control form-control-sm text-dark" 
                                 style="font-size: 0.78rem;" 
-                                placeholder="Model máy (tùy chọn — bỏ qua nếu không phải phụ tùng theo máy)" 
+                                placeholder="Model máy (tùy chọn)" 
                                 v-model="detail.model_may"
                                 :list="detail.available_models && detail.available_models.length ? 'create-model-list-' + idx : undefined"
                               />
@@ -2071,7 +2071,7 @@
 </template>
 
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query';
 import { useAuthStore } from '../../../stores/authStore';

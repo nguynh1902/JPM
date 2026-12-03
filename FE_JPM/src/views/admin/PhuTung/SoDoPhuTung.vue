@@ -243,7 +243,7 @@
                         </tr>
                         <tr v-for="(item, index) in formData.chiTiet" :key="index">
                           <td class="align-middle px-2">
-                            <input type="text" class="form-control form-control-sm text-center" v-model.trim="item.ref_number" maxlength="50" placeholder="VD: 1">
+                            <input type="text" class="form-control form-control-sm text-center" v-model.trim="item.ref_number" maxlength="50" placeholder="Số TT">
                           </td>
                           <td class="align-middle px-2" style="position: relative;">
                             <v-select
@@ -282,7 +282,7 @@
 </template>
 
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';

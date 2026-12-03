@@ -144,7 +144,7 @@
                         <input
                           type="text"
                           class="form-control"
-                          placeholder="VD: Nguyễn Văn B"
+                          placeholder="Nhập tên nhân viên"
                           v-model="formData.name"
                           required
                         />
@@ -158,7 +158,7 @@
                           type="email"
                           class="form-control"
                           
-                          placeholder="VD: b@jpm.com"
+                          placeholder="Nhập email"
                           v-model="formData.email"
                           required
                           
@@ -170,7 +170,7 @@
                           type="text"
                           class="form-control"
                           
-                          placeholder="VD: 0901234567"
+                          placeholder="Nhập số điện thoại"
                           v-model="formData.phone"
                           required
                           
@@ -275,7 +275,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
   import { computed } from 'vue';
   import { useAuthStore } from '../../../stores/authStore';
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import Swal from 'sweetalert2';
 import axiosClient from '../../../api/axiosClient';
 import { compressAvatar, formatBytes } from '../../../utils/imageOptimizer';

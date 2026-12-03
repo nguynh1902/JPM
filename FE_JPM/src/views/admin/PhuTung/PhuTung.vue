@@ -284,7 +284,7 @@
                         class="form-control text-uppercase fw-bold"
                         v-model="formData.ma_phu_tung"
                         required
-                        placeholder="VD: 11912-ZY6"
+                        placeholder="Nhập mã phụ tùng"
                         
                       />
                     </div>
@@ -529,7 +529,7 @@
 </template>
 
 <script>
-import vSelect from "@vueform/multiselect";
+import vSelect from "../../../components/common/VSelectVi.vue";
 import axiosClient from "../../../api/axiosClient";
 import { computed } from "vue";
 import { useAuthStore } from "../../../stores/authStore";

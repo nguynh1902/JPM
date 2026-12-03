@@ -171,7 +171,7 @@
                       <input
                         type="text"
                         class="form-control"
-                        placeholder="VD: Trụ sở chính TP.HCM"
+                        placeholder="Nhập tên cơ sở"
                         v-model="activeBranch.name"
                       />
                     </div>
@@ -216,7 +216,7 @@
                         type="text"
                         class="form-control"
                         :class="{ 'is-invalid': isActiveBranchMapInvalid }"
-                        placeholder="Dán link Google Maps hoặc mã <iframe> (để trống = tự theo địa chỉ)"
+                        placeholder="Dán link Google Maps hoặc <iframe>"
                         v-model="activeBranch.map_url"
                         @blur="normalizeBranchMapInput(activeBranchIndex)"
                       />
@@ -422,7 +422,7 @@
                     type="email"
                     id="smtp_username"
                     class="form-control"
-                    placeholder="Nhập tài khoản Gmail gửi mail (VD: congty@gmail.com)..."
+                    placeholder="Nhập tài khoản Gmail gửi mail"
                     v-model="formData.smtp_username"
                   />
                   <div class="form-text">Nhập Gmail dùng để gửi Phiếu Báo Giá &amp; Hóa Đơn cho khách (có thể đổi bất cứ lúc nào).</div>
@@ -727,7 +727,7 @@
                         type="text"
                         id="vietqr_account_no"
                         class="form-control font-monospace"
-                        placeholder="VD: 0357993134"
+                        placeholder="Nhập số tài khoản nhận tiền"
                         v-model="formData.vietqr_account_no"
                       />
                     </div>

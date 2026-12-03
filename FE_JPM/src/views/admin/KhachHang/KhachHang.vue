@@ -283,7 +283,7 @@
                       <input
                         type="text"
                         class="form-control"
-                        placeholder="VD: Nguyễn Văn A"
+                        placeholder="Nhập tên khách hàng"
                         v-model="formData.name"
                         :required="!isEditMode || modalTab === 'info'"
                       />
@@ -299,7 +299,7 @@
                       <input
                         type="email"
                         class="form-control"
-                        placeholder="VD: a@gmail.com"
+                        placeholder="Nhập email"
                         v-model="formData.email"
                         :required="!isEditMode || modalTab === 'info'"
                       />
@@ -312,7 +312,7 @@
                       <input
                         type="text"
                         class="form-control"
-                        placeholder="VD: 0901234567"
+                        placeholder="Nhập số điện thoại"
                         v-model="formData.phone"
                         :required="!isEditMode || modalTab === 'info'"
                         pattern="^[0-9]{9,15}$"
@@ -374,12 +374,12 @@
                   <div v-if="!isEditMode" class="row">
                     <div class="col-md-12 mb-3">
                       <label class="form-label fw-medium text-dark">
-                        Địa Chỉ Giao Hàng Mặc Định <span class="text-muted fw-normal">(Tùy chọn)</span> <span class="text-danger">*</span>
+                        Địa Chỉ Giao Hàng Mặc Định <span class="text-muted fw-normal">(Tùy chọn)</span>
                       </label>
                       <input
                         type="text"
                         class="form-control"
-                        placeholder="VD: Xưởng tàu Marina, 128 Nguyễn Hữu Cảnh, TP.HCM"
+                        placeholder="Nhập địa chỉ giao hàng mặc định"
                         v-model="formData.initial_address"
                       />
                     </div>
@@ -583,7 +583,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { useAuthStore } from "../../../stores/authStore";
-import vSelect from "@vueform/multiselect";
+import vSelect from "../../../components/common/VSelectVi.vue";
 import Swal from "sweetalert2";
 import axiosClient from "../../../api/axiosClient";
 import { compressAvatar, formatBytes } from "../../../utils/imageOptimizer";

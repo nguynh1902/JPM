@@ -124,7 +124,7 @@
                 <div class="row">
                   <div class="col-md-4 mb-3">
                     <label class="form-label fw-medium text-dark">Mã SP (Part #) <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control text-uppercase fw-bold" v-model="formData.ma_san_pham" required placeholder="VD: 50130">
+                    <input type="text" class="form-control text-uppercase fw-bold" v-model="formData.ma_san_pham" required placeholder="Nhập mã sản phẩm">
                   </div>
                   <div class="col-md-8 mb-3">
                     <label class="form-label fw-medium text-dark">Tên Sản Phẩm <span class="text-danger">*</span></label>
@@ -240,7 +240,7 @@
   </div>
 </template>
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { computed } from 'vue';

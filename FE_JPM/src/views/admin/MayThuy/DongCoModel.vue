@@ -186,7 +186,7 @@
                 <div class="row">
                   <div class="col-md-7 mb-3">
                     <label for="ten_model" class="form-label fw-medium text-dark">Tên Model Động Cơ <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="ten_model" v-model="formData.ten_model" placeholder="VD: Yamaha F150" required>
+                    <input type="text" class="form-control" id="ten_model" v-model="formData.ten_model" placeholder="Nhập tên model động cơ" required>
                   </div>
                   <div class="col-md-5 mb-3">
                     <label for="ma_model" class="form-label fw-medium text-dark">Mã Model (Code) <span class="text-danger">*</span></label>
@@ -201,7 +201,7 @@
                       type="number"
                       id="nam_bat_dau"
                       class="form-control"
-                      placeholder="VD: 2018"
+                      placeholder="Nhập năm"
                       v-model="formData.nam_bat_dau"
                       min="1950"
                       :max="formData.nam_ket_thuc || 2100"
@@ -229,7 +229,7 @@
                       type="number"
                       id="ma_luc"
                       class="form-control"
-                      placeholder="VD: 150"
+                      placeholder="Nhập mã lực"
                       v-model="formData.ma_luc"
                       min="0"
                       step="1"
@@ -285,7 +285,7 @@
   </template>
 
 <script>
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import { computed } from 'vue';
   import { useAuthStore } from '../../../stores/authStore';

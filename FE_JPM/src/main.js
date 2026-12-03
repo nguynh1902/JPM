@@ -30,7 +30,7 @@ app.use(router)
 app.config.globalProperties.$toast = notify;
 
 // Lazy-load các thư viện & layout chỉ dùng ở Admin / Auth để giảm mạnh dung lượng tải lần đầu cho khách hàng
-app.component('v-select', defineAsyncComponent(() => import('@vueform/multiselect')))
+app.component('v-select', defineAsyncComponent(() => import('./components/common/VSelectVi.vue')))
 app.component('apexchart', defineAsyncComponent(() => import('vue3-apexcharts')))
 
 app.component("admin-layout", defineAsyncComponent(() => import('./layout/LayoutAdmin.vue')));

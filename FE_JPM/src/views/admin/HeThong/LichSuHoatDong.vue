@@ -178,7 +178,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import { createToaster } from '../../../utils/notify';
 

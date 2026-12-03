@@ -48,7 +48,7 @@
               <input
                 type="text"
                 class="form-control"
-                :placeholder="activeTab === 'xnt' ? 'Tìm mã hoặc tên sản phẩm / phụ tùng...' : 'Tìm mã SP, tên SP, mã tham chiếu (DH/PO/DC), ghi chú...'"
+                :placeholder="activeTab === 'xnt' ? 'Tìm mã hoặc tên sản phẩm...' : 'Tìm mã SP, tên, mã phiếu...'"
                 v-model="filters.keyword"
               />
             </div>
@@ -334,7 +334,7 @@
 
 <script>
 import { ref, reactive, computed, watch } from 'vue';
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import { useQuery } from '@tanstack/vue-query';
 import { createToaster } from '../../../utils/notify';

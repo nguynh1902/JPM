@@ -155,7 +155,7 @@
 import { ref, computed } from 'vue';
 import { useAuthStore } from '../../../stores/authStore';
 const authStore = useAuthStore();
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import axiosClient from '../../../api/axiosClient';
 import Swal from 'sweetalert2';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';

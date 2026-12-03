@@ -138,7 +138,7 @@
                     <input
                       type="text"
                       class="form-control"
-                      placeholder="VD: Quản lý Kho"
+                      placeholder="Nhập tên vai trò"
                       v-model="formData.name"
                       :disabled="isEditMode && isSystemRoleItem(formData)"
                       required
@@ -276,7 +276,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useAuthStore } from '../../../stores/authStore';
-import vSelect from '@vueform/multiselect';
+import vSelect from '../../../components/common/VSelectVi.vue';
 import Swal from 'sweetalert2';
 import axiosClient from '../../../api/axiosClient';
 import { escapeHtml } from '../../../utils/sanitizeHtml';

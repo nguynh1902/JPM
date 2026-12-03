@@ -28,7 +28,7 @@
               </div>
               <div class="mb-4">
                 <label for="name" class="form-label fw-medium text-dark">Tên Danh Mục <span class="text-danger">*</span></label>
-                <input type="text" id="name" class="form-control" placeholder="VD: Dầu Nhớt, Phụ Kiện..." v-model="formData.ten_danh_muc" @input="generateSlug" required />
+                <input type="text" id="name" class="form-control" placeholder="Nhập tên danh mục" v-model="formData.ten_danh_muc" @input="generateSlug" required />
               </div>
               <div class="mb-4">
                 <label for="slug" class="form-label fw-medium text-dark">Đường Dẫn (Slug) <span class="text-danger">*</span></label>
@@ -116,7 +116,7 @@
 </template>
 
 <script>
-import vSelect from "@vueform/multiselect";
+import vSelect from "../../../components/common/VSelectVi.vue";
 import axiosClient from "../../../api/axiosClient";
 import Swal from "sweetalert2";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
