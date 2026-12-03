@@ -96,30 +96,6 @@ class VaiTroSeeder extends Seeder
         );
         $staff->assignRole('Nhân viên PIM');
         $staff->assignRole('staff');
-
-        $customer1 = User::firstOrCreate(
-            ['email' => 'haiduong@abc-marine.com'],
-            [
-                'name' => 'Nguyễn Hải Dương',
-                'password' => Hash::make('12345678'),
-                'phone' => '0988123456',
-                'avatar' => $avatarUrl,
-                'status' => 1
-            ]
-        );
-        $customer1->assignRole('customer');
-
-        $customer2 = User::firstOrCreate(
-            ['email' => 'minh.tran@gmail.com'],
-            [
-                'name' => 'Trần Quang Minh',
-                'password' => Hash::make('12345678'),
-                'phone' => '0905987654',
-                'avatar' => $avatarUrl,
-                'status' => 1
-            ]
-        );
-        $customer2->assignRole('customer');
     }
 }
 

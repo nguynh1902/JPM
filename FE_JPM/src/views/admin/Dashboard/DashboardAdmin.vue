@@ -181,7 +181,7 @@
             <div class="d-flex align-items-center gap-3 small flex-wrap">
               <span>Bán ra: <strong class="text-primary">{{ formatCurrency(kpis.total_sales) }}</strong></span>
               <span class="text-secondary">·</span>
-              <span>Đã thu: <strong class="text-success">{{ formatCurrency(kpis.collected_amount) }}</strong></span>
+              <span>Đã thu: <strong class="text-secondary">{{ formatCurrency(kpis.collected_amount) }}</strong></span>
               <span class="text-secondary">·</span>
               <span>Còn phải thu: <strong class="text-danger">{{ formatCurrency(kpis.receivable_amount) }}</strong></span>
             </div>
@@ -284,7 +284,8 @@
             <table class="table table-hover align-middle mb-0">
               <thead class="table-light">
                 <tr>
-                  <th>Mã / Loại</th>
+                  <th>Mã</th>
+                  <th>Loại</th>
                   <th>Khách hàng</th>
                   <th class="text-end">Giá trị</th>
                   <th class="text-end">Trạng thái</th>
@@ -292,7 +293,7 @@
               </thead>
               <tbody>
                 <tr v-if="!recentActivities.length">
-                  <td colspan="4" class="text-center py-4 text-muted">Chưa có giao dịch gần đây.</td>
+                  <td colspan="5" class="text-center py-4 text-muted">Chưa có giao dịch gần đây.</td>
                 </tr>
                 <tr
                   v-for="item in recentActivities"
@@ -300,8 +301,10 @@
                   :class="{ 'cursor-pointer': canViewOrders }"
                   @click="canViewOrders && goToOrders(item.tab_target || 'all')"
                 >
-                  <td>
-                    <div class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">{{ item.code }}</div>
+                  <td class="text-nowrap">
+                    <span class="fw-bold text-dark font-monospace" style="font-size: 0.85rem;">{{ item.code }}</span>
+                  </td>
+                  <td class="text-nowrap">
                     <span class="small fw-semibold" :class="item.type === 'quote' ? 'text-info' : 'text-warning'">
                       {{ item.type_label }}
                     </span>
@@ -377,7 +380,8 @@
             <table class="table table-hover align-middle mb-0">
               <thead class="table-light">
                 <tr>
-                  <th>Mã &amp; Tên mặt hàng</th>
+                  <th>Mã hàng</th>
+                  <th>Tên mặt hàng</th>
                   <th>Model máy</th>
                   <th class="text-center">SL bán</th>
                   <th class="text-end">Doanh số</th>
@@ -385,7 +389,7 @@
               </thead>
               <tbody>
                 <tr v-if="!topSelling.length">
-                  <td colspan="4" class="text-center py-4 text-muted">
+                  <td colspan="5" class="text-center py-4 text-muted">
                     Chưa có đơn hàng phát sinh trong kỳ này.
                   </td>
                 </tr>
@@ -393,8 +397,10 @@
                   v-for="(item, idx) in topSelling"
                   :key="`${item.code}-${idx}`"
                 >
+                  <td class="text-nowrap">
+                    <span class="fw-bold text-primary font-monospace" style="font-size: 0.85rem;">{{ item.code }}</span>
+                  </td>
                   <td>
-                    <span class="fw-bold text-primary font-monospace me-2" style="font-size: 0.85rem;">{{ item.code }}</span>
                     <span class="fw-medium text-dark">{{ item.name }}</span>
                   </td>
                   <td class="text-muted small">
@@ -547,16 +553,17 @@ export default {
         toolbar: { show: false },
         fontFamily: 'inherit',
       },
-      colors: ['#17a2b8', '#10b981'],
+      colors: ['#17a2b8', '#94a3b8'],
       plotOptions: {
         bar: {
           horizontal: false,
-          columnWidth: '42%',
-          borderRadius: 4,
+          columnWidth: '56%',
+          borderRadius: 3,
+          borderRadiusApplication: 'end',
         },
       },
       dataLabels: { enabled: false },
-      stroke: { show: true, width: 2, colors: ['transparent'] },
+      stroke: { show: true, width: 1, colors: ['transparent'] },
       xaxis: {
         categories: data.value?.revenue_chart?.categories || [],
         labels: { style: { colors: '#64748b', fontSize: '11px' } },

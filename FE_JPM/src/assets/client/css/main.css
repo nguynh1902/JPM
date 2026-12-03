@@ -3895,10 +3895,10 @@ a.footer-contact-value:hover {
    LUXURY NAVBAR & MEGA-DROPDOWN DESIGN SYSTEM (JPM GLOBAL)
    ========================================================= */
 @media (min-width: 1200px) {
-  /* 3-Zone Balanced Header: Left Logo — Center Nav — Right Actions */
+  /* 3-Zone Optically Balanced Header: Equal whitespace between Logo, Nav, and Actions */
   .header .header-container {
     display: grid !important;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
   }
 
